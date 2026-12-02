@@ -291,11 +291,21 @@ MainMenuBaseLoad()
     string date  = GetDateTimeString();
     int    day   = StrSubStr(date, 8, 9);
     int    month = StrSubStr(date, 5, 6);
+    int background = MenuFind(704);
     if ( (month == 12 && day >= 25) || (month == 1 && day <= 7) )
     {
-        Action(MenuFind(704), ACT_CHANGE_VID, 2255);
+        Action(background, ACT_CHANGE_VID, 2255);
 //        SetEnvironment(ENV_SNOW);
-    }            
+    }
+    else if (background)
+    {
+        // Fill the screen while preserving the 1280x720 texture's proportions.
+        int scale = (ScreenX() * 1000 + 1279) / 1280;
+        int heightScale = (ScreenY() * 1000 + 719) / 720;
+        if (heightScale > scale)
+            scale = heightScale;
+        Action(background, ACT_SET_SCALE, scale, scale, 1000);
+    }
     ChangePlName();
     //
     int i;
