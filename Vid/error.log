@@ -1,0 +1,31 @@
+----< 2009-07-09 15:04:09 >----< C:\Work\sw\! ADDON\! ZOMBIE SHOOTER 2\Vid\VidViewer.exe (Jun 16 2006 15:07:17) >----
+ ATI Radeon 9600/9550/X1050 Series
+   Enum display modes 1280x1024 X8R8G8B8 D16
+   Enum display modes 1024x768 X8R8G8B8 D16
+   Enum display modes 800x600 X8R8G8B8 D16
+   Enum display modes 640x480 X8R8G8B8 D16
+   Enum display modes 320x200 X8R8G8B8 D16
+    WM_PAINT
+Selected display mode 900x700 A8R8G8B8 desktop X8R8G8B8 zbuffer D24S8
+!!!ERROR 15:04:09/0!!!GRAPH: 0x88760B59 Couldn't create the Effect
+TextureCaps=POWER2 COND_NON_POW2 DYNAMIC MAXSIZE=2048,2048 MAXTEXTUREMEMORY = 220200960
+BuildedPixelFormat = R5G6B5
+Create renderTarget (900, 700, A8R8G8B8)
+SetViewPort (3,41) - (897,697)
+Op = mod Arg1 = tex Arg2 = dif AOp = mod Arg1 = tex Arg2 = dif
+Op = mod Arg1 = tex Arg2 = dif AOp = mod Arg1 = tex Arg2 = difmod Arg1 = tex Arg2 = dif AOp = mod Arg1 = tex Arg2 = dif
+caps=HARDWARE AGP WINDOWED DOUBLEBUFFER DOTPRODUCT3 COLOR32 VSYNC STENCILTWOSIDED COLORWRITEENABLE PIXELSHADER=200 VERTEXSHADER=200 MaxStreams=16 MaxLights=8 
+ReloadPalettes
+0000 vid viewer object 50, 50, 43
+not fast for 755.vid 0 0
+    WM_PAINT
+Player release
+Sprite release
+Menu   release
+Average fps=0
+Script release
+No EmptyVid=0
+Vid    release (vid mem = 0)
+d3dDevice release 1
+d3d release 0
+ase 0
