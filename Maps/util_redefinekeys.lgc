@@ -1,0 +1,161 @@
+#define UTIL_REDEFINEKEYS_H aaa
+//----------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working with key redefining
+//        
+
+//  @ingroup
+    
+//  2005Jul01 created. Zmanovsky Peter.
+//  (C) 2005    Sigma-Team
+//-----------------------------------------------------------------------------
+
+
+//------------------------------------------------------------------------------------------
+RefreshKeys()
+{
+	int i, j;
+	for( i = 1; i <= 26; i++ )
+	{
+		for( j = 0; j <= 2; j++ )
+		{
+			string Name = "IA_" + itoa(i) + "_" + itoa(j);
+			int spr = MenuFindNamed(Name);
+			//
+			if( spr )
+			{
+				string text = SendCommand( EXT_GETHOTKEY, i, j );
+				Action( spr, ACT_SET_TEXT, &text );
+			}
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadRKMenu()
+{
+	RefreshKeys();
+}
+
+
+//------------------------------------------------------------------------------------------
+//return true to force non-hide options menu by escape
+RKMenuTact()
+{
+	//reset gamma of sprite, colored on previous tact
+	static int EditingSpr = 0;
+	static int ColoredSpr = 0;
+	static int SprGamma = 0;
+	if( ColoredSpr )
+	{
+		Action( ColoredSpr, ACT_SET_GAMMA, SprGamma );
+		ColoredSpr = 0;
+	}
+	//
+	static bool PrevKeyWaitMode = false;
+
+	//process button pressing
+	int btn = MenuLClick();
+	if( btn == MenuFindNamed( "RK_OK" ) )
+	{
+		SendCommand( EXT_RK_SAVE );
+		CreateOptionsMenu(MT_CONTROLSMENU);
+	}
+	else
+	if( btn == MenuFindNamed( "RK_CANCEL" ) || GetKey()==VK_ESCAPE && !PrevKeyWaitMode )
+	{
+		SendCommand( EXT_RK_CANCEL );
+		//RefreshKeys();
+		CreateOptionsMenu(MT_CONTROLSMENU);
+	}
+	else
+	if( btn == MenuFindNamed( "RK_DEFAULT" ) )
+	{
+		SendCommand( EXT_RK_DEFAULT );
+		RefreshKeys();
+	}
+	//
+	PrevKeyWaitMode = SendCommand( EXT_GETKEYWAITMODE );
+
+	//
+	static bool SprVisible = true;
+	static int RKBlinkTime = 0;
+	//in defining new hot-key mode
+	if( EditingSpr )
+	{
+		if( SendCommand( EXT_GETKEYWAITMODE ) == false )
+		{
+			//return gamma to EditingSpr
+			Action( EditingSpr, ACT_SET_GAMMA, SprGamma );
+			Action( EditingSpr, ACT_SET_INVISIBLE, 0 );
+			EditingSpr = 0;
+			RefreshKeys();
+			return true;
+		}
+		else
+		{
+			//¨®£†•¨ ·®¨¢Æ´Æ¨ '_'
+			if( SprVisible && GetTime() - RKBlinkTime >= 500 )
+			{
+				SprVisible = false;
+				RKBlinkTime += 500;
+			}
+			else
+			if( !SprVisible && GetTime() - RKBlinkTime >= 500 )
+			{
+				SprVisible = true;
+				RKBlinkTime += 500;
+			}
+
+			Action( EditingSpr, ACT_SET_INVISIBLE, !SprVisible );
+		}
+		return false;
+	}
+
+    int xxx = GetInputAction(IA_SCREEN_MOUSE_X) - ToScreenX(0);
+    int yyy = GetInputAction(IA_SCREEN_MOUSE_Y) - ToScreenY(0);
+	//
+	int spr = FindNearestSprite( GETSPRITE_VID(4), xxx, yyy+4050, 30 );
+	if(spr)
+		spr = FindNearestSprite( GETSPRITE_VID(4), xxx, yyy+GetZ(spr), 30 );//≠„¶≠Æ „Á•·‚Ï z
+	//
+	if(spr)
+	{
+		string str = SendCommand(EXT_GETSPRITENAME, spr);
+		if( strlen(str) < 3 )
+			spr = 0;
+		else
+		if( str[0] == "I" && str[1] == "A" && str[2] == "_")
+			spr = 0;
+	}
+	//
+	if(spr)
+	{
+        if( GetInputAction(IM_LBUTTONCLICK) )
+		{
+			//process mouse click
+			EditingSpr = spr;
+			SprGamma = Action( spr, ACT_GET_GAMMA );
+			Action( spr, ACT_SET_GAMMA, 0x0E7F7F );
+			//set key-waiting mode
+			string Name = SendCommand( EXT_GETSPRITENAME, EditingSpr );
+			SendCommandC( EXT_SETKEYWAITMODE, Name );
+			//zm2005Nov09 - ÚÂÔÂ¸ Ì‡‰Ó ÏË„‡Ú¸ ÒËÏ‚ÓÎÓÏ '_'
+			string text = "_";
+			Action(EditingSpr,ACT_SET_TEXT,&text);
+			RKBlinkTime = GetTime();
+		}
+		else
+		if( !EditingSpr )
+		{
+			//process mouse move
+			ColoredSpr = spr;
+			SprGamma = Action( spr, ACT_GET_GAMMA );
+			Action( spr, ACT_SET_GAMMA, 0x7F0E7F );
+		}
+	}
+
+	//
+	return false;
+}

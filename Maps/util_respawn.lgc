@@ -1,0 +1,226 @@
+#define UTIL_RESPAWN_H aaa
+//----------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working hero's respawn
+//        
+
+//  @ingroup
+    
+//  2005Feb17 created. Zmanovsky Peter.
+//  (C) 2005    Sigma-Team
+//-----------------------------------------------------------------------------
+
+#ifndef UTIL_CAR_H
+	#include "maps\util_car.lgc"
+#endif
+
+#ifndef UTIL_TELEPORT_H
+	#include "maps\util_teleport.lgc"
+#endif
+
+//
+static int StartPlayerX = 0, StartPlayerY = 0, StartPlayerZ = 0;
+//
+static int g_iRespawnTime[ MAX_PLAYER ];
+static int g_iRespawnGamma = 0;
+static int g_iRespawnScrollBox = -1;
+
+//------------------------------------------------------------------------------------------
+static int g_pRespawnPoints[ 100 ];
+int RespPointsCnt = 0;
+
+
+//------------------------------------------------------------------------------------------
+InitRespTime()
+{
+	iff( 1 )
+	{
+		int i;
+		for( i = 0; i < MAX_PLAYER; i++ )
+			g_iRespawnTime[ i ] = 0;
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+RememberRespawn( int unit )
+{
+	StartPlayerX = GetX( unit );
+	StartPlayerY = GetY( unit );
+	StartPlayerZ = GetZ( unit );
+
+	//also remember current gamma and scroll box
+	g_iRespawnGamma = CurrentGamma;
+	g_iRespawnScrollBox = gCurScrollBox;
+}
+
+
+//------------------------------------------------------------------------------------------
+GetRespPointForNet(int NewVid)
+{
+	int points[100];
+	int i;
+	int ret = 0;
+
+	//
+	//пытаемся найти самый дальний от всех флагманов point
+	Log2("Try to resp1");
+	int cnt = 0;
+	if(!ret)
+	{
+		for(i = 0; i < RespPointsCnt; i++)
+		{
+			int x = GetX(g_pRespawnPoints[i]);
+			int y = GetY(g_pRespawnPoints[i]);
+			int fl = FindNearestFlagman(x, y, 0);
+			int size = SizeTo(fl, x, y);
+			if(!fl || size >= 600)
+			{
+				points[cnt] = g_pRespawnPoints[i];
+				cnt++;
+				Log2("Point " + itoa(i) + "is OK. " + itoa(x) + ", " + itoa(y) + ". size = " + itoa(size));
+			}
+			else
+				Log2("Point " + itoa(i) + "is not OK. " + itoa(x) + ", " + itoa(y) + ". size = " + itoa(size));
+		}
+	}
+	//
+	Log2("Rand resp1. cnt = " + itoa(cnt));
+	if(cnt>0)
+		ret = points[ Random( cnt - 1, 1030 ) ];
+
+	//пытаемя найти point где нет флагманов
+	Log2("Try to resp2");
+	cnt = 0;
+	if(!ret)
+	{
+		for(i = 0; i < RespPointsCnt; i++)
+		{
+			int x = GetX(g_pRespawnPoints[i]);
+			int y = GetY(g_pRespawnPoints[i]);
+			int fl = CanPlace( NewVid, x, y, GetZ(g_pRespawnPoints[i])+10 );
+			if(!fl || !IsCharacter(fl))
+			{
+				points[cnt] = g_pRespawnPoints[i];
+				cnt++;
+				Log2("Point " + itoa(i) + "is OK. " + itoa(x) + ", " + itoa(y));
+			}
+			else
+				Log2("Point " + itoa(i) + "is not OK. " + itoa(x) + ", " + itoa(y));
+		}
+	}
+	//
+	Log2("Rand resp2. cnt = " + itoa(cnt));
+	if(cnt>0)
+		ret = points[ Random( cnt - 1, 10307 ) ];
+
+	//
+	if(!ret)
+		ret = g_pRespawnPoints[ Random( RespPointsCnt - 1, 1051 ) ];
+	//
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+RespawnFlagman( int nArmy )
+{
+	Log2("Respawning flagman. army = " + itoa(nArmy) + ". RespPointsCnt = " + itoa(RespPointsCnt) );
+	//
+	InitRespTime();
+	SendCommandA( nArmy, EXT_RESETHEROHP );
+
+	int NewVid = GetFlagmanVid(nArmy);
+	#ifdef NET_GAME_RUN
+		if( RespPointsCnt > 0 )
+			RememberRespawn( GetRespPointForNet(NewVid) );
+	#endif
+
+	//create new flagman and delete objects, that prevent it
+	int i;
+	while( i = CanPlace( NewVid, StartPlayerX, StartPlayerY, StartPlayerZ ) )
+	{
+		if( IsCarVid( GetVid( i ) ) )
+		{
+			//don't destroy the car
+			SetFlagman( nArmy, i );
+			TryEscapeFromCar( nArmy, true, false );
+			if( !Flagman( nArmy ) )
+				Destroy( i );
+			else
+				break;
+		}
+		else
+		if( GetVid( i ) != -1 )
+		{
+			if( IsCharacter(i))
+				Log2("Telefrag");
+			Destroy( i );
+		}
+		else
+			break;
+	}
+
+	if( !Flagman( nArmy ) )
+	{
+		int unit = CreateSprite( NewVid, StartPlayerX, StartPlayerY, StartPlayerZ );
+		Action( unit, ACT_SET_ARMY, nArmy );
+		SetFlagman( nArmy, unit );
+		//
+		Log2("Flagman respawned. coor = (" + itoa(StartPlayerX) + ", " + itoa(StartPlayerY) + ", " + itoa(StartPlayerZ) + ")");
+	}
+	//
+	SendCommandA( nArmy, EXT_DISABLEFLAGMANCONTROL, 1 );
+	g_iRespawnTime[ nArmy ] = GetTime();
+	//
+	if( g_iRespawnScrollBox != gCurScrollBox )
+		SetScrollBoxEx( g_iRespawnScrollBox );
+	if( CurrentGamma != g_iRespawnGamma )
+		ChangeLight( g_iRespawnGamma );
+}
+
+
+//------------------------------------------------------------------------------------------
+AfterRespawnTact()
+{
+	int nArmy;
+	InitRespTime();
+	//
+	for( nArmy = 0; nArmy < MAX_PLAYER; nArmy++ )
+	if( g_iRespawnTime[nArmy] &&
+		GetTime() - g_iRespawnTime[nArmy] > 200 && Flagman(nArmy) )
+	{
+		//int x = ToScreenX( GetX( Flagman(nArmy) ) );
+		//int y = ToScreenY( GetY( Flagman(nArmy) ), GetZ( Flagman(nArmy) ) );
+		//
+		//if( x >= 0 && y >= 0 && x <= ScreenX() && y <= ScreenY() )
+		{
+			g_iRespawnTime[ nArmy ] = 0;
+			SendCommandA( nArmy, EXT_DISABLEFLAGMANCONTROL, 0 );
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+F1359_15( int this )
+{
+	RememberRespawn( this );
+}
+
+F1359_16( int this ) { F1359_15( this ); }
+
+
+//------------------------------------------------------------------------------------------
+FindRespPoints()
+{
+	int spr;
+	for( spr = FirstSprite(); spr; spr = NextSprite() )
+	{
+		if( ( GetVid( spr ) == 1359 ) )
+		{
+			g_pRespawnPoints[ RespPointsCnt ] = spr;
+			RespPointsCnt++;
+		}
+	}
+}

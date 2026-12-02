@@ -1,0 +1,238 @@
+#define UTIL_DAMAGEFRAME_H	aaa
+//----------------------------------------------------------------------------
+//  @brief
+//        в данном файле сделана работа с рамкой, которая отображает
+//        урон, наносимый герою
+
+//  @ingroup
+    
+//  2004Sep10 created. Zmanovsky Peter.
+//  (C) 2004    Sigma-Team
+//-----------------------------------------------------------------------------
+
+//нормальная гамма для рамки
+#define DEFAULT_ALPHA_FOR_HPFRAME                       0x7F
+//максимальная мигнутая гамма для рамки
+#define BLINK_ALPHA_FOR_HPFRAME                         0x00
+//минимальная мигнутая гамма для рамки
+#define BLINK_MIN_ALPHA_FOR_HPFRAME                     0x6F
+
+//время начала мигания
+static int StartHpFrameBlinkTime = 0;
+//альфа, к которой нужно стремиться при мигании. высчитывается через проценты урона
+static int giBlinkAlpha        = DEFAULT_ALPHA_FOR_HPFRAME;
+
+//создаваемый спрайт с фигуркой героя
+static int HpFrameSprites[ 4 ] = {0,0,0,0};
+
+
+//-----------------------------------------------------------------
+DeleteHpFrameSprite();
+
+//-----------------------------------------------------------------
+SetGammaForHpSprites( int iGamma )
+{
+	if( HpFrameSprites[0] )
+		MenuAction( HPFRAME_SPRITE_VID, 999999, ACT_SET_GAMMA, iGamma );
+}
+
+
+//-----------------------------------------------------------------
+GetDFMenuName()
+{
+	if( ScreenX() == 1024 )
+		return "maps/damageframe1024.men";
+    else if( ScreenX() == 1280 )
+		return "maps/damageframe1280.men";
+	return "maps/damageframe800.men";
+}
+
+
+//-----------------------------------------------------------------
+CreateHpFrameSprite()
+{
+	if( HpFrameSprites[ 0 ] )
+		DeleteHpFrameSprite();
+
+    MenuLoad( GetDFMenuName() );
+    //
+    int i;
+    HpFrameSprites[0] = MenuFind(HPFRAME_SPRITE_VID, 999999);
+	//
+    SetGammaForHpSprites( DEFAULT_ALPHA_FOR_HPFRAME << 24 );
+}
+
+
+//-----------------------------------------------------------------
+DeleteHpFrameSprite()
+{
+	if( HpFrameSprites[0] )
+		MenuRelease( GetDFMenuName() );
+	Genocide(HPFRAME_SPRITE_VID);
+}
+
+
+//-----------------------------------------------------------------
+HpFrameSpriteTact()
+{
+	if( !HpFrameSprites[ 0 ] )
+		return;
+
+    if( StartHpFrameBlinkTime )
+    {
+        int DeltaTime = GetTime() - StartHpFrameBlinkTime;
+
+        if( DeltaTime < BLINK_TIME_HPSPRITE_1 )
+            SetGammaForHpSprites( CountAlpha( DEFAULT_ALPHA_FOR_HPFRAME, giBlinkAlpha,
+                                                 DeltaTime * 255 / BLINK_TIME_HPSPRITE_1 ) << 24 );
+        else
+        if( DeltaTime < BLINK_TIME_HPSPRITE_1 + BLINK_TIME_HPSPRITE_2 )
+        {
+            DeltaTime -= BLINK_TIME_HPSPRITE_1;
+            SetGammaForHpSprites( CountAlpha( giBlinkAlpha, DEFAULT_ALPHA_FOR_HPFRAME,
+                                                  DeltaTime * 255 / BLINK_TIME_HPSPRITE_2 ) << 24 );
+        }
+        else
+        {
+            StartHpFrameBlinkTime = 0;
+            giBlinkAlpha = DEFAULT_ALPHA_FOR_HPFRAME;
+            SetGammaForHpSprites( DEFAULT_ALPHA_FOR_HPFRAME << 24 );
+        }
+    }
+}
+
+
+//-----------------------------------------------------------------
+BlinkHpFrameSprite( int iBlinkPercent )
+{
+    //сделаем накопительную систему
+	StartHpFrameBlinkTime = GetTime();
+	//
+	int OldAlpha = giBlinkAlpha;
+    giBlinkAlpha = BLINK_ALPHA_FOR_HPFRAME +
+		( DEFAULT_ALPHA_FOR_HPFRAME - BLINK_ALPHA_FOR_HPFRAME ) * ( 100 - iBlinkPercent ) / 100;
+
+	giBlinkAlpha -= ( DEFAULT_ALPHA_FOR_HPFRAME - OldAlpha );
+	//
+	if( giBlinkAlpha < BLINK_ALPHA_FOR_HPFRAME )
+		giBlinkAlpha = BLINK_ALPHA_FOR_HPFRAME;
+	//
+	if( giBlinkAlpha > BLINK_MIN_ALPHA_FOR_HPFRAME )
+		giBlinkAlpha = BLINK_MIN_ALPHA_FOR_HPFRAME;
+
+	//LogToConsole( "iBlinkPercent = " + itoa( iBlinkPercent ) + " - alpha = " + itoa( giBlinkAlpha ) );
+	//
+
+	if( !HpFrameSprites[ 0 ] )
+		CreateHpFrameSprite();
+}
+
+
+//-----------------------------------------------------------------
+F250_DAMAGE(int unit, int beating_unit, int damage)
+{
+	int ret = 0;
+	//
+	if(Z_SAW_DEMO_VER && beating_unit)
+	{
+		int newDamage = 0;
+		if((GetVid(beating_unit)==2015 || GetVid(beating_unit)==2018)&&(damage > 45))
+			newDamage = 45;
+		//
+		if(newDamage != 0)
+		{
+			//*zm081117. жёсткий дебильный хак, но зато exe-шник не портить
+			//!!!если опять эта тема понадобится, то юзать CalcHeroDamage
+			SendCommandA(0, EXT_ADDSKILL, RPGHERO__HP, damage);
+			Action(unit, ACT_DAMAGE, newDamage);
+			return 1;
+		}
+	}
+
+	//blink only for current player
+	if( Action( unit, ACT_GET_ARMY ) != giCurArmy )
+		return ret;
+	//LogToConsole( "zmtest - damage hero" );
+	//
+	int CurHp = Action( unit, ACT_GET_HP );
+
+	if( CurHp > 0 && !Z_DEBUG)
+	{
+		int blink = 0;
+		int damageP = damage * 100 / CurHp;
+		//
+		if( damageP >= DMG_FRAME_MAX_DAMAGE )
+			blink = 100;
+		else
+		{
+			blink = DMG_FRAME_BLINK_MIN +
+					 (100-DMG_FRAME_BLINK_MIN)*damageP / DMG_FRAME_MAX_DAMAGE;
+		}
+		BlinkHpFrameSprite( blink );
+	}
+	return ret;
+}
+
+
+//-----------------------------------------------------------------
+F255_DAMAGE( int unit, int beating_unit, int damage )
+{ F250_DAMAGE( unit, beating_unit, damage ); }
+
+F260_DAMAGE( int unit, int beating_unit, int damage )
+{ F250_DAMAGE( unit, beating_unit, damage ); }
+
+F265_DAMAGE( int unit, int beating_unit, int damage )
+{ F250_DAMAGE( unit, beating_unit, damage ); }
+
+F270_DAMAGE( int unit, int beating_unit, int damage )
+{ F250_DAMAGE( unit, beating_unit, damage ); }
+
+F275_DAMAGE( int unit, int beating_unit, int damage )
+{ F250_DAMAGE( unit, beating_unit, damage ); }
+
+F280_DAMAGE( int unit, int beating_unit, int damage )
+{ F250_DAMAGE( unit, beating_unit, damage ); }
+
+F285_DAMAGE( int unit, int beating_unit, int damage )
+{ F250_DAMAGE( unit, beating_unit, damage ); }
+
+F1206_DAMAGE( int unit, int beating_unit, int damage )
+{ F250_DAMAGE( unit, beating_unit, damage ); }
+
+F3000_DAMAGE( int unit, int beating_unit, int damage )
+{ F250_DAMAGE( unit, beating_unit, damage ); }
+
+F3100_DAMAGE( int unit, int beating_unit, int damage )
+{ F250_DAMAGE( unit, beating_unit, damage ); }
+
+F3629_DAMAGE( int unit, int beating_unit, int damage )
+{ F250_DAMAGE( unit, beating_unit, damage ); }
+
+
+//-----------------------------------------------------------------
+//возвращает в итоге наносимый герою damage
+CalcHeroDamage(int unit, int beating_unit, int damage)
+{
+//	if(Z_DEBUG2)
+//		return 0;
+
+	if(g_bNoDmgByCar && beating_unit == 0)
+		return 0;
+	//
+	//Log2("CalcHeroDamage " + itoa(beating_unit) + ", " + itoa(damage) + ", " + itoa(Action(beating_unit, ACT_GET_ARMY)) + ", " + itoa(GetVid(beating_unit)));
+	//
+	if(damage > 0 && beating_unit)
+	{
+		int vid = GetVid(beating_unit);
+		if(Action(beating_unit, ACT_GET_ARMY) == 2 || vid == 402 || vid == 401 || vid == 435
+													|| vid == 1740 || vid == 2333 || vid == 3308)
+		{
+			damage = damage * HERO_DMG_BY_ARMY2 / 100;
+			if(damage == 0)
+				damage = 1;
+		}
+	}
+	//
+	return damage;
+}
+

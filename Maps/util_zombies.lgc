@@ -1,0 +1,295 @@
+#define  UTIL_ZOMBIES_H aaa
+//----------------------------------------------------------------------------
+//  @brief
+//		
+
+//  @ingroup
+    
+//  2008Dec24 created. Zmanovsky Peter.
+//            ZombiesTact() was copied from ZS1 and modified
+//  (C) 2007    Sigma-Team
+//-----------------------------------------------------------------------------
+
+
+
+static int s_aRandZombies[] = {3800, 3950, 3976, 3805, 3984, 3988, 3972, 3980, 3954};
+
+RoboTact();
+int g_RoboRays[2] = {0 , 0};
+int g_RoboLights[2] = {0 , 0};
+
+//------------------------------------------------------------------------------------------
+RandomizeZombie(int unit)
+{
+	int cnt = sizeof(s_aRandZombies)/4;
+	int r = Random_(cnt-1);
+	if( GetVidData(s_aRandZombies[r], VID_EXIST))
+		Action(unit, ACT_CHANGE_VID, s_aRandZombies[r]);
+}
+
+
+//------------------------------------------------------------------------------------------
+ZombiesTact()
+{
+	RoboTact();
+return;
+	//
+	//делаем раз в 2 секунды
+	static int iPrevTime = 0;
+	if(iPrevTime != 0 && GetTime() - iPrevTime < 2000)
+		return;
+	iPrevTime = GetTime();
+	//
+	int flX = 0;//GetX(Flagman(0));
+	int flY = 0;//GetY(Flagman(0));
+	if(Flagman(0))
+	{
+		flX = GetX(Flagman(0));
+		flY = GetY(Flagman(0));
+	}
+	//
+	int i;
+	for(i = FirstUnit(U_UNIT); i; i = NextUnit())
+	{
+		bool b = false;
+		//
+		int vid = GetVid(i);
+		if(IsMonsterVid(vid) && !IsFreezed(i)/*&& Action(i, ACT_GET_COMMAND) == COM_NONE*/)
+		{
+			int beh = Action(i, ACT_GET_BEHAVE);
+			//монстры с выключенным BEHAVE
+			if((beh&BEH_RANDOM_MOVE) && (!Flagman(0) || SizeTo(i, flX, flY) <= 2000))
+			{
+				b = true;
+			}
+			/*else
+			if(beh==BEH_ACTIVE && Action(i, ACT_GET_COMMAND) == COM_NONE)
+			{
+				//монстры, у которых только BEH_ACTIVE, должны просто бродить, если рядом нет игрока
+				//если же игрок подошел, то у них должен врубаться agressive
+				int sizeTo = 0;
+				if(Flagman(0))
+					sizeTo = SizeTo(i, flX, flY);
+				//
+				if(sizeTo <= GetVidData(vid, VID_DETECTRANGE) + 200)
+				{
+					b = false;
+					Action(i, ACT_SET_BEHAVE, BEH_AGGRESSIVE|BEH_ACTIVE);
+				}
+				else
+					b = true;
+			}*/
+		}
+		//
+		if(b)
+		{
+			int timer = Action(i, ACT_GET_TIMER);
+			if(timer == 0)
+			{
+				Action(i, ACT_SET_TIMER, 2000 + Random2(3000));
+				int x = GetX(i) - 100 + Random2(200);
+				int y = GetY(i) - 100 + Random2(200);
+				Action(i, ACT_MOVE, x, y, GetGroundZ(x, y));
+			}
+			else
+			if(timer <= 1000)
+			{
+				Action(i, ACT_STOP);
+			}
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+F3625_14(int unit, int parent)
+{
+	Common_Born(unit, parent);
+	RandomizeZombie(unit);
+}
+
+//------------------------------------------------------------------------------------------
+//алиен-летун превращается в валькирию
+F1050_14(int unit, int parent)
+{
+	Common_Born(unit, parent);
+	//
+	int NewVid = 3996;
+	if(GetVidData(NewVid, VID_EXIST))
+		Action(unit, ACT_CHANGE_VID, NewVid);
+}
+
+
+//------------------------------------------------------------------------------------------
+//908-ой триггер, когда попадается команда ACT_STOP_STACK, убивает у себя имя (для GetNamedMonsters)
+F908_0(int unit)
+{
+	int i;
+	string str = "DeleteM";	//волшебство!!
+	for(i = 0; i < 4; i++)
+	{
+		if(Action(unit, ACT_NO_STACK, i) != 0 && Action(unit, ACT_GET_COMMAND) == COM_NONE)
+		{
+			/*static int prev = -1;
+			if(prev == -1 || prev != Action(unit, ACT_NO_STACK, i))
+			{
+				Log2("ACT_NO_STACK - " + itoa(Action(unit, ACT_NO_STACK, i)));
+				Log2("ACT_NO_STACK2 - " + itoa(Action(unit, ACT_NO_STACK, i, 1)));
+				Log2("was m1 " + itoa(SendCommand(EXT_GetNamedMonst, 1)));
+				prev = Action(unit, ACT_NO_STACK, i);
+			}*/
+			//
+			if(Action(unit, ACT_NO_STACK, i, 1) == 0)
+			{
+				//Log2("was m1 " + itoa(SendCommand(EXT_GetNamedMonst, 1)));
+				Action(unit, ACT_SET_NAME, &str);
+				//Log2("new name " + Action(unit, ACT_GET_NAME));
+				//Log2("new m1 " + itoa(SendCommand(EXT_GetNamedMonst, 1)));
+			}
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+RoboTact()
+{
+	int i;
+	int iUnit = Flagman(0);
+	if(!iUnit || GetVid(iUnit) != 3040)
+	{
+		for(i = 0; i < 2; i++)
+		{
+			if(g_RoboLights[i])
+			{
+				Destroy(g_RoboLights[i]);
+				g_RoboLights[i] = 0;
+			}
+			if(g_RoboRays[i])
+			{
+				Destroy(g_RoboRays[i]);
+				g_RoboRays[i] = 0;
+			}
+		}
+		return;
+	}
+	//
+	for(i = 0; i < 2; i++)
+	{
+		if(!g_RoboRays[i])
+			g_RoboRays[i] = CreateSprite( NVID_CAR_RAY_LIGTH, 0, 0, 0 );
+		if(!g_RoboLights[i])
+			g_RoboLights[i] = CreateSprite( NVID_CAR_SPOT_LIGTH, 0, 0, 0 );
+	}
+	//
+	//arrays with coordinates
+	static int RoboLightsR[] =	{ 0, 0 };
+	static int RoboLightsA[] =	{ 0, 0 };
+	static int RoboLightRaysR[] =	{ 0, 0 };
+	static int RoboLightRaysA[] =	{ 0, 0 };
+
+	iff( 1 )
+	{
+		//get cartesian coordinates from radial
+		int j;
+		for( j = 0; j < 2; j++ )
+		{
+			RoboLightsA[j] = SendCommand( EXT_CONVERFROMCARTESIAN, RoboLightsX[j], RoboLightsY[j], 1 );
+			RoboLightsR[j] = SendCommand( EXT_CONVERFROMCARTESIAN, RoboLightsX[j], RoboLightsY[j], 2 );
+			RoboLightRaysA[j] = SendCommand( EXT_CONVERFROMCARTESIAN, RoboLightRaysX[j], RoboLightRaysY[j], 1 );
+			RoboLightRaysR[j] = SendCommand( EXT_CONVERFROMCARTESIAN, RoboLightRaysX[j], RoboLightRaysY[j], 2 );
+		}
+	}
+	//
+	//int dir = DirectionTo(Flagman(0), GetInputAction(IA_MOUSE_X, 0), GetInputAction(IA_MOUSE_Y, 0) + GetZ(Flagman(0)) + SPOTLIGHT_Z);
+	for(i = 0; i < 2; i++)
+	{
+		int dir = GetDirection(iUnit);
+		int link = Action(iUnit, ACT_GET_LINK);
+		if(link)
+			dir = GetDirection(link);
+		Action(g_RoboRays[i], ACT_CHANGE_DIRECTION, dir);
+		Action(g_RoboLights[i], ACT_CHANGE_DIRECTION, dir);
+		//
+		int dir2 = dir + RoboLightsA[i];
+		int x, y, z;
+		x = RoboLightsR[i] * Sin(dir2) / 1024;
+		y = -RoboLightsR[i] * Cos(dir2) / 1024 * ASPECT_RATIO_NUMERATOR/ASPECT_RATIO_DENOMINATOR;
+		z = GetZ(iUnit) + ROBO_LIGHT_Z;
+		Action(g_RoboLights[i], ACT_CHANGE_COOR, GetX(iUnit) + x, GetY(iUnit) + y, z);
+		//
+		dir2 = dir + RoboLightRaysA[i];
+		x = RoboLightRaysR[i] * Sin(dir2) / 1024;
+		y = -RoboLightRaysR[i] * Cos(dir2) / 1024 * ASPECT_RATIO_NUMERATOR/ASPECT_RATIO_DENOMINATOR;
+		z = GetZ(iUnit) + ROBO_LIGHT_Z;
+		Action(g_RoboRays[i], ACT_CHANGE_COOR, GetX(iUnit) + x, GetY(iUnit) + y, z);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+CommonSetBehaveOnBorn(int unit)
+{
+	if(!unit)
+		return;
+	int beh = Action(unit, ACT_GET_BEHAVE);
+	if( (beh&BEH_ACTIVE_AFTER_DAMAGE) && (beh&BEH_ACTIVE))
+		Action(unit, ACT_SET_BEHAVE, beh&(~BEH_ACTIVE));
+	//
+	if(0)//Z_DEBUG)
+	{
+		if( (beh&BEH_RANDOM_MOVE) && (beh&BEH_AGGRESSIVE))
+			Action(unit, ACT_SET_BEHAVE, beh&(~BEH_AGGRESSIVE));
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+CommonSetBehaveOnDamage(int unit)
+{
+	if(!unit)
+		return;
+/*	int beh = Action(unit, ACT_GET_BEHAVE);
+	if( (beh&BEH_ACTIVE_AFTER_DAMAGE) && !(beh&BEH_ACTIVE))
+		Action(unit, ACT_SET_BEHAVE, beh|BEH_ACTIVE);*/
+}
+
+
+//------------------------------------------------------------------------------------------
+//смерть шипа - убить эффект
+On3958Death(int unit)
+{
+	if(!unit)
+		return;
+	//
+	int x = GetX(unit);
+	int y = GetY(unit);
+	int z = GetZ(unit);
+	//
+	int spr1 = 0;
+	int spr2 = 0;
+	spr1 = FindNearestSprite(GETSPRITE_VID(3316), x, y, 100);
+	if(SizeTo(spr1, x ,y) > 85)
+		spr1 = 0;
+	if(spr1)
+	{
+		spr2 = GetSprite(GETSPRITE_VID(3318), GetX(spr1), GetY(spr1));
+		if(!spr2)
+		spr2 = FindNearestSprite(GETSPRITE_VID(3318), x, y, 100);
+		if(SizeTo(spr2, x ,y) > 85)
+			spr2 = 0;
+	}
+	//
+	//Log2("spr1 = " + itoa(spr1) + ". spr2 = " + itoa(spr2));
+	//
+	if(spr1 && spr2)
+	{
+		int anim = GetAnimation(spr2);
+		if(anim != ANI_DEATH && anim != ANI_DEATH2)
+		{
+			Destroy(spr1);
+			Destroy(spr2);
+		}
+	}
+}
+

@@ -1,0 +1,27 @@
+#include "maps\export.lgc"
+#include "maps\common.lgc"
+
+#ifndef UTIL_SHOP_H
+	#include "maps\util_shop.lgc"
+#endif
+
+#ifndef UTILHELP_H
+	#include "maps\util_help.lgc"
+#endif
+
+//------------------------------------------------------------------------------------------
+main()
+{
+	iff( true )
+	{
+		SetMapTypeEx( MAP_TYPE_SHOP, "" );
+		CreateShop();
+	}
+
+	ControlShop();
+	CheatsTact();
+	CtrlStatusMsg();
+    //
+    if( OneTimeInSecond() )
+        MusicTact();
+}

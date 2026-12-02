@@ -1,0 +1,458 @@
+#define UTIL_SHOP_H 1
+//------------------------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working with shop
+//        
+
+//  @ingroup
+    
+//  2004Dec01 created. Zmanovsky Peter.
+//  (C) 2004    Sigma-Team
+//------------------------------------------------------------------------------------------
+
+#ifndef UTIL_HEROSPRITE_H
+	#include "maps\util_herosprite.lgc"
+#endif
+
+#ifndef UTIL_MUSIC_H
+	#include "maps\util_music.lgc"
+#endif
+
+#ifndef COMMON_MENU_H
+	#include "maps\common_menu.lgc"
+#endif
+
+//------------------------------------------------------------------------------------------
+//current menu type, look MENU_XXX.
+static int MenuState = 0;
+//
+static int ScrollerY2[ 2 ] = { 0, 0};
+static int ScrollerLen2[ 2 ] = { 0, 0};
+static int ScrollerScale2[ 2 ] = { 0, 0};
+//
+
+//------------------------------------------------------------------------------------------
+//constants for list of items (changed from code)
+static string ITEM_NAME_1;
+static string ITEM_NAME_2;
+static string ITEM_NAME_3;
+static string ITEM_NAME_4;
+static string ITEM_NAME_5;
+static string ITEM_COST_1;
+static string ITEM_COST_2;
+static string ITEM_COST_3;
+static string ITEM_COST_4;
+static string ITEM_COST_5;
+//constants for buy/sell buttons (changed from code)
+static string BuyWeapon;
+static string BuyAmmo;
+static string Price_Weapon;
+static string Price_Ammo;
+static string BuyBtnWear;
+
+
+//------------------------------------------------------------------------------------------
+ShowShop();
+
+
+//------------------------------------------------------------------------------------------
+ChangeMenuStateSH( int new_menu_type )
+{
+	MenuState = new_menu_type;
+	if( giMapType != MAP_TYPE_LEVELSHOP )
+		Effect( EFF_FADE, 0, 0, FADE_GAME_TIME );
+	StartEffectTime = GetTime();
+}
+
+
+//------------------------------------------------------------------------------------------
+CreateShop()
+{
+	if( giMapType != MAP_TYPE_LEVEL && giMapType != MAP_TYPE_SHOP )
+		return;
+	//
+	SetScrollType( SCROLL_NONE );
+	Pause( 1 );
+	SetCursor( CURSOR_NORMAL );
+	MenuState = MENU_SHOP;
+
+	//
+	if( giMapType == MAP_TYPE_LEVEL )
+	{
+		PushMapType();
+		SetMapTypeEx( MAP_TYPE_LEVELSHOP, "" );
+	}
+	//
+	//StartEffectTime = GetTime() - FADE_GAME_TIME / 2 - 1;	- old version
+	ShowShop();
+	//
+	Action50 = 1;
+}
+
+
+//------------------------------------------------------------------------------------------
+CloseShop()
+{
+	if( giMapType != MAP_TYPE_LEVELSHOP && giMapType != MAP_TYPE_SHOP )
+		return;
+	//
+	SendCommandA(0, EXT_SELECTBESTWEAPON);	//zmNEW2005Oct17
+	//
+	ShowCharScreen( CS_SHOPSMALL, 0 );
+	DeleteHeroSprite();
+	MenuRelease();
+	//SetScrollTypeEx( ST_DEFAULT );
+	//Pause( 0 );
+	//
+	if( giMapType == MAP_TYPE_LEVELSHOP )
+	{
+		SetCursor( CURSOR_ATTACK );
+		PopMapType();
+	}
+	//PopMenuState();
+	Action50 = 2;
+	if(Flagman(0))
+	{
+		giLastShopX = GetX(Flagman(0));
+		giLastShopY = GetY(Flagman(0));
+	}
+	else
+		Action50 = 3;
+}
+
+
+//------------------------------------------------------------------------------------------
+ShowShop()
+{
+	PushMenuState();
+
+	//pause again, cause it was unpause while hiding menus
+	SetScrollType( SCROLL_NONE );
+	Pause( 1 );
+
+	//create shop.men
+	MenuRelease();
+	//MenuLoad("maps\\shop.men");
+	MenuLoad("maps\\inventory_shop.men");
+	//
+    if(giMapType == MAP_TYPE_SHOP)
+    {
+		int spr = MenuFindNamed( "MT_SHOPMENU" );
+		if(spr) Destroy(spr);
+	    spr = MenuFindNamed( "MT_INVMENU" );
+		if(spr) Destroy(spr);
+	    spr = MenuFindNamed( "MT_LOGSMENU" );
+		if(spr) Destroy(spr);
+	    spr = MenuFindNamed( "MT_PAUSEMENU" );
+		if(spr) Destroy(spr);
+    }
+    //
+	//allign inventories first to prevent blinking
+	AllignInventory();
+	SendCommand( EXT_RefreshShop );
+
+	//if( !Z_DEBUG )
+	//	CreateHeroSprite( 40, 170 );
+	//
+	FindScrollers(true);
+	//
+	ShowCharScreen( CS_SHOPSMALL, 1 );
+}
+
+
+//------------------------------------------------------------------------------------------
+FindScrollers(bool bShop)
+{
+	if(bShop)
+	{
+		Scroller2[0] = MenuFindNamed("SHOP_SLIDER_1");
+		Scroller2[1] = MenuFindNamed("SHOP_SLIDER_2");
+	}
+	else
+	{
+		Scroller2[0] = MenuFindNamed("SHOP_SLIDER_1");
+		Scroller2[1] = MenuFindNamed("LM_SCROLL");
+	}
+	//
+	int i;
+	for(i = 0; i < 2; i++)
+	{
+		if(Scroller2[i])
+		{
+			ScrollerY2[i] = GetY(Scroller2[i]);
+			ScrollerScale2[i] = Action( Scroller2[i], ACT_GET_SCALE, 1 );
+			ScrollerLen2[i] = GetVidData(GetVid(Scroller2[i]), VID_SIZE_Y) * ScrollerScale2[i]/1000;
+		}
+	}
+	//
+	ControlScrollers(bShop);
+}
+
+
+//------------------------------------------------------------------------------------------
+ControlScrollers(bool bShop)	//¬ £ §¨­ «¨¡® LogScreen
+{
+	static int BtnCLicked = 0;
+    if( !GetInputAction(IM_LBUTTONDOWN) )
+		BtnCLicked = 0;
+	//
+	int NewLen[2], MinY[2], MaxY[2], NewY[2];
+	//
+	int ItemsNum = 0, PagesNum = 0, FirstItem = 0;
+	int i;
+	for( i = 0; i < 2; i++ )
+	{
+		int iInvNum = -1;
+		if(i == 0)
+			iInvNum = INV_MAIN;
+		else
+		if(bShop)
+			iInvNum = INV_SHOP;
+		//
+		if(iInvNum != -1)
+		{
+			ItemsNum = SendCommand(EXT_GETSHOPITEMSNUM, iInvNum);
+			PagesNum = ItemsNum - SendCommand( EXT_GETSHOWNSHOPITEMSNUM, iInvNum ) + 1;
+			FirstItem = SendCommand( EXT_GETFIRSTSHOWNITEM, iInvNum );
+		}
+		else
+		{
+			ItemsNum = SendCommand(EXT_GetLogsNum);
+			PagesNum = GetLogPagesNum();
+			if(PagesNum<0)
+				PagesNum = 0;
+			FirstItem = giCurLog;
+		}
+		//
+		if( Scroller2[ i ] )
+		{
+			int ScaleY = 1000;
+			if(ItemsNum)
+				ScaleY = 1000 - ( PagesNum - 1 ) * 1000 / ItemsNum;
+			//
+			Action( Scroller2[ i ], ACT_SET_SCALE, 1000, ScaleY*ScrollerScale2[i] / 1000, 1000 );
+			NewLen[ i ] = ScrollerLen2[ i ] * ScaleY / 1000;
+			//
+			MinY[ i ] = ScrollerY2[i] - ScrollerLen2[i] / 2 + NewLen[i] / 2;
+			MaxY[ i ] = ScrollerY2[i] + ScrollerLen2[i] / 2 - NewLen[i] / 2;
+
+			if( PagesNum > 1 )
+				NewY[ i ] = MinY[ i ] + ( MaxY[ i ] - MinY[ i ] ) * FirstItem / ( PagesNum - 1 );
+			else
+				NewY[ i ] = MinY[ i ];
+			//
+			Action(	Scroller2[ i ], ACT_CHANGE_COOR, GetX(Scroller2[i]), NewY[i], GetZ(Scroller2[i]) );
+		}
+	}
+	//
+	
+    int x = GetInputAction(IA_SCREEN_MOUSE_X);
+    int y = GetInputAction(IA_SCREEN_MOUSE_Y);
+	//
+	int CurBtn = 0;
+	static int LastMouseOverBtn = 0;
+	//
+	for( i = 0; i < 2; i++ )
+	{
+		if( Scroller2[ i ] )
+		{
+			int z = GetZ( Scroller2[ i ] );
+			int minY = ToScreenY( ScrollerY2[ i ], z ) - ScrollerLen2[ i ] / 2;	
+			int xx = ToScreenX( GetX(Scroller2[ i ]) );
+			int NewY_Scr = ToScreenY(NewY[i], z);
+			int len = ScrollerLen2[i];
+			//
+			//Log2("bbb - "+itoa(x)+"-"+itoa(xx)+"-"+itoa(y)+"-"+itoa(minY)+"-"+itoa(ScrollerLen[i]));
+			bool MouseAboveBtn = ( x >= xx-3 && x <= xx+7 && y >= minY && y <= minY+len );
+			//Log2("bbb -" +itoa(MouseAboveBtn) );
+			CurBtn = Scroller2[ i ];
+			//
+            if( GetInputAction(IM_LBUTTONCLICK) || BtnCLicked == CurBtn )
+			{
+				static int BtnYDispl = 0;
+				int l = NewLen[i]/2;
+				//Log2("1 - " + itoa(y) + "-" + itoa(NewY_Scr) + "-" + itoa(l));
+				//Log2("0 - " + itoa(MouseAboveBtn) + "-" + itoa(BtnCLicked) + "-" + itoa(CurBtn));
+				if(MouseAboveBtn && BtnCLicked != CurBtn && y >= NewY_Scr - l && y <= NewY_Scr + l )
+				{
+					BtnCLicked = CurBtn;
+					BtnYDispl = y - NewY_Scr;
+					//Log2("2");
+				}
+				//
+				bool t = x >= xx-100 && x <= xx+100 && BtnCLicked == CurBtn;
+				if(MouseAboveBtn || t )
+				{
+					//Log2("3");
+					if( !t )
+					{
+						BtnYDispl = 0;
+						BtnCLicked = CurBtn;
+					}
+					//
+					int val = (y-BtnYDispl - ToScreenY(MinY[i], z)) * 1000/(MaxY[i] - MinY[i]);
+					//Log2("val = " + itoa(val));
+					if(i == 0)
+						SendCommand(EXT_SHOPSCROLL, val, INV_MAIN);
+					else
+					if(bShop)
+						SendCommand(EXT_SHOPSCROLL, val, INV_SHOP);
+					else
+						SetLogScroll(val);
+					//Log2( itoa(val) + "-" + itoa(BtnYDispl) );
+				}
+			}
+			else
+			if(MouseAboveBtn)
+			{
+				//process mouse move
+				if( LastMouseOverBtn != CurBtn )
+				{
+					PlaySFX( 42 );
+					LastMouseOverBtn = CurBtn;
+				}
+				break;
+			}
+		}
+	}
+	//
+	if( !CurBtn )
+		LastMouseOverBtn = 0;
+	//
+	int btn;
+	if( btn = MenuLClick() )
+	{
+		if( MenuNVidUnderCursor()==2210 )
+		{
+			if(btn == MenuFindNamed("SHOP_SLIDER_BTN_1") )
+				SendCommand( EXT_SHOPLISTPAGEUP, INV_MAIN );
+			if(btn == MenuFindNamed("SHOP_SLIDER_BTN_2") )
+				SendCommand( EXT_SHOPLISTPAGEDOWN, INV_MAIN );
+			if(bShop)
+			{
+				if(btn == MenuFindNamed("SHOP_SLIDER_BTN_3") )
+					SendCommand( EXT_SHOPLISTPAGEUP, INV_SHOP );
+				if(btn == MenuFindNamed("SHOP_SLIDER_BTN_4") )
+					SendCommand( EXT_SHOPLISTPAGEDOWN, INV_SHOP );
+			}
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+ControlShop()
+{
+	if( giMapType != MAP_TYPE_LEVELSHOP && giMapType != MAP_TYPE_SHOP )
+		return;
+	//
+	ControlLives(MenuFind( 2223 , 999999 ));
+	//
+	CommonTact();
+	CharScreenTact();
+	//
+	HeroSpriteTact();
+
+	//control menus
+
+	if( MenuState == MENU_SHOP )
+	{
+		if( StartEffectTime )
+		{
+			StartEffectTime = 0;
+			ShowShop();
+		}
+
+		//int btn;
+		//if( btn = MenuLClick() )
+		//{
+			//move forward or back
+			//if( MenuNVidUnderCursor() == 718 )
+			//{
+				//if( GetX( btn ) > 400 )
+				//	ChangeMenuStateSH( MENU_PLAY );
+				//else
+				//	ChangeMenuStateSH( MENU_MAIN );
+			//}
+		//}
+
+		//move back
+		if( GetKey() == VK_ESCAPE )
+			ChangeMenuStateSH( MENU_MAIN );
+		//move forward
+		if( GetKey() == ' ' || GetKey() == VK_RETURN || 
+			giMapType == MAP_TYPE_SHOP && ( MenuLClick() && MenuLClick() == MenuFindNamed("INV_BTN_CLOSE") ) )
+		{
+			ChangeMenuStateSH( MENU_PLAY );
+		}
+		//
+		ControlScrollers(true);
+
+		CtrlStatusMsg();
+	}
+	else
+	if( MenuState == MENU_OPTIONS )
+	{
+		/*if( StartEffectTime )
+		{
+			if( (GetTime()-StartEffectTime) > FADE_GAME_TIME/2 )
+			{
+				StartEffectTime = 0;
+				
+				CreateOptionsMenu( "maps\\options.men" );
+			}
+		}
+
+		TactOptionsMenu();
+		int btn = MenuLClick();
+		if( btn && MenuNVidUnderCursor() == 705 )
+		{
+			if( btn == MenuFindNamed( "GOTO_GAME" ) )
+				ChangeMenuStateSH( MENU_SHOP );
+			else
+			if( btn == MenuFindNamed( "GOTO_MAINMENU" ) )
+				GoToMainMenu();
+		}
+		if( GetKey() == VK_ESCAPE )
+			ChangeMenuStateSH( MENU_SHOP );*/
+	}
+	else
+	if( MenuState == MENU_PLAY )
+	{
+		if( ( GetTime() - StartEffectTime) > FADE_GAME_TIME/2 || giMapType == MAP_TYPE_LEVELSHOP )
+		{
+			// çàãðóçêà èãðîâîé êàðòû
+			StartEffectTime = 0;
+			if( giMapType != MAP_TYPE_LEVELSHOP )
+				StopMusicEx();
+
+			if( giMapType == MAP_TYPE_LEVELSHOP )
+				CloseMenuWndAndAssign();//CloseShop();
+			else
+			{
+				CloseShop();
+				SetLevelNumber( Z_FIRST_LEVEL_NUM, -1 );
+				SendCommandA( -1, EXT_OnLevelWin );
+				LoadCurLevel();
+				LoadCurNextMap();
+			}
+		}
+	}
+	else
+	if( MenuState == MENU_MAIN )
+	{
+		if( ( GetTime() - StartEffectTime ) > FADE_GAME_TIME/2 || giMapType == MAP_TYPE_LEVELSHOP)
+		{
+			StartEffectTime = 0;
+			if( giMapType == MAP_TYPE_LEVELSHOP )
+				CloseMenuWndAndAssign();//CloseShop();
+			else
+			{
+				CloseShop();
+				MenuRelease();//zmnew 2005Apr28 - wit said do this to delete "loading" sprite
+				Load( "maps\\mainmenu.map" );
+			}
+			MenuState = 0;
+		}
+	}
+}

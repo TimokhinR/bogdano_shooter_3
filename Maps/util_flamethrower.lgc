@@ -1,0 +1,91 @@
+#define UTIL_FLAMETHROWER_H 1
+//------------------------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working with flamethrower
+//        
+
+//  @ingroup
+    
+//  2004Oct24 created. Zmanovsky Peter.
+//          *zm2006Feb16. freeze weapon.
+//  (C) 2004    Sigma-Team
+//------------------------------------------------------------------------------------------
+
+
+
+//------------------------------------------------------------------------------------------
+BurningDamage( int iUnit, int iBeatingUnit, int iDamage )
+{
+    int ret = 0;
+
+    int bvid = 0;
+    if(iBeatingUnit)
+    	bvid = GetVid(iBeatingUnit);
+    //if monster is damages from reducing weapon
+    if( iBeatingUnit && ( bvid == NVID_FLAMETHROWER_BULLET || bvid == NVID_FLAMETHROWER_BULLET2
+        || bvid == NVID_BURNER_BULLET || bvid == NVID_BURNER_BULLET2 ) )
+    {
+        int VidNum = GetVid( iUnit );
+        //
+        int MaxHp = GetVidData( VidNum, VID_MAXHP );
+        if( MaxHp )
+        {
+            //small monsters must be burned more intensively
+            MaxHp = MaxHp * 1000 / Action( iUnit, ACT_GET_SCALE, 0 );
+
+//            int hp = Action(iUnit, ACT_GET_HP);
+            //get current gamma
+            int r = Action( iUnit, ACT_GET_GAMMA, 1 );
+            int g = Action( iUnit, ACT_GET_GAMMA, 2 );
+            int b = Action( iUnit, ACT_GET_GAMMA, 3 );
+
+            //count new gamma
+            int k = iDamage * BURNING_PER_DAMAGE / MaxHp;
+            if( k < 1 )
+                k = 1;
+
+            //
+            r -= k; if( r < MIN_BURNING ) r = MIN_BURNING;
+            g -= k; if( g < MIN_BURNING ) g = MIN_BURNING;
+            b -= k; if( b < MIN_BURNING ) b = MIN_BURNING;
+            //set new gama
+            int Gamma = GammaEncodeToDword( r, g, b );
+            //LogToConsole( "New Gamma - " + itoa(r) + "-" +itoa(g) + "-" +itoa(b)  );
+            Action( iUnit, ACT_SET_GAMMA, Gamma );
+        }
+    }
+    return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+//здесь же заморозку зафигачим
+FreezeDamage( int iUnit, int iBeatingUnit, int iDamage )
+{
+    int ret = 0;
+    //
+    int beatVid = GetVid(iBeatingUnit);
+    if(!iBeatingUnit || (beatVid != NVID_FREEZEWPN_BULLET && beatVid != NVID_FREEZEWPN_BULLET2))
+        return ret;
+
+    //
+    //морозим, когда уже подыхать пора
+    //
+    int NewHp = Action(iUnit, ACT_GET_HP) - iDamage;
+    if(NewHp <= 0)
+    {
+        //вдруг уже заморожен, или вдруг не надо морозить такого красивого монстра
+        int t = IsForFreeze(iUnit);
+        //не наносим повреждения, если уже заморожен, либо собрались морозить
+        if(t == 0 || t == 1)
+            ret = 1;
+        //морозим, если можно морозить
+        if(t == 1)
+        {
+            FreezeMonster(giCurArmy, iUnit);
+        }
+    }
+    //
+    return ret;
+}
+

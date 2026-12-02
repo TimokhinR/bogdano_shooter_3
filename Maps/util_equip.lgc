@@ -1,0 +1,142 @@
+#define UTILEQUIP_H	aaa
+//----------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working with equip items
+//        
+
+//  @ingroup
+    
+//  2004Dec14 created. Zmanovsky Peter.
+//  (C) 2004    Sigma-Team
+//-----------------------------------------------------------------------------
+
+//------------------------------------------------------------------------------------------
+int gpDrones[MAX_PLAYER];
+int giDroneEguipNum[MAX_PLAYER];
+int giDroneId[MAX_PLAYER];
+
+
+//------------------------------------------------------------------------------------------
+DroneTact(int nArmy);
+
+
+//------------------------------------------------------------------------------------------
+GetVidFromEquip(int iEquip)
+{
+	if(iEquip == ITM_DRONE)		return 290;		//*zm2006Aug08. Їа®ЇЁб ­® в Є¦Ґ ў Є®¤Ґ
+	if(iEquip == ITM_DRONE2)	return 295;		//*zm2006Aug08. Їа®ЇЁб ­® в Є¦Ґ ў Є®¤Ґ
+    if(iEquip == ITM_DRONE3)	return 466;     // wit2009.05.27
+	return 0;
+}
+
+
+//------------------------------------------------------------------------------------------
+CreateDroneForArmy(int nArmy, int iId)
+{
+	int flagman = Flagman(nArmy);
+	if(!flagman)
+		return;
+	//
+	int x = GetX(flagman); int y = GetY(flagman); int z = GetZ(flagman);
+	int dir = GetDirection(flagman);
+	//
+	giDroneEguipNum[nArmy] = SendCommandA(nArmy, Ext_GetGamObjType, iId);
+	giDroneId[nArmy] = iId;
+	//
+	int iVid = GetVidFromEquip(giDroneEguipNum[nArmy]);
+	gpDrones[nArmy] = CreateSprite(iVid, x, y, z + DRON_FLY_HEIGHT, dir );
+	//
+	//устанавливаем hp дрону
+	int hp = SendCommand(EXT_GETSKILL, iId, RPGEQUIP_DroneHp);
+	if(hp == 0)
+	{
+		hp = SendCommand(EXT_GETSKILL, iId, RPGEQUIP_DroneMaxHp);
+		SendCommandA(nArmy, EXT_SetCurDroneHp, hp);
+		Hero_IsDirtyScript[nArmy] = true;
+	}
+	if(hp > 0)
+		Action(gpDrones[nArmy], ACT_SET_HP, hp);
+	//
+	Action(gpDrones[nArmy], ACT_SET_ARMY, nArmy);
+}
+
+
+//------------------------------------------------------------------------------------------
+EquipsTact(int nArmy)
+{
+	int i;
+	iff(1)
+	{
+		for(i = 0; i < MAX_PLAYER; i++)
+		{
+			gpDrones[i] = 0;
+			giDroneEguipNum[i] = 0;
+			giDroneId[i] = 0;
+		}
+	}
+	//DroneTact нужно и без флагмана вызывать
+	DroneTact(nArmy);
+}
+
+
+//------------------------------------------------------------------------------------------
+DroneTact(int nArmy)
+{
+	//если игрок сел в машину
+	if( gpDrones[nArmy] && Flagman(nArmy) && !IsCharacter(Flagman(nArmy)) )
+	{
+		//убиваем дрона над головой
+		Destroy(gpDrones[nArmy]);
+		gpDrones[nArmy] = 0;
+		giDroneEguipNum[nArmy] = 0;
+	}
+
+	//если убили игрока
+	if( gpDrones[nArmy] && !Flagman(nArmy) )
+	{
+		Action(gpDrones[nArmy],ANI_DEATH);
+		SendCommandA( nArmy, EXT_REMOVEITEMIFHAS, giDroneEguipNum[nArmy], 1 );
+		gpDrones[nArmy] = 0;
+		giDroneEguipNum[nArmy] = 0;
+	}
+	//
+	//если убили дрона
+	if(!gpDrones[nArmy] && giDroneEguipNum[nArmy] && Flagman(nArmy) && IsCharacter(Flagman(nArmy)))
+	{
+		SendCommandA( nArmy, EXT_REMOVEITEMIFHAS, giDroneEguipNum[nArmy], 1 );
+		giDroneEguipNum[nArmy] = 0;
+	}
+
+	//вдруг надо создать новый
+	if(!gpDrones[nArmy] && Flagman(nArmy) && IsCharacter(Flagman(nArmy)))
+	{
+		int id = SendCommandA(nArmy, EXT_GetCurDroneId);
+		if(id)
+			CreateDroneForArmy(nArmy, id);
+	}
+
+	//если убрали или поменяли дрона
+	if( gpDrones[nArmy] )
+	{
+		int iCurId = SendCommandA(nArmy, EXT_GetCurDroneId);
+		if(!iCurId || iCurId != giDroneId[nArmy])
+		{
+			//Action(gpDrones[nArmy],ANI_DEATH);
+			Destroy(gpDrones[nArmy]);
+			gpDrones[nArmy] = 0;
+			giDroneEguipNum[nArmy] = 0;
+			if(iCurId)
+				CreateDroneForArmy(nArmy, iCurId);
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+MoveDroneToHero(int nArmy)
+{
+	int fl = Flagman(nArmy);
+	if(gpDrones[nArmy])
+		Action( gpDrones[nArmy], ACT_CHANGE_COOR, GetX(fl), GetY(fl), GetZ(fl) + DRON_FLY_HEIGHT );
+}
+

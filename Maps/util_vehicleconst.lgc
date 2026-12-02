@@ -1,0 +1,61 @@
+#define UTIL_VEHICLECONST_H aaa
+//----------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for getting constants of vehicles
+//        
+
+//  @ingroup
+    
+//  2004Oct11 created. Zmanovsky Peter.
+//  (C) 2004    Sigma-Team
+//-----------------------------------------------------------------------------
+
+#include "maps\iGetVehicleConst.lgc"
+
+GetVehicleConst( int iVidNum, int iPramNum )
+{
+	int ret = 0;
+	if( iVidNum == 1206 || iVidNum == 3000 || iVidNum == 3100 || iVidNum == 3629)	//3000 - temp
+	{
+		if( iPramNum == GET_VEHICLE_AIR_RESISTANCE )
+			ret = VEH_1206_AIR_RESISTANCE;
+		else
+		if( iPramNum == GET_VEHICLE_FRICTION_RESISTANCE )
+			ret = VEH_1206_FRICTION_RESISTANCE;
+		else
+		if( iPramNum == GET_VEHICLE_STIFFNESS_REAR )
+			ret = VEH_1206_STIFFNESS_REAR;
+		else
+		if( iPramNum == GET_VEHICLE_STIFFNESS_FRONT )
+			ret = VEH_1206_STIFFNESS_FRONT;
+		else
+		if( iPramNum == GET_VEHICLE_MAX_GRIP )
+			ret = VEH_1206_MAX_GRIP;
+		else
+		if( iPramNum == GET_VEHICLE_ACCELERATION_FORCE )
+			ret = VEH_1206_ACCELERATION_FORCE;
+		else
+		if( iPramNum == GET_VEHICLE_MASS )
+			ret = VEH_1206_MASS;
+		else
+		if( iPramNum == GET_VEHICLE_INERTIA )
+			ret = VEH_1206_INERTIA;
+		else
+		if( iPramNum == GET_VEHICLE_MAX_SPEED )
+			ret = VEH_1206_MAX_SPEED;
+		else
+		if( iPramNum == GET_VEHICLE_FRONT_WHEELS_TO_CG_DIST )
+			ret = VEH_1206_FRONT_WHEELS_TO_CG_DIST;
+		else
+		if( iPramNum == GET_VEHICLE_REAR_WHEELS_TO_CG_DIST )
+			ret = VEH_1206_REAR_WHEELS_TO_CG_DIST;
+		else
+		if( iPramNum == GET_VEHICLE_MAX_STEER_ANGLE )
+			ret = VEH_1206_MAX_STEER_ANGLE;
+		else
+		if( iPramNum == GET_VEHICLE_STEER_SPEED )
+			ret = VEH_1206_STEER_ANGLE_SPEED;
+	}
+
+	return ret;
+}

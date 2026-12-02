@@ -1,0 +1,205 @@
+#define UTIL_NET_STAT_H 1
+//------------------------------------------------------------------------------------------
+//  @brief
+//        статистика в сетке
+//
+
+//  2006Apr24 аффтар жжот: Zmanovsky Peter.
+//				ПРЕВЕД, СОУЧАСНЕГИ!
+//  (C) 2006    Sigma-Team
+//------------------------------------------------------------------------------------------
+
+static bool gbNetStatIsShown = false;
+
+int iStatNum = 0;
+int iStatPlayers[ MAX_PLAYER ] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+int iStat_K1[ MAX_PLAYER ] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+int iStat_K2[ MAX_PLAYER ] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+int iStatScoresSprite[ MAX_PLAYER ] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+int iStatNameSprite[ MAX_PLAYER ] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+
+//------------------------------------------------------------------------------------------
+SortPlayers()
+{
+	iStatNum = NetPlCntOrg;
+	int pp, pp2;
+	for( pp = 0; pp < iStatNum; pp++ )
+	{
+		int army = NetPlArmyOrg[pp];
+		iStatPlayers[pp] = army;
+	#ifdef DEATH_MATCH
+		iStat_K1[pp] = NoFrags[army];
+		iStat_K2[pp] = 1000000-NoDeaths[army];
+	#endif
+	#ifndef DEATH_MATCH
+		iStat_K1[pp] = SendCommand(EXT_GETSKILL, HeroID[army], RPGHERO_EXP );
+		iStat_K2[pp] = SendCommand(EXT_GETSKILL, HeroID[army], RPGHERO_KILLS );
+	#endif
+	}
+	int buf;
+	for( pp = 0; pp < iStatNum-1 ; pp++ )
+	{
+		int kmax = pp;
+		for( pp2 = pp+1; pp2 < iStatNum; pp2++ )
+		{
+			if(iStat_K1[pp2] > iStat_K1[kmax])
+				kmax = pp2;
+			else if(iStat_K1[pp2] == iStat_K1[kmax] && iStat_K2[pp2] > iStat_K2[kmax] )
+				kmax = pp2;
+		}
+		if(pp != kmax)
+		{
+			buf = iStatPlayers[pp]; iStatPlayers[pp] = iStatPlayers[kmax]; iStatPlayers[kmax] = buf;
+			buf = iStat_K1[pp]; iStat_K1[pp] = iStat_K1[kmax]; iStat_K1[kmax] = buf;
+			buf = iStat_K2[pp]; iStat_K2[pp] = iStat_K2[kmax]; iStat_K2[kmax] = buf;
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+RenewNetStat()
+{
+	SortPlayers();
+	//
+	int pp, sprite;
+	int num = 0;
+	for( pp = 0; pp < iStatNum; pp++ )
+	{
+		int army = iStatPlayers[pp];
+		//
+		num++;
+	#ifdef NET_GAME_RUN
+		string str = NetPlayersNames[army];
+    #endif
+    #ifndef NET_GAME_RUN
+    	string str = PlayerName;
+    #endif
+    	str = itoa(num) + ".   " + "<Color=" + itoa(Clr2Color(SendCommand(EXT_GetHeroPDClr, army))) + ">" + str;
+
+		if(sprite = MenuFindNamed("NS_name"+itoa(pp+1)))
+			Action(sprite,ACT_SET_TEXT,&str);
+		//
+		str = itoa(iStat_K1[pp]);
+		if(sprite = MenuFindNamed("NS_Scores"+itoa(pp+1)))
+			Action(sprite,ACT_SET_TEXT,&str);
+		//
+	#ifdef DEATH_MATCH
+		str = itoa(NoDeaths[army]);
+	#endif
+	#ifndef DEATH_MATCH
+		str = itoa(SendCommand(EXT_GETSKILL, HeroID[army], RPGHERO_KILLS ));
+	#endif
+		if(sprite = MenuFindNamed("NS_Monst"+itoa(pp+1)))
+			Action(sprite,ACT_SET_TEXT,&str);
+		//
+	#ifndef DEATH_MATCH
+		str = GetTimeStr(LastTimeWasAlive[army] - StartGameTime);
+		if(sprite = MenuFindNamed("NS_Time"+itoa(pp+1)))
+			Action(sprite,ACT_SET_TEXT,&str);
+	#endif
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+ChangeNetStatTitles()
+{
+#ifdef DEATH_MATCH
+	int sprite;
+	string str = "NetFrags";
+	if(sprite = MenuFindNamed("NST_SCORES"))
+		Action(sprite,ACT_SET_TEXT,&str);
+	str = "NetDeaths";
+	if(sprite = MenuFindNamed("NST_MONSTERS"))
+		Action(sprite,ACT_SET_TEXT,&str);
+	if(sprite = MenuFindNamed("NST_TIME"))
+		Destroy(sprite);
+#endif
+	return 0;
+}
+
+
+//------------------------------------------------------------------------------------------
+NetStatTact()
+{
+	bool t = false;
+	bool space = GetInputAction(IM_SPACE);
+	if(giStatShownType == STT_NET)
+		space = false;
+	if(space && !gbNetStatIsShown)
+		t = true;
+	else if(!space && gbNetStatIsShown)
+		t = true;
+	//
+	if(t)
+	{
+		gbNetStatIsShown = !gbNetStatIsShown;
+		if(!gbNetStatIsShown)
+			MenuRelease("maps\\net_stat.men");
+		else
+		{
+			MenuLoad("maps\\net_stat.men");
+			ChangeNetStatTitles();
+			RenewNetStat();
+		}
+	}
+	//
+	if(gbNetStatIsShown && OneTimeInQuarterSecond())
+		RenewNetStat();
+
+//witNEW2006Apr26
+// вывод статистики слева на экранет с включенным statebar
+int death_match = 0;
+#ifdef DEATH_MATCH
+    death_match = 1;
+#endif
+#ifdef NET_GAME_RUN
+    int aa = 0;
+    if ( StateBar && (!ScoresTextSprite || iStatNum != NetPlCntOrg) )
+    {
+        int pp;
+        if ( !ScoresTextSprite )
+            ScoresTextSprite = MenuFindNamed("net_frag_bk1");//CreateSprite(16, 6, 2099, 2000);
+        for( pp = NetPlCntOrg; pp < MAX_PLAYER; pp++ )
+        {
+            Destroy(MenuFindNamed("Pl_net_scor"+itoa(pp + 1)));
+            Destroy(MenuFindNamed("Pl_net_name"+itoa(pp + 1)));
+            Destroy(MenuFindNamed("net_frag_bk"+itoa(pp + 1)));
+        }
+        aa = 1;
+    }
+    if ( OneTimeInSecond() || aa )
+    {
+        if ( StateBar )
+        {
+            string str = "";
+            int    pp;
+            SortPlayers();
+            for( pp = 0; pp < iStatNum; pp++ )
+        	{
+        		int army = iStatPlayers[pp];
+                if ( !iStatScoresSprite[pp] )
+                    iStatScoresSprite[pp] = MenuFindNamed("Pl_net_scor"+itoa(pp + 1));
+                if ( !death_match )
+                    str = "<Font=13>" + itoa(iStat_K1[pp]);//Action(iStatScoresSprite[pp], ACT_CHANGE_VID, 13);
+                else
+                    str = itoa(iStat_K1[pp]);
+                Action(iStatScoresSprite[pp], ACT_SET_TEXT, &str);
+                if ( !iStatNameSprite[pp] )
+                    iStatNameSprite[pp] = MenuFindNamed("Pl_net_name"+itoa(pp + 1));
+        		str = "<Color=" + itoa(Clr2Color(SendCommand(EXT_GetHeroPDClr, army))) + ">" + NetPlayersNames[army];
+                Action(iStatNameSprite[pp], ACT_SET_TEXT, &str);
+        	}
+        }
+/*        else if ( ScoresTextSprite )
+        {
+            Destroy(ScoresTextSprite); ScoresTextSprite = 0;
+        }*/
+    }//witNEW2006Apr26
+#endif
+
+//
+
+}
+

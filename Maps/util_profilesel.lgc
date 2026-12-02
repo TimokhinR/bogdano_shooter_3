@@ -1,0 +1,776 @@
+#define UTIL_PROFILESEL_H 1
+//------------------------------------------------------------------------------------------
+//  @brief
+//        меню выбора профиля (задрал меня уже англицкий)
+//        
+
+//  @ingroup
+    
+//  2005Sep02. аффтар: Zmanovsky Peter. (жжот или нет посмотрим по результату)
+//  (C) 2005    Sigma-Team
+//
+//2005Sep05 18:07. кг/ам. аффтар - тормас.
+//------------------------------------------------------------------------------------------
+
+#ifndef COMMON_DEFS2_H
+    #include "maps\common_defs2.lgc"
+#endif
+
+#ifndef UTIL_BRIEFING_H
+    #include "maps\util_briefing.lgc"
+#endif
+
+
+//---------------------------------------------------------------------------
+#define MAX_PROFILE_NUM		10
+
+static string ProfNames[MAX_PROFILE_NUM];
+static bool CanEditProfs[MAX_PROFILE_NUM];//имена отредактированы в текущем показе менюшки профилей
+static int NumOfProfiles = 0;
+
+//---------------------------------------------------------------------------
+static int ProfNamesY[MAX_PROFILE_NUM];
+//
+static int DisblGamma = 0;
+static int EnblGamma = 0;
+static int EnblNameGamma = 0;
+static int DisblNameGamma = 0;
+static int TextZ = 0;
+//
+static int EditingProf = -1;
+static int iLastBlinkTime = 0;
+static string CurNewName;
+static int CurFrameProf = 0;
+//
+static int giProfToEditOnCrtMenuShow = -1;
+
+//------------------------------------------------------------------------------------------
+ReloadProfsFromReg(bool bChangeFlags)
+{
+	int i;
+	NumOfProfiles = 0;
+	for( i = 0; i < MAX_PROFILE_NUM; i++ )
+	{
+		ProfNames[i] = Call_i(EXT_GetUserName, i);
+		if(bChangeFlags)
+		{
+			CanEditProfs[i] = ( ProfNames[i] == "" );
+
+			//хакинг, аднака
+			if(gbShowProfSelOnLoad)
+			{
+				//Log2("if(gbShowProfSelOnLoad)");
+				//если первый показ выбора профиля, когда профилей еще не было (1-ый запуск игры),
+				//то даём редактировать UNNAMED
+				if(i == 0 )
+					CanEditProfs[i] = true;
+			}
+		}
+		if(ProfNames[i] != "")
+			NumOfProfiles++;
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+static int LastYCoord = 0;
+PrepProfileSelForDel()
+{
+	int spr = FindNearestSprite( GETSPRITE_VID( 2222 ), 0, 0, 10000 );
+	if( spr )
+		Action( spr, ACT_CHANGE_COOR, GetX(spr), LastYCoord, GetZ(spr) );
+}
+
+
+//------------------------------------------------------------------------------------------
+RefreshProfTexts()
+{
+	int i, buf, gamma;
+	iff(1)
+	{	
+		buf = MenuFindNamed( "PROF_X_0" );
+		if(buf)
+			EnblGamma = Action(buf, ACT_GET_GAMMA);
+		buf = MenuFindNamed( "PROF_X_1" );
+		if(buf)
+			DisblGamma = Action(buf, ACT_GET_GAMMA);
+		buf = MenuFindNamed( "PROF_0" );
+		if(buf)
+		{
+			EnblNameGamma = Action(buf, ACT_GET_GAMMA);
+			TextZ = GetZ(buf);
+		}
+		buf = MenuFindNamed( "PROF_1" );
+		if(buf)
+			DisblNameGamma = Action(buf, ACT_GET_GAMMA);
+	}
+	//
+	for( i = 0; i < MAX_PROFILE_NUM; i++ )
+	{
+		int NameText = MenuFindNamed( "PROF_" + itoa(i) );
+		int LevelText = MenuFindNamed( "PROF_LEV_" + itoa(i) );
+		int DelBtnText = MenuFindNamed( "PROF_X_" + itoa(i) );
+		//
+		bool NoProfile = (ProfNames[i] == "" );
+		//
+		string str;
+		if(NameText)
+		{
+			ProfNamesY[i] = ToScreenY(GetY(NameText),GetZ(NameText));
+			//
+			gamma = EnblNameGamma;
+			if( EditingProf == i )
+			{
+				str = CurNewName;
+				//process blinking
+				if( GetTime() - iLastBlinkTime < 500 )
+					str += "_";
+				else
+				if( GetTime() - iLastBlinkTime < 900 )
+					;
+				else
+					iLastBlinkTime = GetTime();
+			}
+			else
+			if( !NoProfile )
+				str = ProfNames[i];
+			else
+			{
+				str = GetString( "menu", "Empty" );
+				gamma = DisblNameGamma;
+			}
+			Action( NameText, ACT_SET_TEXT, &str );
+			Action( NameText, ACT_SET_GAMMA, gamma );
+		}
+
+		//
+		str = "";
+		if( !NoProfile )
+		{
+			int LevNum = SendCommand(EXT_GetMaxLevNum, i, 0);
+			if(LevNum >= MAX_LEVEL)
+				LevNum = MAX_LEVEL-1;
+			if( LevNum > (Z_FIRST_LEVEL_NUM-1) )
+				str = "";//wit GetString( "menu", "Profile_Level" ) + Printf("%02d",LevNum-(Z_FIRST_LEVEL_NUM-1));
+		}
+		//
+		if(LevelText)
+			Action( LevelText, ACT_SET_TEXT, &str );
+		//
+		if(DelBtnText)
+		{
+			gamma = EnblGamma;
+			if( NoProfile )
+				gamma = DisblGamma;
+			Action( DelBtnText, ACT_SET_GAMMA, gamma );
+		}
+	}
+	//
+	int spr = FindNearestSprite( GETSPRITE_VID( 2222 ), 0, 0, 10000 );
+	if( CurFrameProf != -1 && spr )
+	{
+		int x = GetX(spr); int y = GetY(spr); int z = GetZ(spr);
+		//iff(1) LastYCoord = y;
+		y = -ToScreenY(0) + ProfNamesY[CurFrameProf] + 1;
+		Action( spr, ACT_CHANGE_COOR, x, y + z, z );
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadProfMen()
+{
+	MenuLoad("maps\\createprofile.men");
+	int spr = FindNearestSprite( GETSPRITE_VID( 2222 ), 0, 0, 10000 );
+	if(spr)
+		LastYCoord = GetY(spr);
+}
+
+
+//------------------------------------------------------------------------------------------
+TextUnderCursor()
+{
+    int iX = GetInputAction(IA_SCREEN_MOUSE_X);
+	if( iX < ScreenX()/2 - 130 || iX > ScreenX()/2 + 50 )
+		return 0;
+    int iY = GetInputAction(IA_SCREEN_MOUSE_Y);
+	//
+	int text = MenuFindNamed("PS_NEWPROF");
+	if(text)
+	{
+		int b = abs( ToScreenY(GetY(text),GetZ(text)) - iY );
+		if( b < 10 )
+			return text;
+	}
+	//
+	return 0;
+}
+
+
+//------------------------------------------------------------------------------------------
+GetNumToEdit()
+{
+	int ret = -1;
+    if( !GetInputAction(IM_LBUTTONCLICK) && !GetInputAction(IM_LBUTTONDBLCLK) && !MenuLClick())
+		return ret;
+	//
+    int iX = GetInputAction(IA_SCREEN_MOUSE_X);
+	if( iX < ScreenX()/2 - 130 || iX > ScreenX()/2 + 100 )
+		return ret;
+    int iY = GetInputAction(IA_SCREEN_MOUSE_Y);
+	//
+	int i;
+	int best = 100000;
+	for( i = 0; i < MAX_PROFILE_NUM; i++ )
+	{
+		int b = abs( ProfNamesY[i] - iY );
+		if( b < best && b < 12 )
+			ret = i;
+	}
+	//
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+BeginEdit( int NumToEdit )
+{
+	EditingProf = NumToEdit;
+	CurNewName = ProfNames[EditingProf];
+	iLastBlinkTime = GetTime();
+	CurFrameProf = EditingProf;
+}
+
+
+//------------------------------------------------------------------------------------------
+AddProfNameToReg( int num, string name )
+{
+	if( name != "" )
+	{
+		//проверяем, чтоб такого уже не было
+		int i;
+		for( i = 0; i < MAX_PROFILE_NUM; i++ )
+		{
+			if( i != num && ToUpper(ProfNames[i]) == ToUpper(name) )
+				return false;
+		}
+	}
+	SetProfName(num, name);
+	if( name == "")
+		CanEditProfs[num] = true;
+	return true;
+}
+
+
+//------------------------------------------------------------------------------------------
+DeleteProfile(int ProfToDel)
+{
+	if(NumOfProfiles > 1)
+	{
+		SendCommand(EXT_DELETEPROFILE, ProfToDel);
+		AddProfNameToReg(ProfToDel, "");//zmNEW2006May29 - не удалялись только что созданные профили
+		ReloadProfsFromReg(false);
+		//
+		if(ProfNames[ProfToDel] == "")
+			CanEditProfs[ProfToDel] = true;
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+static int DelMouseTip = 0;
+//коорд-ты мышки при создании типса
+static int giPSLastX = 0;
+static int giPSLastY = 0;
+//время создания
+static int giPSCrtTime = 0;
+//------------------------------------------------------------------------------------------
+DeleteTip()
+{
+	Destroy(DelMouseTip);
+	DelMouseTip = 0;
+}
+
+//------------------------------------------------------------------------------------------
+#define TIP_PROFDEL				0
+#define TIP_PROFEXIST			1
+#define TIP_ADDSKILLS			2
+#define TIP_NOTINDEMO			3
+#define TIP_CHECK_ERR			4
+#define TIP_CLEAR_HALL			5
+CreateTip(int iType)
+{
+	if(DelMouseTip)
+		DeleteTip();
+	//
+	string str;
+	//
+	if(iType == TIP_PROFDEL)
+	{
+		str = GetString( "menu", "Profile_Del_Warn" );
+		if(NumOfProfiles <= 1)
+			str = GetString( "menu", "Profile_CantDel_Warn" );
+	}
+	else
+	if(iType == TIP_PROFEXIST)
+		str = GetString( "menu", "Profile_Exist" );
+	else
+	if(iType == TIP_ADDSKILLS)
+		str = GetString( "menu", "AddSkills_Warn" );
+	else
+	if(iType == TIP_NOTINDEMO)
+		str = GetString( "menu", "NotAvailable" );
+	else
+    if(iType == TIP_CHECK_ERR)
+		str = GetString( "menu", "CheckFileError" );
+	else
+    if(iType == TIP_CLEAR_HALL)
+		str = GetString( "menu", "Confirm_ClearRecords" );
+
+	//
+    DelMouseTip = CreateSprite( NVID_MOUSE_TIP, GetInputAction(IA_SCREEN_MOUSE_X), GetInputAction(IA_SCREEN_MOUSE_Y)+4000-20, 4000 );
+	if(DelMouseTip)
+	{
+		Action(DelMouseTip, ACT_SET_TEXT,&str);
+		SendCommand(EXT_PlaceTip, DelMouseTip);
+	}
+    giPSLastX = GetInputAction(IA_SCREEN_MOUSE_X);
+    giPSLastY = GetInputAction(IA_SCREEN_MOUSE_Y);
+	giPSCrtTime = GetTime();
+}
+
+
+//------------------------------------------------------------------------------------------
+DelTipIfNeed()
+{
+	if(DelMouseTip)
+	{
+        if( GetKey() || giPSLastX != GetInputAction(IA_SCREEN_MOUSE_X) || giPSLastY != GetInputAction(IA_SCREEN_MOUSE_Y) )
+		{
+			if( GetTime() - giPSCrtTime > 500 )
+				DeleteTip();
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+PS_AssignCurFrameProf()
+{
+	SendCommand( EXT_SetCurProf, CurFrameProf );
+	SaveLastProfAndLoadLevs();
+	ChangePlName();
+
+	//*zm060725 - при смене профиля встраивалась кровь предыдущего профиля
+	AssignVidsVisibility(AVV_VIOLENCEMODE);
+}
+
+
+//------------------------------------------------------------------------------------------
+PS_ProcessEditSel()
+{
+	bool ret = true;
+	int i;
+	//
+	int NumToEdit = GetNumToEdit();
+	if( NumToEdit != -1 )
+	{
+		//LogToConsole(itoa(NumToEdit) +" - "+itoa(CanEditProfs[NumToEdit]));
+		if( CanEditProfs[NumToEdit] )
+		{
+			//эмулируем doubleclick (адназначна жжош, аффтар, пешы есчо, если можна)
+			static int LastClick = 0;
+
+			//типа ждём doubleclick, а если пустой слот, то не ждем
+			//zm2005Sep05 сказали doubleclick выкинуть
+			//if( LastClick && GetTime() - LastClick < 200 || ProfNames[NumToEdit] == "" )
+				//BeginEdit( NumToEdit );
+
+			//*zm2006Aug08
+			if(ProfNames[NumToEdit] == "")
+			{
+				giProfToEditOnCrtMenuShow = NumToEdit;
+				GoToMenuState(MENU_PROFILECREATE);
+			}
+			else
+				BeginEdit( NumToEdit );
+			//
+			LastClick = GetTime();
+		}
+		else
+			CurFrameProf = NumToEdit;
+	}
+	else
+	{
+		int NewVal = CurFrameProf;
+		if( GetKey() == VK_UP )
+			NewVal--;
+		else
+		if( GetKey() == VK_DOWN )
+			NewVal++;
+		else
+		if( GetKey() == VK_PRIOR )
+			NewVal = 0;
+		else
+		if( GetKey() == VK_NEXT )
+			NewVal = MAX_PROFILE_NUM - 1;
+		else
+        if( GetInputAction(IM_MOUSEWHEELDOWN) )
+			NewVal++;
+		else
+        if( GetInputAction(IM_MOUSEWHEELUP) )
+			NewVal--;
+		//
+		if( NewVal != CurFrameProf && NewVal >= 0 && NewVal < MAX_PROFILE_NUM )
+			CurFrameProf = NewVal;
+		//
+		//выбираем, чё же удалить
+		int ProfToDel = -1;
+		int btn = MenuLClick();
+		if( btn && MenuNVidUnderCursor()==2212 )
+		{
+			for( i = 0; i < MAX_PROFILE_NUM; i++ )
+			if( btn == MenuFindNamed( "PROF_X_" + itoa(i) ) )
+			{
+				ProfToDel = i;
+				break;
+			}
+		}
+		//удаляем
+		if( ProfToDel != - 1 && ProfNames[ProfToDel] != "" )
+		{
+			if( !DelMouseTip )	//сначала предупредим
+				CreateTip(TIP_PROFDEL);
+			else				//а потом уже удаляем
+			{
+				DeleteProfile(ProfToDel);
+				DeleteTip();
+			}
+		}
+		//обработка удаления - если убираем мышку с кнопки удаления - забываем нах
+		if( DelMouseTip && MenuNVidUnderCursor()!=2212 )
+			DeleteTip();
+
+		//уйти из менюшки
+		if( ProfNames[CurFrameProf] != "" &&
+			( MenuLClick() && MenuNVidUnderCursor()==718 || GetKey()==VK_RETURN || GetKey()==VK_ESCAPE ) )
+		{
+			PS_AssignCurFrameProf();
+			//
+			ret = false;
+		}
+		else
+		if( GetKey()==VK_RETURN && ProfNames[CurFrameProf] == "" && CanEditProfs[CurFrameProf] )
+		{
+			BeginEdit( CurFrameProf );
+		}
+		else
+		if( ProfNames[CurFrameProf] == "" && MenuLClick() && MenuNVidUnderCursor()==718 )
+		{
+			//если нажата OK и не выбран профиль - листаем на первый ненулевой.	
+			for( i = 0; i < MAX_PROFILE_NUM; i++ )
+			{
+				if( ProfNames[i] != "" )
+				{
+					CurFrameProf = i;
+					break;
+				}
+			}
+		}
+		else
+		{
+			btn = MenuFindNamed("PS_NEWPROF");
+			if(btn)
+			{
+				int gamma = 0;
+				if( TextUnderCursor() )
+					gamma = 0x0E7F7F;
+				Action( btn, ACT_SET_GAMMA, gamma );
+                if( (GetInputAction(IM_LBUTTONCLICK) || MenuLClick()) && TextUnderCursor() )
+				{
+					//показываем, если есть хоть один пустой профиль
+					bool t = false;
+					for( i = 0; i < MAX_PROFILE_NUM; i++ )
+					{
+						if( ProfNames[i] == "" )
+							t = true;
+					}
+					if(t)
+						GoToMenuState( MENU_PROFILECREATE );
+				}
+			}
+		}
+	}
+	//
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+ProfileOnClose()
+{
+	SaveOptToDisk();
+}
+
+
+//------------------------------------------------------------------------------------------
+ProfileInitLoad(bool bChangeFlags = false)
+{
+	bool ret = true;
+	//
+	ReloadProfsFromReg(bChangeFlags);
+	LogToConsole( "NumOfProfiles == " + itoa(NumOfProfiles) );
+	if(NumOfProfiles == 0)
+	{
+		gbShowProfSelOnLoad = true;
+		//Log2("gbShowProfSelOnLoad = true;");
+		//
+		AddProfNameToReg( 0, GetString( "menu", "DefaultName" ) );
+		ReloadProfsFromReg(false);
+		//
+		SendCommand( EXT_SetCurProf, 0 );
+		//
+		ret = false;
+	}
+
+	//устанавливаем текущее выделение
+	int CurProfile = SendCommand(EXT_GetCurProf);
+	if( CurProfile != -1 )
+		CurFrameProf = CurProfile;
+	//
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+EnterNewName()
+{
+	//не даем удалить в ноль имя профиля
+	if( strlen( CurNewName ) > 0 || ProfNames[EditingProf] == "" )
+	{
+		if(AddProfNameToReg( EditingProf, CurNewName ) )//не даст, если такое имя уже есть
+		{                                               //(эй, Бивис, он сказал "не даст" :))
+			EditingProf = -1;
+			ReloadProfsFromReg(false);
+		}
+		else
+		{
+			PlaySFX(46);
+			CreateTip(TIP_PROFEXIST);
+		}
+	}
+	else
+	{
+		//EditingProf = -1;	//выйти из режима редактирования	//old version zm2005Sep08
+		PlaySFX(46);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+ProfInputTact()
+{
+	DelTipIfNeed();
+	//
+	if( GetKey()==VK_BACK && strlen( CurNewName ) > 0 )
+	{
+		CurNewName[ strlen( CurNewName ) - 1 ] = 0;
+		//if( StrStr(GetString( "menu", "DefaultName" ), CurNewName) )
+		//	CurNewName = "";
+	}
+	else
+	if(GetKey()==VK_RETURN || MenuLClick() && MenuNVidUnderCursor()==718)
+	{
+		//на Enter пытаемся запомнить введенное имя
+		EnterNewName();
+	}
+	else
+	if	(	strlen( CurNewName ) < PLAYER_NAME_MAX_LEN &&
+			(		IsAlpha( GetKey() )
+				||	GetKey() >= '0' && GetKey() <= '9'
+				||	GetKey() == '_'
+			)
+		)
+	{
+		//if( StrStr(GetString( "menu", "DefaultName" ), CurNewName) )
+		//	CurNewName = "";
+		CurNewName += Printf( "%c", GetKey() );
+	}
+	else
+	if( KeyIsIncorrect( GetKey() ) )
+	{
+		PlaySFX(46);//нажата неверная клавиша
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+ProfileSelTact()
+{
+	gbShowProfSelOnLoad = false;
+	//Log2("gbShowProfSelOnLoad = false;");
+	//
+	bool ret = true;
+	int i;
+	//
+	RefreshProfTexts();
+	//
+	if( EditingProf == -1 )	//если ничё не редактируем
+	{
+		if( GetInputAction(IM_LBUTTONDBLCLK) )
+		{
+			int NumToEdit = GetNumToEdit();
+			if( NumToEdit != -1 && ProfNames[NumToEdit] != "" )
+			{
+				CurFrameProf = NumToEdit;
+				PS_AssignCurFrameProf();
+				ret = false;
+			}
+		}
+		else
+			ret = PS_ProcessEditSel();
+	}
+	else
+    if( (GetInputAction(IM_LBUTTONCLICK) || MenuLClick()) && GetNumToEdit() != EditingProf )
+	{
+		//если кликнули на другое имя, пытаемся запомнить введенное
+		EnterNewName();
+	}
+	else
+	{
+		// ввод имени игрока в процессе
+		ProfInputTact();
+		if( GetKey()==VK_ESCAPE )
+			EditingProf = -1;
+	}
+
+	//
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+GetNewUniqueName()
+{
+	string ret = "";
+	int i, j;
+	for( i = 1; i <=MAX_PROFILE_NUM; i++)
+	{
+		ret = GetString( "menu", "DefaultName" );
+		if( i != 1 )
+			ret += itoa(i);
+		//
+		bool t = true;
+		//
+		for( j = 0; j < MAX_PROFILE_NUM; j++ )
+		{
+			if( ProfNames[j] == ret )
+			{
+				t = false;
+				break;
+			}
+		}
+		//
+		if(t)
+			return ret;
+	}
+	//
+	return ret;
+}
+
+
+static int TextXCoord = 0;
+//------------------------------------------------------------------------------------------
+ProfCrtTact()
+{
+	if(EditingProf == -1 && giProfToEditOnCrtMenuShow != -1 && ProfNames[giProfToEditOnCrtMenuShow] == "")
+	{
+		ProfNames[giProfToEditOnCrtMenuShow] = GetNewUniqueName();
+		BeginEdit(giProfToEditOnCrtMenuShow);
+    }
+	//
+	if(EditingProf == -1)
+	{
+		int i;
+		//начинаем редактировать первый пустой профиль
+		for( i = 0; i < MAX_PROFILE_NUM; i++ )
+		{
+			if( ProfNames[i] == "" )
+			{
+				ProfNames[i] = GetNewUniqueName();
+				BeginEdit(i);
+				break;
+			}
+			else
+			if( CanEditProfs[i] )
+			{
+				BeginEdit(i);
+				break;
+			}
+		}
+	}
+	giProfToEditOnCrtMenuShow = -1;
+	//
+	if(EditingProf != -1)
+	{
+		ProfInputTact();
+		if(EditingProf == -1)	//имя запомнилось (на enter нажали)
+		{
+			//SaveLastProfAndLoadLevs();
+			PS_AssignCurFrameProf();
+			SetGameDifficulty( CurGameDifficulty, false );
+			return false;
+		}
+		if( GetKey()==VK_ESCAPE )
+		{
+			ProfNames[EditingProf] = "";
+			EditingProf = -1;
+		}
+	}
+
+	//
+	int name = MenuFindNamed("P_Player");
+	if(name)
+	{
+		string str = CurNewName;
+		int Delta = 0;
+		//process blinking
+		if( GetTime() - iLastBlinkTime < 500 )
+		{
+			str = str + "_";
+			Delta = 3;
+		}
+		else
+		if( GetTime() - iLastBlinkTime < 900 )
+			;
+		else
+			iLastBlinkTime = GetTime();
+		//
+		Action( name, ACT_SET_TEXT, &str );
+		Action( name, ACT_CHANGE_COOR, TextXCoord + Delta, GetY(name), GetZ(name) );
+	}
+	//
+	BriefingTact(true);
+	//
+	return true;
+}
+
+
+//------------------------------------------------------------------------------------------
+MenuLoadCrNP()
+{
+	MenuLoad("maps\\createnewplayer.men");
+	int spr = MenuFindNamed("P_Player");
+	if(spr)
+		TextXCoord = GetX(spr);
+}
+
+
+//------------------------------------------------------------------------------------------
+MenuReleaseCrNP()
+{
+	int spr = MenuFindNamed("P_Player");
+	if(spr)
+		Action( spr, ACT_CHANGE_COOR, TextXCoord, GetY(spr), GetZ(spr) );
+	MenuRelease("maps\\createnewplayer.men");
+}

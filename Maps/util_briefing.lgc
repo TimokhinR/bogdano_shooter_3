@@ -1,0 +1,168 @@
+#define UTIL_BRIEFING_H 1
+//------------------------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working with briefing
+//        
+
+//  @ingroup
+    
+//  2004Dec27 created. Zmanovsky Peter.
+//  (C) 2004    Sigma-Team
+//------------------------------------------------------------------------------------------
+
+static int CurGameDifficulty = GT_DEFAULT;
+static int PrevGameDifficulty = 0;
+static int gpDiffText = 0;
+static int gpDiffBar = 0;
+
+
+//------------------------------------------------------------------------------------------
+SetDifficultyText()
+{
+	if( gpDiffText )
+	{
+		string buf = GetString( "menu", GT_TEXTS[ CurGameDifficulty ] );
+		Action( gpDiffText, ACT_SET_TEXT, &buf );
+	}
+	if( gpDiffBar )
+	{
+		int NewDir = CurGameDifficulty * 256 / ( GT_COUNT - 1 );
+		if( NewDir > 251 )		//standard hack
+			NewDir = 251;
+		Action( gpDiffBar, ACT_CHANGE_DIRECTION, NewDir );
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+AssignHelpersVisibility()
+{
+	//set helpers 1364 and 1365 visibility
+	if( GetVidData( 1364, VID_EXIST ) )
+		SetVidData( 1364, VID_HIDE, HELPERS_INVISIBILITY[ CurGameDifficulty ] );
+	if( GetVidData( 1364, VID_EXIST ) )
+		SetVidData( 1364, VID_HIDE, HELPERS_INVISIBILITY[ CurGameDifficulty ] );
+}
+
+
+//------------------------------------------------------------------------------------------
+AssignVidHpCoeff(int vid, int iVal)
+{
+	SetVidData( vid, VID_HP_COEFF1, iVal );
+	//4-я армия - загипнотизированные монстры
+	SetVidData( vid, VID_HP_COEFF0+4, iVal );
+	//5-я армия - роботы
+	SetVidData( vid, VID_HP_COEFF0+5, iVal );
+	//для 6-ой армии вроде  не надо делать
+}
+
+
+//------------------------------------------------------------------------------------------
+AssignMonstHpCoeff(int iVal)
+{
+	int i;
+	int size = sizeof(MonstersVid)/sizeof(int);
+	for( i = 0; i < size; i++ )
+	{
+		int vid = MonstersVid[i];
+		if( GetVidData(vid, VID_EXIST) )
+			AssignVidHpCoeff(vid, iVal);
+	}
+	AssignVidHpCoeff(1250, iVal);	//телепорт
+	AssignVidHpCoeff(1165, iVal);	//бэйкер
+}
+
+//------------------------------------------------------------------------------------------
+AssignHeroDamCoeff(int iVal)
+{
+	SendCommandA( -2, EXT_SETHERODAMAGECOEFF, iVal );
+}
+
+
+//------------------------------------------------------------------------------------------
+AssignGameDifficulty(bool bForNet = false)
+{
+	CurGameDifficulty = GetValI("Difficulty", GT_DEFAULT );
+	if( CurGameDifficulty < 0 || CurGameDifficulty >= GT_COUNT )
+		CurGameDifficulty = GT_DEFAULT;
+	//
+	int iHeroDamCoeff = 100, iMonstHpCoeff = 100;
+	#ifdef NET_GAME_RUN
+		CurGameDifficulty = GT_DEFAULT;
+		if(NetPlCnt > 1 && NetPlCnt <= MAX_NET_PLAYER)
+		{
+			iHeroDamCoeff = NET_HERO_DMG[NetPlCnt-1];
+			iMonstHpCoeff = NET_MONST_HLTH[NetPlCnt-1];
+		}
+		SendCommand(EXT_SetSurvNetCoeff, SNC_MONSTCNT, NET_MONST_NUM_INC[NetPlCnt-1]);
+		SendCommand(EXT_SetSurvNetCoeff, SNC_BONUSCNT, NET_BONUS_NUM_INC[NetPlCnt-1]);
+	#else
+		if(g_iSurviveMode)	//zmNEW2006Mar28
+			CurGameDifficulty = GT_DEFAULT;
+		iHeroDamCoeff = HERODAMAGE_COEFFS[ CurGameDifficulty ];
+		iMonstHpCoeff = GT_COEFFS[ CurGameDifficulty ];
+	#endif
+
+	AssignHeroDamCoeff(iHeroDamCoeff);
+	AssignMonstHpCoeff(iMonstHpCoeff);
+
+	//set soldier's damage
+	int RealMin = SendCommand( EXT_GETREALVAL, 0);
+	int RealMax = SendCommand( EXT_GETREALVAL, 1);
+	if( RealMin < 0 )
+	{
+		RealMin = GetVidData( 1402, VID_DAMAGE_MIN );
+		RealMax = GetVidData( 1402, VID_DAMAGE_MAX );
+	}
+	LogToConsole("real VID_DAMAGE of vid 1402: " + itoa(RealMin) + " - " + itoa(RealMax) );
+	//
+	if( GetVidData( 1402, VID_EXIST ) )
+	{
+		SetVidData( 1402, VID_DAMAGE_MIN, RealMin * GT_COEFFS[ CurGameDifficulty ] / 100 );
+		SetVidData( 1402, VID_DAMAGE_MAX, RealMax * GT_COEFFS[ CurGameDifficulty ] / 100 );
+	}
+	//
+	AssignHelpersVisibility();
+	//
+	Log2( "Assign game difficulty " + itoa( CurGameDifficulty ) );
+}
+
+
+//------------------------------------------------------------------------------------------
+SetGameDifficulty( int iVal, bool bDontSet )
+{
+    //Log2("SetGameDifficulty = " + itoa(iVal) + ". bDontSet = " + itoa(bDontSet));
+
+	if( iVal < 0 || iVal >= GT_COUNT )
+		return;
+
+	CurGameDifficulty = iVal;
+	if(!bDontSet)
+		SetValI("Difficulty", CurGameDifficulty );
+	SetDifficultyText();
+}
+
+
+//------------------------------------------------------------------------------------------
+//если <bDontSet>, то не запоминать в реестр. это надо для меню создания профиля - там
+//еще игрок не выбран
+BriefingTact(bool bDontSet)
+{
+	if( !gpDiffText )
+	{
+		gpDiffText = MenuFindNamed( "DiffText" );
+		if( !bDontSet)
+			CurGameDifficulty = GetValI("Difficulty", GT_DEFAULT);
+		else
+			CurGameDifficulty = GT_DEFAULT;
+		//
+		SetGameDifficulty( CurGameDifficulty, bDontSet );
+	}
+
+	if( MenuLClick() && MenuNVidUnderCursor() == 2210 && MenuNDirUnderCursor() == 3 )
+		SetGameDifficulty( CurGameDifficulty - 1, bDontSet );
+	else
+	if( MenuLClick() && MenuNVidUnderCursor() == 2210 && MenuNDirUnderCursor() == 1 )
+		SetGameDifficulty( CurGameDifficulty + 1, bDontSet );
+}
+

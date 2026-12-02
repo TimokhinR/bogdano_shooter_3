@@ -1,0 +1,116 @@
+#define UTIL_WEATHER_H 1
+//----------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working with weather and sunlight
+//        
+
+//  @ingroup
+    
+//  2005Jul18 created. Zmanovsky Peter. wit's code was copied from Theseus.
+//  (C) 2005    Sigma-Team
+//-----------------------------------------------------------------------------
+
+
+//------------------------------------------------------------------------------------------
+#ifndef GAMMA_MORNING
+    #define GAMMA_MORNING  0
+#endif
+#ifndef GAMMA_DAY
+    #define GAMMA_DAY      0
+#endif
+#ifndef GAMMA_EVENING
+    #define GAMMA_EVENING  0
+#endif
+#ifndef GAMMA_TIME
+    #define GAMMA_TIME     0
+#endif
+#ifndef RAIN_TIME
+    #define RAIN_TIME      0
+#endif
+#ifndef WIND_TIME
+    #define WIND_TIME      0
+#endif
+#ifndef RAIN_ON_BEGIN
+    #define RAIN_ON_BEGIN  0
+#endif
+
+//------------------------------------------------------------------------------------------
+int WthrGamma = GAMMA_EVENING;
+int RainDuration = 0, Rain = RAIN_ON_BEGIN;
+int SnowStartTime = 0;
+int WindDuration = 0;
+
+
+WeatherTact()
+{
+    iff(1)
+    {
+        if ( Rain )
+            SetEnvironment(ENV_RAIN);
+        if (RAIN_TIME)
+            RainDuration = GetTime() + RAIN_TIME + Random2(RAIN_TIME / 3);//, 1032);
+        if (WIND_TIME)
+            WindDuration = GetTime() + 1000 + Random2(WIND_TIME);//, 1033);
+        if (WthrGamma)
+            SetGamma(WthrGamma);
+    }
+
+    //контролируем смену гаммы
+    if ( GetEffectState(EFF_SHIFT_GAMMA) == -1 && GAMMA_TIME && !Z_DEBUG )//Z_DEBUG - мне погоду не надо
+    {
+        if( WthrGamma == GAMMA_MORNING )
+        {
+            WthrGamma = GAMMA_DAY;
+	        int pp;
+    	    for( pp = 0; pp < NetPlCnt; pp++ )
+	            SpotLightOff(NetPlArmy[pp]);
+        }//выключить фонарик
+        else
+        if( WthrGamma == GAMMA_EVENING )
+        {
+            WthrGamma = GAMMA_MORNING;
+	        int pp;
+    	    for( pp = 0; pp < NetPlCnt; pp++ )
+	            SpotLightOn(NetPlArmy[pp]);
+        }//включить фонарик
+        else
+            WthrGamma = GAMMA_EVENING;
+        Effect(EFF_SHIFT_GAMMA, WthrGamma, 0, GAMMA_TIME);
+    }
+
+    //контролируем дождь
+    if ( Rain && SnowStartTime && (GetTime() - SnowStartTime) > 1000 )
+    {
+        SnowStartTime = 0;
+        SetEnvironment(ENV_STOP_SNOW);
+        SetEnvironment(ENV_BORN_RAIN);
+    }
+    if( GetTime() > RainDuration && RAIN_TIME )
+    {
+        SnowStartTime = 0;
+        if ( Rain )
+        {
+            SetEnvironment(ENV_STOP_RAIN);
+            SetEnvironment(ENV_STOP_SNOW);
+            //MUSIC0 = "music\\mus00.ogg";
+            //if ( MusicFileNumber == 2 )
+            //  StopMusic(6000);
+        }
+        else
+        {
+            SetEnvironment(ENV_BORN_RAIN);
+            //MUSIC0 = "music\\rain.ogg";
+            //if ( MusicFileNumber == 2 )
+            //  StopMusic(1000);
+        }
+        Rain = Rain ^ 1;
+        RainDuration = GetTime() + RAIN_TIME + Random2(RAIN_TIME/4);//, 1034);
+    }
+
+    //контролируем веdтер
+    if ( GetTime() > WindDuration && WIND_TIME )
+    {
+        SetEnvironment(ENV_SQUALL);
+        WindDuration = GetTime() + 10000 + Random2(WIND_TIME);//, 1035);
+    }
+}

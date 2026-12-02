@@ -1,0 +1,16 @@
+//these constants must be non-zero only on my computer - for debug purposes
+#define Z_DEBUG             0
+
+#ifndef Z_DEBUG2
+        #define Z_DEBUG2            0
+#endif
+
+
+//не трогать эту переменную!
+#ifndef TIME_LIMIT_FOR_DEMO
+        #define TIME_LIMIT_FOR_DEMO            0
+#endif
+
+//------------------------------------------------------------------------------------------
+//ненужная скриптовая переменная. без неё не работает.
+static int UnnededVardsfdgfdhfdgfjynuf;

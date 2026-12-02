@@ -1,0 +1,91 @@
+#define UTIL_RADIOTALK_H aaa
+//----------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working with radio-talk window
+//        
+
+//  @ingroup
+    
+//  2004Dec20 created. Zmanovsky Peter.
+//  (C) 2004    Sigma-Team
+//-----------------------------------------------------------------------------
+
+#define DEFAULT_MSG_FONT	4
+
+
+static int FaceSprite = 0;
+static int MsgSprite = 0;
+
+//------------------------------------------------------------------------------------------
+GetMenuFileName()
+{
+	if(ScreenX() == 800)
+		return "maps/radiotalk.men";
+    else if(ScreenX() == 1280)
+    	return "maps/radiotalk1280.men";
+	return "maps/radiotalk1024.men";
+}
+
+
+//------------------------------------------------------------------------------------------
+RadioTalkTact()
+{
+	if( !SendCommandA( -1, EXT_GETRADIOMSGDIRTY ) )
+		return;
+	//
+	int VidNum = SendCommandA( -1, EXT_GETRADIOICONVID );
+	if( VidNum )
+	{
+		if( !FaceSprite && !MsgSprite )
+		{
+			//load menu
+			if(ScreenX() == 800)
+				MenuLoad(GetMenuFileName());
+    		else if(ScreenX() == 1280)
+    			MenuLoad(GetMenuFileName(), 1280);
+    		else
+				MenuLoad(GetMenuFileName(), 1024);
+			FaceSprite = MenuFind( VidNum );
+			MsgSprite = MenuFind( DEFAULT_MSG_FONT, 99 );
+			Action7 = 1;
+		}
+		//
+		int DirNum = SendCommandA( -1, EXT_GETRADIOICONDIR );
+		DirNum = SendCommand( EXT_GETABSDIR, VidNum, DirNum );
+		if( FaceSprite )
+			Action( FaceSprite, ACT_CHANGE_DIRECTION, DirNum );
+		//
+		string Str = SendCommandA( -1, EXT_GETRADIOMSG );
+		if( MsgSprite )
+		{
+			Action( MsgSprite, ACT_CHANGE_VID, SendCommandA( -1, EXT_GETRADIOFONTVID ), -1 );
+			Action( MsgSprite, ACT_SET_TEXT, &Str );
+		}
+		if(WinText1)
+			Destroy(WinText1);
+		if(WinText2)
+			Destroy(WinText2);
+		//*zm2006Jul26 - чтобы удалять надпись об успешной загрузке данных
+		if(InfText && !InfSpr)
+			Destroy(InfText);
+		gbRadioDlg = true;
+	}
+	else
+	{
+		if( MsgSprite )
+			Action( MsgSprite, ACT_CHANGE_VID, DEFAULT_MSG_FONT, -1 );
+		if(ScreenX() == 800)
+			MenuRelease(GetMenuFileName());
+   		else if(ScreenX() == 1280)
+    		MenuRelease(GetMenuFileName(), 1280);
+		else
+			MenuRelease(GetMenuFileName(), 1024);
+		Action7 = 0;
+		FaceSprite = 0;
+		MsgSprite = 0;
+		//
+	    if(WinTextCreated && (!WinText1 || !WinText2))
+    	    CreateWinText();
+		gbRadioDlg = false;
+	}
+}

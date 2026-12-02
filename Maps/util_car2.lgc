@@ -1,0 +1,252 @@
+#define UTIL_CAR2_H		111
+//----------------------------------------------------------------------------
+//  @brief
+//        util_car.lgc сильно большой стал - новое по машинке сюда теперь вношу
+//        
+
+//  @ingroup
+    
+//  2005Nov29 created. Zmanovsky Peter.
+//  (C) 2005    Sigma-Team
+//-----------------------------------------------------------------------------
+
+static int giMaxBloodInd = 0;
+
+//------------------------------------------------------------------------------------------
+//забрызгивание машинки кровью
+BloodToCars(int unit)
+{
+	InitVarsIfNeed();
+	if( !VM_BLOODY_CAR[GetRealViolenceMode()] )
+		return;
+	//
+	int i = 0;
+	while( i < MAX_CARS_NUM )
+	{
+		if( Vehicles[i] && GetVid(Vehicles[i]) != 3100)
+		{
+			int dist = SizeTo(Vehicles[i], GetX(unit), GetY(unit));
+			//Log2("dist = " + itoa(dist));
+			if( dist < 150  )
+			{
+				VehBloodInd[i] += 1;
+				//Log2( "VehBloodInd[i] = "+itoa(VehBloodInd[i]) );
+				//
+				int CurBloodInd = VehBloodInd[i]+giMaxBloodInd;
+				//
+				if(CurBloodInd == 100)
+					SendCommand(EXT_CopyVid, 3000, 3002);
+				else
+				if(CurBloodInd == 300)
+					SendCommand(EXT_CopyVid, 3000, 3003);
+			}
+		}
+		i++;
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+//удаляем пулеметик у vid`а
+ProcessGunOnCars(bool bRemoveGun)
+{
+	int NewLinkVid = 0;
+	if(!bRemoveGun)
+		NewLinkVid = 3001;
+	//
+	SetVidData(3002, VID_LINK, NewLinkVid);
+	SetVidData(3003, VID_LINK, NewLinkVid);
+	SetVidData(3004, VID_LINK, NewLinkVid);
+	//
+	SendCommand(EXT_CopyVid, 3000, 3004);	//обнуляем машинку
+	//
+	//находим массив машинок для перерождения
+	int arr[100];
+	int size = 0;
+	//
+	int unit, i;
+	for( unit = FirstUnit(U_UNIT); unit; unit = NextUnit() )
+	{
+		int vid = GetVid(unit);
+		if(vid >= 3002 && vid <= 3004 || vid == 3000)
+		{
+			arr[size] = unit;
+			size++;
+		}
+	}
+	//
+	for(i = 0; i < size; i++)
+	{
+		unit = arr[i];
+		int x = GetX(unit); int y = GetY(unit); int z = GetZ(unit);
+		int dir = GetDirection(unit);
+		int vid = GetVid(unit);
+		//
+		Destroy(unit);
+		//
+		unit = CreateSprite(vid, x, y, z, dir);
+		//
+		//Log2("hp = " + itoa(Action(unit, ACT_GET_HP )));
+		//Log2("maxhp = " + itoa(GetVidData( vid, VID_MAXHP )));
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+bDestrCarsOnLoad()
+{
+	return (giCurLevCmpgnReal == 9 && GetValI("NoCarOn9Lev", 0));
+}
+
+
+//------------------------------------------------------------------------------------------
+InitGame_ResetCarVidBlood()
+{
+	#ifdef REMOVE_GUNS_FROM_CARS
+		ProcessGunOnCars(true);
+	#endif
+//else
+	#ifndef REMOVE_GUNS_FROM_CARS
+		ProcessGunOnCars(false);
+	#endif
+	//
+	if(g_iSurviveMode)
+		giMaxBloodInd = 0;
+	else
+	{
+		//ищем максимальную забрызганность со всех предыдущих уровней
+		giMaxBloodInd = 0;
+		int lev = giCurLevCmpgn;
+		int min = 1;
+		//
+		//после шестой карты "обнуляем" кровавость машины
+		if(lev >= 6)
+			min = 7;
+		//
+		while(lev >= min)
+		{
+			int val = GetValI( "giMaxBloodInd"+itoa(lev), 0 );
+			if(val > giMaxBloodInd)
+				giMaxBloodInd = val;
+			lev--;
+		}
+	}
+	//
+	if(giMaxBloodInd >= 300)
+		SendCommand(EXT_CopyVid, 3000, 3003);
+	else
+	if(giMaxBloodInd >= 100)
+		SendCommand(EXT_CopyVid, 3000, 3002);
+	//
+	if(bDestrCarsOnLoad())
+		DestroyAllCars();
+}
+
+
+//------------------------------------------------------------------------------------------
+DestroyAllCars()
+{
+	int arr[100];
+	int i;
+	int n = 0;
+	//
+    int unit;
+   	for(unit = FirstUnit(U_UNIT); unit; unit = NextUnit())
+    {
+   	    if(IsCarVid(GetVid(unit)))
+        {
+        	arr[n] = unit;
+        	n++;
+        }
+    }
+	for(i = 0; i < n; i++)
+	{
+		OnCarDeath(arr[i]);
+		Destroy(arr[i]);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+//вызываем после win
+RemeberCarBlood()
+{
+	int MaxVal = 0;
+	//
+	int i = 0;
+	while( i < MAX_CARS_NUM )
+	{
+		if( Vehicles[i] )
+		{
+			int val = VehBloodInd[i]+giMaxBloodInd;
+			if(val > MaxVal)
+				MaxVal = val;
+		}
+		i++;
+	}
+	//
+	SetValI( "giMaxBloodInd"+itoa(giCurLevCmpgn), MaxVal );
+	//
+	//если без машины, то запоминаем, что в след. карте не должно машины быть
+	if(giCurLevCmpgnReal == 8)
+	{
+		if(!Flagman(0) || !IsCarVid(GetVid(Flagman(0))))
+			SetValI("NoCarOn9Lev", 1);
+		else
+			SetValI("NoCarOn9Lev", 0);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+//zm2006Jul17
+UntiBug_HaHaHaHaHaHaHaHaHaHaHaHa_Durdom()
+{
+	int unit;
+	for( unit = FirstUnit(U_UNIT); unit; unit = NextUnit() )
+	{
+		int vid = GetVid(unit);
+		if(IsCarVid(vid))
+		{
+			int dir = GetDirection(unit);
+			Action(unit, ACT_CHANGE_DIRECTION, dir+1);
+			Action(unit, ACT_CHANGE_DIRECTION, dir);
+		}
+	}
+}
+
+
+//-----------------------------------------------------------------
+//проигрывание подпути. var2 - номер подпути
+ScriptEvent17(int unit, int var2, int var3)
+{
+	Log2("ScriptEvent17 " + itoa(var2));
+	//
+	if( Flagman(0) && IsCarVid(GetVid(Flagman(0))) )
+		Call_ii(EXT_CarUtils, 2, var2);
+	else
+	{
+		//ищем машинку в радиусе 1500
+	    int car;
+	    int radius = 1500;
+	    int x = GetX(unit);
+	    int y = GetY(unit);
+    	for(car = FirstInBox(x-radius,y-radius,x+radius,y+radius); car; car = NextInBox())
+	    {
+    	    if(IsCarVid(GetVid(car)))
+    	    {
+        	    SendCommand(EXT_CarUtils, 2, var2, car);
+        	    break;
+			}
+	    }
+	}
+}
+
+//-----------------------------------------------------------------
+//проигрывание подпути. var2 - 1/0. 1 - нельзя выйти, 0 - можно
+ScriptEvent18(int unit, int var2, int var3)
+{
+	Log2("ScriptEvent18 " + itoa(var2));
+	g_bCanEscapeFromCar = (var2 == 0);
+}
+

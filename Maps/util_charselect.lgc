@@ -1,0 +1,205 @@
+#define UTIL_CHARSELECT_H 1
+//------------------------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for selecting character
+//        
+
+//  @ingroup
+    
+//  2004Dec08 created. Zmanovsky Peter.
+//  (C) 2004    Sigma-Team
+//------------------------------------------------------------------------------------------
+
+
+#ifndef COMMON_CHARSCREEN_H
+    #include "maps\common_charscreen.lgc"
+#endif
+
+#define NVID_PREVBTN        716
+#define NVID_NEXTBTN        717
+#define NVID_COLORLINE      739
+
+
+//------------------------------------------------------------------------------------------
+static int EXTCOMMAND_BY_BTN    [] =
+                            {   EXT_PREVHERO,
+                                EXT_NEXTHERO,
+                                EXT_CHANGESEX,
+                                EXT_CHANGESEX,
+                                EXT_PREVCOLOR,
+                                EXT_NEXTCOLOR
+                            };
+
+//------------------------------------------------------------------------------------------
+static string BTN_NAMES     [] =
+                            {   "PREVHERO",
+                                "NEXTHERO",
+                                "CHANGESEX",
+                                "CHANGESEX2",
+                                "PREVCOLOR",
+                                "NEXTCOLOR"
+                            };
+
+
+//------------------------------------------------------------------------------------------
+//array with prev and nextbuttons
+static int PrevNextBtn[ 6 ];
+//
+static int ColorLine = 0;
+
+
+//------------------------------------------------------------------------------------------
+FindCharSelectBtn()
+{
+    int i, j;
+    for( i = 0; i < 6; i++ )
+        PrevNextBtn[ i ] = 0;
+    //
+    for( i = FirstSprite(); i; i = NextSprite() )
+    {
+        if( ( GetVid( i ) == NVID_PREVBTN || GetVid( i ) == NVID_NEXTBTN )
+            && SendCommand( EXT_SPRITEHASNAME, i ) )
+        {
+            string Name = SendCommand( EXT_GETSPRITENAME, i );
+            for( j = 0; j < 6; j++ )
+            {
+                if( Name == BTN_NAMES[ j ] )
+                {
+                    PrevNextBtn[ j ] = i;
+                    break;
+                }
+            }
+        }
+    }
+    ColorLine = FindNearestSprite( GETSPRITE_VID( NVID_COLORLINE ), 0, 0, 100000 );
+}
+
+
+//------------------------------------------------------------------------------------------
+ControlCharSelectBtn()
+{
+    int btn, i;
+    if( btn = MenuLClick() )
+    {
+        int vid = MenuNVidUnderCursor();
+        //
+        if( vid == NVID_PREVBTN || vid == NVID_NEXTBTN )
+        {
+            for( i = 0; i < 6; i++ )
+            {
+                if( PrevNextBtn[ i ] == btn )
+                {
+                    SendCommandA(-1, EXTCOMMAND_BY_BTN[ i ] );
+                    ResetSkillScrolls();
+                    break;
+                }
+            }
+        }
+    }
+    //
+    if( ColorLine )
+        Action( ColorLine, ACT_CHANGE_DIRECTION, SendCommand( EXT_GETCOLORLINEDIR ) );
+}
+
+
+//-----------------------------------------------------------------------------------------
+ControlWpns(bool bHide)
+{
+    int i;
+    for(i = 0; i < 5; i++)
+    {
+        int spr = MenuFindNamed("CPS_WPN"+itoa(i+1));
+        if(spr)
+        {
+		    //int iMaxLevNum = SendCommand(EXT_GetMaxLevNum, SendCommand(EXT_GetCurProf), true);
+            if(1)//iMaxLevNum >= 1 && !bHide)
+                RecalcItem( spr,  EXT_GETITEMVID,   EXT_GETITEMDIR,   INV_WEAPON_1 + i );
+            else
+                Action( spr, ACT_SET_INVISIBLE, 1 );
+        }
+
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+ControlCharSelect()
+{
+    string text;
+    //
+    int iCurProf = SendCommand(EXT_GetCurProf);
+    int iMaxLevNum = SendCommand(EXT_GetMaxLevNum, iCurProf, MenuStateMM==MENU_SURVIVE);
+    //
+    ControlCharSelectBtn();
+    //
+    bool bNewGameMode = true;
+    //
+    int spr = SendCommand(EXT_GetMenuUnderCursor);
+    int ContBtn = MenuFindNamed("CPS_CONTINUE");
+    if(ContBtn && spr == ContBtn)
+		bNewGameMode = false;
+	//
+	bool bCanContinue = (iMaxLevNum > 0 && (!Z_DEMO_VER || iMaxLevNum < Z_DEMO_LEV_CNT_CAREER));
+	//
+	//осветляем кнопку и текст continue если надо
+	if(bCanContinue)
+	{
+		if(ContBtn)
+			Action(ContBtn, ACT_SET_GAMMA, 0);
+		int sss = MenuFindNamed("TXT_CONTINUE");
+		if(sss)
+			Action(sss, ACT_SET_GAMMA, 0);
+	}
+	//
+	bool PrevVal = -1;
+	if(PrevVal != bNewGameMode && bCanContinue)
+	{
+		Hero_IsDirtyScript[giCurArmy] = true;
+		SendCommand(EXT_SwitchHeroCS, !bNewGameMode);
+	}
+	PrevVal = bNewGameMode;
+    //
+    ControlWpns(bNewGameMode);
+	//
+    spr = MenuFindNamed("CPS_MAXLEVEL");
+    if(spr)
+    {
+    	int b = iMaxLevNum;
+    	if(iMaxLevNum >= SURV_CAMPAIGN_LEV_NUM)
+    		b = 0;
+        text = itoa(b+1);
+        Action(spr,ACT_SET_TEXT,&text);
+    }
+    //
+    int btn = MenuLClick();
+    if(btn && btn == MenuFindNamed( "CPS_NEWGAME" ) )
+    {
+        if(bCanContinue)
+            ShowMessageDlg(MD_NEWGAME, "Confirm_NewGame2","Confirm_NewGame1","Confirm_NewGame3");
+        else
+            GoToSurviveNewGame2(0);
+    }
+    else
+    if(btn && btn == MenuFindNamed( "CPS_CONTINUE" ) && iMaxLevNum > 0 && iMaxLevNum < SURV_CAMPAIGN_LEV_NUM
+    		&& bCanContinue )
+    {
+        DeleteHeroSprite();
+       	SendCommand(EXT_SwitchHeroCS, false);
+        GoFromMapWithFade(GetLevelName(iMaxLevNum, true));
+//        Load( GetLevelName(iMaxLevNum, true) );
+    }
+    else
+    if(btn && btn == MenuFindNamed( "CPS_STANDFIRM" ))
+    {
+    	if(Z_DEMO_VER && !Z_ALLOW_STANDFIRM_INDEMO)
+	        CreateTip(TIP_NOTINDEMO);
+		else
+	        GoToSurviveNewGame2(1);
+    }
+    else
+    if(btn && btn == MenuFindNamed( "CPS_GUNSTAND" ))
+    {
+        GoToSurviveNewGame2(2);
+    }
+}
+

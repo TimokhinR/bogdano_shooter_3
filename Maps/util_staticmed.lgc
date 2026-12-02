@@ -1,0 +1,192 @@
+#define UTIL_STATICMED_H 1
+//----------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working with static medkits
+//        
+
+//  @ingroup
+    
+//  2004Dec16 created. Zmanovsky Peter.
+//  (C) 2004    Sigma-Team
+//-----------------------------------------------------------------------------
+
+//old version
+//static int gLastHealTime = 0;
+//medkit, which is currently healing hero
+//static int CurrentStaticMed = 0;
+
+static int HeroHealTime[MAX_PLAYER];
+static int HeroHealHpToAdd[MAX_PLAYER];
+Init_HHT()
+{
+	iff(1)
+	{
+		int i;
+		for(i=0; i<MAX_PLAYER; i++)
+		{
+			HeroHealTime[i] = 0;
+			HeroHealHpToAdd[i] = 0;
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+GetDirType( int unit )
+{
+	int dir = 1;
+	if( ( GetDirection( unit ) + 64 )% 255 >= 128 )
+		dir = 0;
+	return dir;
+}
+
+//------------------------------------------------------------------------------------------
+SMCreateEffect( int unit )
+{
+//	if( !Action( unit, ACT_GET_LINK ) )
+	{
+		int dir = GetDirType( unit );
+		int x = GetX( unit ) + SM_EFFECT_X[ dir ];
+		int y = GetY( unit ) + SM_EFFECT_Y[ dir ];
+		int z = GetZ( unit ) + SM_EFFECT_Z[ dir ];
+		//
+		int EffectSprite = CreateSprite( STATICMEDKIT_FX, x, y, z, GetDirection( unit ) );
+		//
+//		Action( unit, ACT_SET_LINK, EffectSprite );
+	}
+	Action( unit, ACT_CHANGE_ANIMATION, ANI_STAND_OPEN );
+
+	//new version 2005Aug22
+	Action( unit, ACT_ADD_ITEM, GetTime() );
+}
+
+
+//------------------------------------------------------------------------------------------
+/*SMDeleteEffect( int unit )
+{
+	int EffectSprite = Action( unit, ACT_GET_LINK );
+	if( EffectSprite )
+	{
+		//Destroy( EffectSprite );
+		Action( EffectSprite, ACT_CHANGE_ANIMATION, ANI_DEATH );
+	}
+	Action( unit, ACT_CHANGE_ANIMATION, ANI_STAND );
+	//
+	if( unit == CurrentStaticMed )
+	{
+		gLastHealTime = 0;
+		CurrentStaticMed = 0;
+	}
+}*/
+
+
+//------------------------------------------------------------------------------------------
+//обработка аптечки, кот. лечит постепенно
+MedkitTact( int this )
+{
+	Init_HHT();
+	//
+	int NearFlagman = FindNearestFlagman( GetX(this), GetY(this), STATICMEDKIT_HEALING_RADIUS );
+	if( !NearFlagman || !IsCharacter( NearFlagman ) )
+	{
+		//old version
+		//SMDeleteEffect( this );
+		return;
+	}
+	//
+	int nArmy = Action( NearFlagman, ACT_GET_ARMY );
+	if( HeroHealTime[nArmy] != 0 )	//new version 2005Aug22
+		return;
+	//
+	int iHp = SendCommand( EXT_GETSKILL, HeroID[nArmy], RPGHERO__HP );
+	int MaxHp = SendCommand( EXT_GETSKILL, HeroID[nArmy], RPGHERO_MAXHP );
+
+	//if need help
+
+	//old version
+	/*if( iHp < MaxHp )
+	{
+		CurrentStaticMed = this;
+		SMCreateEffect( this );
+		//
+		if( gLastHealTime == 0 )
+        	gLastHealTime = GetTime();
+		//
+		if( GetTime() - gLastHealTime >= STATICMEDKIT_HEALING_PERIOD )
+		{
+        	//LogToConsole( "Healing by static medkit: 1 Hp added" );
+			SendCommandA( nArmy, EXT_ADDSKILL, RPGHERO__HP, 1 );
+			gLastHealTime = gLastHealTime + STATICMEDKIT_HEALING_PERIOD;
+		}
+	}
+	else
+		SMDeleteEffect( this );*/
+
+	//new version 2005Aug22
+	if( iHp < MaxHp )
+	{
+		SMCreateEffect( this );
+		HeroHealHpToAdd[nArmy] = MaxHp - iHp;
+		HeroHealTime[nArmy] = GetTime();
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+//process ANI_STAND animation of medkit
+F1750_0( int this )
+{
+	MedkitTact( this );
+}
+
+
+//------------------------------------------------------------------------------------------
+F1750_10( int this )
+{
+	if( Action( this, ACT_NO_ITEMS ) > 0 )
+	{
+		int time = Action( this, ACT_GET_ITEM, 0 );
+		if( GetTime() - time > 1000 )
+		{
+			Action( this, ACT_DELETE_ALL_ITEM, 0 );
+			Action( this, ACT_CHANGE_ANIMATION, ANI_STAND );
+		}
+	}
+	//
+	F1750_0( this );
+}
+
+
+MedkitsTact()
+{
+	Init_HHT();
+	//
+	int i;
+	for( i = 0; i < MAX_PLAYER; i++ )
+	{
+		if( HeroHealTime[i] != 0 )
+		{
+			int iHp = SendCommand( EXT_GETSKILL, HeroID[i], RPGHERO__HP );
+			int MaxHp = SendCommand( EXT_GETSKILL, HeroID[i], RPGHERO_MAXHP );
+			//
+			int iHp2Add = STATICMEDKIT_HEALING_HP;
+			if(MaxHp-iHp >= 0 && iHp2Add > MaxHp-iHp)
+				iHp2Add = MaxHp-iHp;
+			//
+			if( iHp >= MaxHp || HeroHealHpToAdd[i] <= 0 )
+			{
+				HeroHealTime[i] = 0;
+				HeroHealHpToAdd[i] = 0;
+			}
+			else
+			if( GetTime() - HeroHealTime[i] >= STATICMEDKIT_HEALING_PERIOD )
+			{
+        		//LogToConsole( "Healing by static medkit: 1 Hp added" );
+				SendCommandA( i, EXT_ADDSKILL, RPGHERO__HP, iHp2Add );
+				HeroHealTime[i] = HeroHealTime[i] + STATICMEDKIT_HEALING_PERIOD;
+				HeroHealHpToAdd[i]--;
+			}
+		}
+	}
+}
+

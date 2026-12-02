@@ -1,0 +1,234 @@
+#define UTIL_QUESTS_H 0
+//------------------------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working with quests
+//        
+
+//  @ingroup
+    
+//  2004Oct28 created. Zmanovsky Peter.
+//	2004Dec16 *zm. all old staff was deleted.
+//  (C) 2004    Sigma-Team
+//------------------------------------------------------------------------------------------
+
+
+//------------------------------------------------------------------------------------------
+//quest states
+
+//quest was not even begun
+#define QS_NOTBEGUN				0
+//quest was begun
+#define QS_BEGUN				1
+//quest was completed
+#define QS_COMPLETED			2
+//quest was failed
+#define QS_FAILED				4
+//
+#define QS_NOTACTUAL			32
+
+//maximum number of simultanious quests
+#define MAX_SIMULTANIOUS_QUESTS		8
+
+//------------------------------------------------------------------------------------------
+static int QuestNameText[ MAX_SIMULTANIOUS_QUESTS ];		// sprite with quest name
+static int QuestState[ MAX_SIMULTANIOUS_QUESTS ];			// sprite with quest state
+
+//
+static bool GlobalQuestFailed = false;
+static string ForceSubQuestText = "";
+static string ForceSubQuestText2 = "";
+static string ForceQuestText = "";
+
+//------------------------------------------------------------------------------------------
+QuestsTact()
+{
+	//initialize array
+	static bool First = true;
+	int i;
+	if( First )
+	{
+		for( i = 0; i < MAX_SIMULTANIOUS_QUESTS; i++ )
+		{
+			QuestNameText[ i ] = 0;
+			QuestState[ i ] = 0;
+		}
+		First = false;
+	}
+
+	//check, if quests were changed
+	bool DirtyState = SendCommand( EXT_GETQUESTSDIRTYSTATE );
+	//
+	static string prevForceSubQuestText;
+	static string prevForceSubQuestText2;
+	static string prevForceQuestText;
+	iff(1)
+	{
+		prevForceSubQuestText = "";
+		prevForceSubQuestText2 = "";
+		prevForceQuestText = "";
+	}
+	if(prevForceSubQuestText != ForceSubQuestText)
+		DirtyState = true;
+	if(prevForceSubQuestText2 != ForceSubQuestText2)
+		DirtyState = true;
+	if(prevForceQuestText != ForceQuestText)
+		DirtyState = true;
+	prevForceQuestText = ForceQuestText;
+	prevForceSubQuestText = ForceSubQuestText;
+	prevForceSubQuestText2 = ForceSubQuestText2;
+	//
+	if( DirtyState || g_bQuestsMustRedraw )
+	{
+		g_bQuestsMustRedraw = false;
+		//get number of current quests
+		int QuestNum = 0;//SendCommand( EXT_GETQUESTSNUM );
+		if(QuestNum == 0 && (ForceQuestText != "" || ForceSubQuestText != "" || ForceSubQuestText2 != ""))
+			QuestNum = 1;
+
+		//destroy old texts
+		for( i = 0; i < MAX_SIMULTANIOUS_QUESTS; i++ )
+		{
+			if( QuestNameText[ i ] )
+			{
+				Destroy( QuestNameText[ i ] );
+				QuestNameText[ i ] = 0;
+			}
+			if( QuestState[ i ] )
+			{
+				Destroy( QuestState[ i ] );
+				QuestState[ i ] = 0;
+			}
+		}
+
+		if( !StateBar )
+			return;
+
+		//set new texts
+		int CurCnt = 0;
+		int LastY = 15;//75;
+		int j;
+		//
+		if( GlobalQuestFailed )
+			CurCnt = MAX_SIMULTANIOUS_QUESTS - 2;
+		//
+		int bbb = 0;
+		for( i = 0; i < QuestNum; i++ )
+		{
+			//get number of current quests
+			int SubQuestNum = 0;//SendCommand( EXT_GETSUBQUESTSNUM, i );
+			if(ForceQuestText != "" && SubQuestNum == 0)
+				SubQuestNum = 1;
+			if((ForceSubQuestText != "" || ForceSubQuestText2 != "") && SubQuestNum == 0)
+				SubQuestNum = 1;
+			//
+			//output information about subquests if needed
+			//"0" subquest - main quest itself
+			for( j = 0; (j < SubQuestNum) && (CurCnt < MAX_SIMULTANIOUS_QUESTS); j++ )
+			{
+				int State = QS_BEGUN;//SendCommand( EXT_GETQUESTSSTATE, i, j );
+				if( GlobalQuestFailed || ( State != QS_NOTBEGUN && !( State & QS_NOTACTUAL ) ) )
+				{
+					bool bAccomplished = false;
+					/*if(j == 0)
+					{	//для главного квеста проверяем - есть ли начатый подквест со св-вом Accomplished
+						int ii;
+						for(ii = 0; ii < SubQuestNum; ii++)
+						{
+							int sss = SendCommand( EXT_GETQUESTSSTATE, i, ii );
+							if( ( sss != QS_NOTBEGUN && !( sss & QS_NOTACTUAL ) )
+								 && SendCommand( EXT_GetQuestAccomplished, i, ii ) )
+							{
+								bAccomplished = true;
+							}
+						}
+					}*/
+					//zmNEW2006Jan17. теперь просто у самого подквеста пишем
+					/*if( SendCommand( EXT_GetQuestAccomplished, i, j ) )
+					{
+						bAccomplished = true;
+					}*/
+
+					//
+					string Name = "";
+					if( GlobalQuestFailed && j != 0 )
+						Name = "<Font=07/>" + GetString( "missions", "MissionFailed" );
+					else
+					if(bAccomplished)
+						Name = "<Font=13/>" + GetString( "missions", "MissionAccomplished" );
+					else
+					if(ForceQuestText != "")
+						Name = ForceQuestText;
+					//else
+					//	Name = SendCommand( EXT_GETQUESTNAME, i, j );
+
+					//
+					int Font = 3;
+					int DeltaX = 15;
+					if( j == 0 )
+						Font = 4;
+					else
+						DeltaX = 31;
+					//
+					int x = ScreenX() - DeltaX;
+					int y = LastY;
+	                QuestNameText[ CurCnt ] = CreateText( Font, x, y, 0, Name, BEH_RIGHT );
+	                int buff = SendCommand( EXT_GETTEXTHEIGHT, QuestNameText[ CurCnt ] );
+					LastY += ( buff + 5 );
+					//
+
+					if( j != 0 && strlen( Name ) > 0 )
+					{
+						//LogToConsole( "aaa" + itoa( i ) + " - " + itoa( j ) );
+						int z = 2100;
+						QuestState[ CurCnt ]  = CreateSprite( 2211, x + 8, y + buff / 2 + z, z );
+
+						//
+						if( GlobalQuestFailed )
+							Action( QuestState[ CurCnt ], ACT_CHANGE_DIRECTION, 200 );
+						else
+						if( QuestState[ CurCnt ] && 0)//SendCommand( EXT_GetQuestAccomplished, i, j ) )
+							Action( QuestState[ CurCnt ], ACT_CHANGE_DIRECTION, 100 );
+                    }
+					//
+					CurCnt++;
+				}
+			}
+			//
+			if(ForceSubQuestText != "" && CurCnt < MAX_SIMULTANIOUS_QUESTS && bbb == 0)
+			{
+				int x = ScreenX() - 31;
+				int y = LastY;
+                QuestNameText[CurCnt] = CreateText(3, x, y, 0, ForceSubQuestText, BEH_RIGHT );
+                //
+                int buff = SendCommand( EXT_GETTEXTHEIGHT, QuestNameText[CurCnt] );
+				LastY += ( buff + 5 );
+				//
+                CurCnt++;
+                bbb++;
+			}
+			//
+			if(ForceSubQuestText2 != "" && CurCnt < MAX_SIMULTANIOUS_QUESTS && 
+				(bbb == 1 || bbb == 0 && ForceSubQuestText == ""))
+			{
+				int x = ScreenX() - 31;
+				int y = LastY;
+                QuestNameText[CurCnt] = CreateText(3, x, y, 0, ForceSubQuestText2, BEH_RIGHT );
+                //
+                int buff = SendCommand( EXT_GETTEXTHEIGHT, QuestNameText[CurCnt] );
+				LastY += ( buff + 5 );
+				//
+                CurCnt++;
+                bbb++;
+			}
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+FailCurQuest()
+{
+    GlobalQuestFailed = true;
+    g_bQuestsMustRedraw = true;
+}
+

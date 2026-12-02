@@ -1,0 +1,218 @@
+#define UTIL_MUSIC_H aaa
+//----------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working with music
+//        
+
+//  @ingroup
+    
+//  2004Oct04 created. Zmanovsky Peter.
+//  (C) 2004    Sigma-Team
+//-----------------------------------------------------------------------------
+
+#define LOOP_TYPE_PLAYONCE      0
+#define LOOP_TYPE_ENDLESS       1
+#define LOOP_TYPE_CUSTOM        2
+
+//previous played music's paramters
+static int gPrevMusicNum        = MUSIC_NONE;
+static int gPrevMusicSubNum = 0;
+static bool gPrevMusicLoop  = LOOP_TYPE_PLAYONCE;
+//currently played music's paramters
+static int gCurMusicNum     = MUSIC_NONE;
+static int gCurMusicSubNum  = 0;
+static bool gCurMusicLoop   = LOOP_TYPE_PLAYONCE;
+//time of the music beginning (for !IsPlayMusic() checking )
+//static int gCurMusicTime  = 0;
+
+//default fade time
+#define DEFAULT_MUSIC_FADE_TIME             3000
+#define DEFAULT_MUSIC_FADE_STOP_TIME        3000
+
+
+//------------------------------------------------------------------------------------------
+StopMusicEx()
+{
+    StopMusic( DEFAULT_MUSIC_FADE_STOP_TIME );
+    LogToConsole( "StopMusicEx()" );
+    gCurMusicNum = MUSIC_NONE;
+}
+
+
+//------------------------------------------------------------------------------------------
+GetOggName( int iCurMusicNum, int iCurMusicSubNum )
+{
+    if( iCurMusicNum < 0 || iCurMusicNum > 40 ||
+        iCurMusicSubNum < 0 || iCurMusicSubNum > 12 )
+    {
+        return "";
+    }
+
+    return MusicFiles[ iCurMusicNum * 13 + iCurMusicSubNum ];
+}
+
+
+//------------------------------------------------------------------------------------------
+GetOggNameFull( int iCurMusicNum, int iCurMusicSubNum )
+{
+    return "music\\" + GetOggName( iCurMusicNum, iCurMusicSubNum ) + ".ogg";
+}
+
+
+//------------------------------------------------------------------------------------------
+TrackIsRandom( int iCurNum )
+{
+    bool random = false;
+    if( GetOggName( iCurNum, 0 ) == M_RANDOM )
+        random = true;
+    return random;
+}
+
+
+//------------------------------------------------------------------------------------------
+//возвращает кол-во подтреков дл€ трека
+GetOggCnt(int iMusicNum)
+{
+    int cnt = 0;
+    //
+    int i;
+    for( i = 1; i < 13; i++ )
+    {
+        if( GetOggName( iMusicNum, i ) != "" )
+            cnt++;
+    }
+    return cnt;
+}
+
+
+//------------------------------------------------------------------------------------------
+//iCurSubNum == 0, if set random/first subnum
+GetNextOggSubNum( int iCurNum, int iCurSubNum )
+{
+    bool random = TrackIsRandom( iCurNum );
+
+    //
+    int antibug = 0;
+    int NewSubNum = iCurSubNum;
+    if( random )
+    {
+        //find next random song
+        while(  antibug < 100 &&
+                ( NewSubNum == iCurSubNum || strlen( GetOggName( iCurNum, NewSubNum ) ) == 0 ) )
+        {
+            NewSubNum = 1 + Random2( 11);//, 1027 );
+            antibug++;
+        }
+    }
+    else
+    {
+        while( antibug < 100 )
+        {
+            NewSubNum++;
+            if( NewSubNum == iCurSubNum )
+                break;
+            //
+            if( NewSubNum >= 13 || NewSubNum == 0 )
+                NewSubNum = 1;
+            //
+            if( strlen( GetOggName( iCurNum, NewSubNum ) ) != 0 )
+                break;
+            antibug++;
+        }
+
+        if( strlen( GetOggName( iCurNum, NewSubNum ) ) == 0 )
+            LogToConsole( "Error in music constants!!!" );
+    }
+    //
+    return NewSubNum;
+}
+
+
+//------------------------------------------------------------------------------------------
+PlayMusic( int iMusicNum, int loop = LOOP_TYPE_ENDLESS, int change_time = DEFAULT_MUSIC_FADE_TIME )
+{
+    if( iMusicNum == MUSIC_NONE )
+        StopMusicEx();
+    else
+    {
+        if( loop == LOOP_TYPE_CUSTOM )
+        {
+            loop = LOOP_TYPE_PLAYONCE;
+            if( GetOggCnt( iMusicNum ) == 1 )
+                loop = LOOP_TYPE_ENDLESS;
+        }
+        //
+        gPrevMusicNum = gCurMusicNum;
+        gPrevMusicSubNum = gCurMusicSubNum;
+        gPrevMusicLoop = gCurMusicLoop;
+        //
+        //Log2( "Try to PlayMusic - " +itoa(iMusicNum)+" - " +itoa(gCurMusicSubNum)+". loop:"+itoa(loop));
+        if( gCurMusicNum != iMusicNum )
+        {
+            gCurMusicNum = iMusicNum;
+            gCurMusicSubNum = GetNextOggSubNum( gCurMusicNum, 0 );
+        }
+        else
+        {
+            //zmNEW2005Oct21. тут мне сказали переделать. €, конечно, нихрена не помню,
+            //т.к. делал это полгода назад, поэтому скорее всего накос€чу
+            //old ver - брали просто след. трэк
+            //gCurMusicSubNum = GetNextOggSubNum( gCurMusicNum, gCurMusicSubNum );
+
+            //new ver - берем след. трэк, только если еще не играло
+            if( gCurMusicSubNum == 0 )
+                gCurMusicSubNum = GetNextOggSubNum( gCurMusicNum, gCurMusicSubNum );
+        }
+        //
+        gCurMusicLoop = loop;
+        //
+        if( gCurMusicSubNum == gPrevMusicSubNum && gPrevMusicLoop == loop && gCurMusicNum == gPrevMusicNum
+            && IsPlayMusic() )
+        {
+            //Log2("Track is already playing");
+        }
+        else
+        {
+            string FileName = GetOggNameFull( gCurMusicNum, gCurMusicSubNum );
+            PlayMusicFile( FileName, gCurMusicLoop, change_time );
+            //gCurMusicTime = GetTime();
+            //Log2( "PlayMusic - " + FileName + ". CurTime = " + itoa(GetTime()) );
+        }
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+PlayPrevMusic()
+{
+    gCurMusicNum = gPrevMusicNum;
+    gCurMusicSubNum = gPrevMusicSubNum;
+    PlayMusic( gPrevMusicNum, gPrevMusicLoop );
+}
+
+
+//------------------------------------------------------------------------------------------
+PlayMenuMusic()
+{
+    PlayMusic( MUSIC_MENU, LOOP_TYPE_ENDLESS );
+}
+
+
+//------------------------------------------------------------------------------------------
+MusicTact()
+{
+    if( !IsPlayMusic() && gCurMusicNum != MUSIC_NONE && MusicVolume != 0
+        /*&& GetTime() - gCurMusicTime > DEFAULT_MUSIC_FADE_TIME + 2000*/ )//zm2005Nov15 - больше не надо, wit поправил
+    {
+        /*
+        if( (GetTime() - last_kill) > 30000  && Action5 == 0 )  //zmQUESTION?
+        {
+            PlayMusic(MUSIC_AMBIENT,1);
+        }
+        */
+        //zmNEW2005Oct21
+        gCurMusicSubNum = GetNextOggSubNum( gCurMusicNum, gCurMusicSubNum );
+        PlayMusic( gCurMusicNum, gCurMusicLoop );
+    }
+}
+

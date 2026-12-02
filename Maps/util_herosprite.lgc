@@ -1,0 +1,535 @@
+#define UTIL_HEROSPRITE_H 1
+//----------------------------------------------------------------------------
+//  @brief
+//        в данном файле сделана работа с фигуркой героя, которая отображается
+//        в некоторых менюшках
+
+//  @ingroup
+    
+//  2004Aug13 created. Zmanovsky Peter.
+//  2005Apr13 *zm added code for flying items (which were autotaked)
+//  (C) 2004    Sigma-Team
+//-----------------------------------------------------------------------------
+
+#ifndef UTIL_DAMAGEFRAME_H
+	#include "maps\util_damageframe.lgc"		//for CountAlpha
+#endif
+
+//высота, на которой рожается фигурка героя
+#define HERO_SPRITE_Z					4000
+//vid фигурки героя
+#define HERO_SPRITE_VID					(GetFlagmanVid(giCurArmy))
+//vid тела героя
+#define BODY_SPRITE_VID					(HERO_SPRITE_VID+1)
+
+//направление фигурки героя
+#define HERO_SPRITE_DIR					128
+
+
+//создаваемый спрайт с фигуркой героя
+static int HeroSprite = 0;
+
+//экранные координаты, в которых создавался герой
+static int giDeltaX = 0;
+static int giDeltaY = 0;
+
+//скорость вращения героя
+static int giRotationSpeed = -64;
+
+//constant for storing float value in integer variable
+#define FLOAT_MULT						1000
+//"float" direction of  hero
+static int giFloatHeroDir = 0;
+
+FlyingItemTact();
+
+//-----------------------------------------------------------------
+SetDirectionToHero( int iDir )
+{
+	giFloatHeroDir = iDir;
+	iDir /= FLOAT_MULT;
+
+	while( iDir > 255 )
+		iDir -= 256;
+	while( iDir < 0 )
+		iDir += 256;
+
+   	Action( HeroSprite, ACT_CHANGE_DIRECTION, iDir );
+    Action( HeroSprite, ACT_CHANGE_ANIMATION, ANI_STAND_OPEN );		//- HACK! - by Wit
+    Action( HeroSprite, ACT_CHANGE_ANIMATION, ANI_STAND );			//- HACK! - by Wit
+    //
+    int BodySprite = Action( HeroSprite, ACT_GET_LINK );
+    if( !BodySprite )
+    	return;
+
+   	Action( BodySprite, ACT_CHANGE_DIRECTION, iDir );
+   	Action( BodySprite, ACT_CHANGE_ANIMATION, ANI_STAND_OPEN );	//- HACK! - by Wit
+   	Action( BodySprite, ACT_CHANGE_ANIMATION, ANI_STAND );		//- HACK! - by Wit
+	//
+    int HeadSprite = Action( BodySprite, ACT_GET_LINK );
+    if( !HeadSprite )
+    	return;
+
+   	Action( HeadSprite, ACT_CHANGE_DIRECTION, iDir );
+   	Action( HeadSprite, ACT_CHANGE_ANIMATION, ANI_STAND_OPEN );	//- HACK! - by Wit
+   	Action( HeadSprite, ACT_CHANGE_ANIMATION, ANI_STAND );		//- HACK! - by Wit
+}
+
+
+//-----------------------------------------------------------------
+CreateHeroSprite( int iDeltaX, int iDeltaY )
+{
+	//get map coordiantes
+	int x, y, z;
+	x = ScreenX() / 2 + iDeltaX - ToScreenX( 0 );
+	z = HERO_SPRITE_Z;
+	y = ScreenY() / 2 + iDeltaY - ToScreenY( 0, -z );
+	y = y + z;
+	//
+    HeroSprite = CreateSprite( HERO_SPRITE_VID, x, y, z, 0 );
+    SetDirectionToHero( HERO_SPRITE_DIR * FLOAT_MULT );
+	//hacking
+	if( HeroSprite )
+		Action( HeroSprite, ACT_CHANGE_COOR, x, y + z, z );
+
+    giDeltaX = ScreenX()/2 + iDeltaX;
+    giDeltaY = ScreenY()/2 + iDeltaY;
+}
+
+
+//-----------------------------------------------------------------
+DeleteHeroSprite()
+{
+	if( HeroSprite )
+	{
+		Destroy( HeroSprite );
+		HeroSprite = 0;
+	}
+}
+
+
+//-----------------------------------------------------------------
+//for red: <iColor> == 0, for green: <iColor> == 1, for blue: <iColor> == 2
+GetHeroColor( int iColor, int iArmy, int iInd )
+{
+	if( iColor == 0 )
+		return HERO_COLORS_RED[ iInd ];
+	else
+	if( iColor == 1 )
+		return HERO_COLORS_GREEN[ iInd ];
+	else
+	if( iColor == 2 )
+		return HERO_COLORS_BLUE[ iInd ];
+
+	return 0;
+}
+
+
+//-----------------------------------------------------------------
+//if direction of hero was changed - we must change animations and directions, because
+//after copying of vids cadr-data was changed. it's a HACKING!
+AntiBugHacking()
+{
+	//control changing of hero's vid (it's a HACKING)
+	static int LastHeroVid = 0;
+	int CurHeroVid;
+	CurHeroVid = GetVidData( BODY_SPRITE_VID, VID_COPY_VID );
+
+	if( CurHeroVid != LastHeroVid )
+	{
+		//LogToConsole( "AntiBugHacking" + itoa( CurHeroVid ) + " - " + itoa( LastHeroVid ) );
+		SetDirectionToHero( GetDirection( HeroSprite ) * FLOAT_MULT );
+		LastHeroVid = CurHeroVid;
+	}
+}
+
+
+//-----------------------------------------------------------------
+ChangeHeroDirection( int iDeltaDir )
+{
+	int dir;
+	dir = giFloatHeroDir - iDeltaDir;
+	SetDirectionToHero( dir );
+}
+
+
+//-----------------------------------------------------------------
+RotatingHeroTact( int bRotating )
+{
+	static int PrevTime = 0;
+
+	//
+	if( bRotating )
+		PrevTime = 0;
+	else
+	if( giRotationSpeed && PrevTime )
+	{
+		int buf;
+		buf = FLOAT_MULT / 1000;
+		ChangeHeroDirection( ( GetTime() - PrevTime ) * giRotationSpeed * buf );
+	}
+
+	PrevTime = GetTime();
+}
+
+
+//-----------------------------------------------------------------
+//for rotating hero by mouse
+HeroSpriteTact()
+{
+	if( !HeroSprite )
+		return;
+	//
+	//Log2("aaa - " + itoa(giCurArmy) + " - " + itoa(NetProperty( NET_N_LOCAL_PLAYER )));
+	if(GetVid(HeroSprite) != HERO_SPRITE_VID)	//zm2006Mar07 - может такое и бывает..
+	{
+		Destroy(HeroSprite);
+		CreateHeroSprite(giDeltaX - ScreenX()/2, giDeltaY - ScreenY()/2);
+	}
+	//
+	AntiBugHacking();
+
+	//get screen coordinates of mouse
+	int x, y;
+    x = GetInputAction(IA_SCREEN_MOUSE_X);
+    y = GetInputAction(IA_SCREEN_MOUSE_Y);
+
+	//flag, if hero is rotatin by mouse - bRotating == 1
+	static int bRotating = 0;
+
+	//flag, if it is a first tact, where GetInputState() & INPUT_LDOWN
+	static int bLClick = false;
+
+	//
+    if( !GetInputAction(IM_LBUTTONDOWN) )
+	{
+		bRotating = 0;
+		bLClick = false;
+	}
+	else
+	{
+		static int LastX = 0;
+		//
+		if( bRotating )
+		{
+			int DeltaDir;
+			DeltaDir = ( x - LastX ) * 3 / 4;
+
+			//mouse was moved for ( x - LastX ) pixels
+			ChangeHeroDirection( DeltaDir * FLOAT_MULT );
+
+			//
+			DeltaDir *= 25;
+
+			//change auto-rotation speed and direction
+			if( DeltaDir != 0 )
+				giRotationSpeed = DeltaDir;
+		}
+		else
+		{
+			if( !bLClick && ( x >= giDeltaX - 41 ) && ( x <= giDeltaX + 35 )
+			    && ( y >= giDeltaY - 90 ) && ( y <= giDeltaY + 33 ) )
+			{
+				bRotating = 1;
+				giRotationSpeed = 0;
+			}
+		}
+
+		bLClick = true;
+		LastX = x;
+	}
+
+	//
+	RotatingHeroTact( bRotating );
+}
+
+
+//-----------------------------------------------------------------
+//variables for flying items
+static int FlySprites[ MAX_FLY_NUM ];
+static int FlyDirs[ MAX_FLY_NUM ];
+static int FlyPlusBefore[ MAX_FLY_NUM ];
+//
+static int FlySprX[ MAX_FLY_NUM ];
+static int FlySprY[ MAX_FLY_NUM ];
+static int FlySprZ[ MAX_FLY_NUM ];
+
+//
+static int FlyCounts[ MAX_CNT_NUM * MAX_FLY_NUM ];
+static int CreateTime[ MAX_FLY_NUM ];
+
+//vid цифр. менять не нужно, т.к. он всё-равно много где прописан руками (в C++ коде)
+#define NVID_FLYNUMBERS			2213
+
+
+//-----------------------------------------------------------------
+//for applying flying items from scripts
+ApplyFlyingItem( int pFlagman, int FlyItemVid, int FlyItemDir, int FlyItemCnt,
+													int FlyItemX, int FlyItemY, int FlyItemZ, int FlyItemDisbl )
+{
+	int i, j;
+	int RealDir = FlyItemDir;
+	if( FlyItemVid && FlyItemDir )
+		FlyItemDir = SendCommand( EXT_GETABSDIR, FlyItemVid, FlyItemDir );
+
+	//create new sprite if needed
+	if( FlyItemVid && pFlagman )
+	{
+		//find free place
+		int place = -1;
+		for( i = 0; i < MAX_FLY_NUM; i++ )
+		{
+			if( !FlySprites[i] )
+			{
+				place = i;
+				break;
+			}
+		}
+		//
+		if( place >= 0 )
+		{
+			static int LastCreationTime = 0;
+			FlySprites[ place ] = CreateSprite( FlyItemVid, 0, 0, 0, FlyItemDir );
+			if(FlyItemDisbl && FlySprites[ place ])
+			{
+				Log2("gamma-red");
+				int gamma = GammaEncodeToDword( GMA_DSBLD_R, GMA_DSBLD_G, GMA_DSBLD_B );
+				Action( FlySprites[ place ], ACT_SET_GAMMA, gamma );
+			}
+			FlyDirs[ place ] = RealDir;
+			//
+			if( !FlyItemX && !FlyItemY && !FlyItemZ )
+			{
+				FlySprX[ place ] = GetX( pFlagman );
+				FlySprY[ place ] = GetY( pFlagman );
+				FlySprZ[ place ] = GetZ( pFlagman );
+			}
+			else
+			{
+				FlySprX[ place ] = FlyItemX;
+				FlySprY[ place ] = FlyItemY;
+				FlySprZ[ place ] = FlyItemZ;
+			}
+			//
+			CreateTime[ place ] = GetTime();
+			FlyPlusBefore[ place ] = 0;
+			//
+			if( GetTime() - LastCreationTime < FLYITEM_MINDELTATIME )
+				CreateTime[ place ] = LastCreationTime + FLYITEM_MINDELTATIME;
+			//
+			LastCreationTime = CreateTime[ place ];
+			//
+			bool PlusBefore = false;
+			if( FlyItemCnt < 0 )	//for money
+			{
+				FlyItemCnt = -FlyItemCnt;
+				//PlusBefore = true;
+			}
+
+			//
+			j = 0;
+			while( j < MAX_CNT_NUM )
+			{
+				FlyCounts[ j * MAX_FLY_NUM + place ] = 0;
+				j++;
+			}
+
+			//create count
+			if( FlyItemCnt > 1 )
+			{
+				j = 0;
+				//
+				while( FlyItemCnt > 0 && j < MAX_CNT_NUM )
+				{
+					int dir = FlyItemCnt % 10;
+					dir = SendCommand( EXT_GETABSDIR, NVID_FLYNUMBERS, dir );
+					int sprite = CreateSprite( NVID_FLYNUMBERS, 0, 0, 0, dir );
+					FlyCounts[ j * MAX_FLY_NUM + place ] = sprite;
+					//
+					FlyItemCnt = FlyItemCnt / 10;
+					j++;
+				}
+				//create '+'
+				if( j < MAX_CNT_NUM )
+				{
+					int dir = SendCommand( EXT_GETABSDIR, NVID_FLYNUMBERS, 10 );
+					int sprite = CreateSprite( NVID_FLYNUMBERS, 0, 0, 0, dir );
+					FlyCounts[ j * MAX_FLY_NUM + place ] = sprite;
+					if( PlusBefore )
+						FlyPlusBefore[ place ] = j;
+					j++;
+				}
+			}
+		}
+		FlyingItemTact();
+	}
+}
+
+
+//-----------------------------------------------------------------
+GetFlyTime( int pSprite, int iDir, bool Alpha )
+{
+	int ret = 0;
+	if( !Alpha )
+	{
+		ret = FLYITEM_SHOWTIME;
+		if( GetVid( pSprite ) == 2214 && iDir == 2 )
+			ret = FLYITEM_SHOWTIME_LEVELUP;
+	}
+	else
+	{
+		ret = FLYITEM_ALPHATIME;
+		if( GetVid( pSprite ) == 2214 && iDir == 2 )
+			ret = FLYITEM_ALPHATIME_LEVELUP;
+	}
+	//
+	return ret;
+}
+
+
+//-----------------------------------------------------------------
+//for rotating hero by mouse
+FlyingItemTact()
+{
+	int i, j;
+	//
+	static bool Initialized = false;
+	if( !Initialized )
+	{
+		for( i = 0; i < MAX_FLY_NUM; i++ )
+			FlySprites[ i ] = 0;
+		Initialized = true;
+	}
+
+	int pp;
+	for( pp = 0; pp < NetPlCnt; pp++ )
+	{
+		int nArmy = NetPlArmy[pp];
+		int FlyItemVid = SendCommandA( nArmy, EXT_GETFLYITEMVID );
+		int FlyItemDir, FlyItemCnt, FlyItemX, FlyItemY, FlyItemZ;
+		bool FlyItemDisbl;
+		//always get all values if FlyItemVid != -555
+		if(FlyItemVid != -555)
+		{
+			FlyItemDir = SendCommandA( nArmy, EXT_GETFLYITEMDIR );
+			FlyItemCnt = SendCommandA( nArmy, EXT_GETFLYITEMCNT );
+			FlyItemX = SendCommandA( nArmy, EXT_GETFLYITEMX );
+			FlyItemY = SendCommandA( nArmy, EXT_GETFLYITEMY );
+			FlyItemZ = SendCommandA( nArmy, EXT_GETFLYITEMZ );
+			FlyItemDisbl = SendCommandA( nArmy, EXT_GETFLYITEMVID, 1 );
+			ApplyFlyingItem( Flagman(nArmy), FlyItemVid, FlyItemDir, FlyItemCnt,
+													FlyItemX, FlyItemY, FlyItemZ, FlyItemDisbl );
+		}
+		//
+	}
+
+	//
+	//delete some sprites if they are too old
+	for( i = 0; i < MAX_FLY_NUM; i++ )
+	{
+		if( FlySprites[i] && GetTime() - CreateTime[i] > GetFlyTime( FlySprites[i], FlyDirs[i], false ) )
+		{
+			Destroy( FlySprites[i] );
+			for( j = 0; j < MAX_CNT_NUM; j++ )
+			{
+				if( FlyCounts[ j * MAX_FLY_NUM + i ] )
+					Destroy( FlyCounts[ j * MAX_FLY_NUM + i ] );
+			}
+		}
+	}
+
+	//update sprites
+	for( i = 0; i < MAX_FLY_NUM; i++ )
+	{
+		if( FlySprites[i] && GetTime() < CreateTime[ i ] )
+		{
+			Action( FlySprites[i], ACT_SET_INVISIBLE, 1 );
+			for( j = MAX_CNT_NUM - 1; j >= 0; j-- )
+			{
+				if( FlyCounts[ j * MAX_FLY_NUM + i ] )
+					Action( FlyCounts[ j * MAX_FLY_NUM + i ], ACT_SET_INVISIBLE, 1 );
+			}
+		}
+		else
+		if( FlySprites[i] )
+		{
+			//set visibility to sprites
+			Action( FlySprites[i], ACT_SET_INVISIBLE, 0 );
+			for( j = MAX_CNT_NUM - 1; j >= 0; j-- )
+			{
+				if( FlyCounts[ j * MAX_FLY_NUM + i ] )
+					Action( FlyCounts[ j * MAX_FLY_NUM + i ], ACT_SET_INVISIBLE, 0 );
+			}
+
+			//
+			int FlyTime = GetFlyTime( FlySprites[i], FlyDirs[i], false );
+			int AlphaTime = GetFlyTime( FlySprites[i], FlyDirs[i], true );
+
+			//get coordinates
+			int x = FlySprX[ i ];
+			int y = FlySprY[ i ];
+			//
+			if( FOLLOW_FLAGMAN )
+			{
+				//zmTODO if needed
+				//x = GetX( Flagman(--) );
+				//y = GetY( Flagman(--) );
+			}
+			int dz = (FLYITEM_Z_FINISH - FLYITEM_Z_START) * (GetTime() - CreateTime[i]) / FlyTime;
+			int z = FlySprZ[ i ] + FLYITEM_Z_START + dz;
+			//change coordiantes
+			Action( FlySprites[i], ACT_CHANGE_COOR, x, y, z );
+
+			//change alpha
+			int iAlpha = FLYITEM_ALPHA_DEFAULT;
+			int DeltaTime = GetTime() - CreateTime[i] - AlphaTime;
+			if( DeltaTime >= 0 )
+			{
+				int time256 = DeltaTime * 256 / ( FlyTime - AlphaTime );
+				iAlpha = CountAlpha( FLYITEM_ALPHA_DEFAULT, FLYITEM_ALPHA_MAX, time256 );
+			}
+			//
+			int r = Action( FlySprites[i], ACT_GET_GAMMA, 1 );
+			int g = Action( FlySprites[i], ACT_GET_GAMMA, 2 );
+			int b = Action( FlySprites[i], ACT_GET_GAMMA, 3 );
+			int gamma = (GammaEncodeToDword( r, g, b ) & 0x00FFFFFF) | (iAlpha << 24);
+			Action( FlySprites[i], ACT_SET_GAMMA, gamma );
+
+			//change flying numbers
+			int curx = x + NUMBER_DELTA_X;
+			int vid = GetVid( FlySprites[i] );
+			if( vid == 2213 )	//money
+				curx = x + VID2213_DELTA_X;
+			else
+			if( vid == 2214 )
+				curx = x + VID2214_DELTA_X;
+			else
+			if( vid == 1619 )
+				curx = x + VID1619_DELTA_X;
+			//
+			bool first = true;
+			for( j = MAX_CNT_NUM - 1; j >= 0; j-- )
+			{
+				int spr = FlyCounts[ j * MAX_FLY_NUM + i ];
+				if( spr )
+				{
+					int xxx = curx;
+					if( FlyPlusBefore[ i ] && FlyPlusBefore[ i ] == j )
+					{
+						xxx = x + PLUS_DELTA_X;
+						curx = x + MONEY_DELTA_X;
+					}
+					if( first )	//'+' sign
+						curx += PLUS_WIDTH;
+					else
+						curx += NUMBER_WIDTH;
+					Action( spr, ACT_CHANGE_COOR, xxx, y, z );
+					Action( spr, ACT_SET_GAMMA, iAlpha << 24 );
+					//
+					first = false;
+				}
+			}
+		}
+	}
+}
+

@@ -1,0 +1,106 @@
+#define UTIL_ZZZ_H aaa
+//----------------------------------------------------------------------------
+//  @brief
+//        
+//        
+
+//  @ingroup
+    
+//  2008Oct23 created. Zmanovsky Peter.
+//  (C) 2008    Sigma-Team
+//-----------------------------------------------------------------------------
+
+#define ZZZ_MAX_DOTS			50
+
+int g_aizzzDots[ZZZ_MAX_DOTS];
+int g_izzzDotsCnt = 0;
+int g_izzzCurDot = 0;
+bool g_bzzzDotsMode = false;
+
+//------------------------------------------------------------------------------------------
+zzz_searchDots()
+{
+	g_izzzDotsCnt = 0;
+	//
+	if(Flagman(0))
+	{
+		g_aizzzDots[g_izzzDotsCnt] = CreateSprite(3858, GetX(Flagman(0)), GetY(Flagman(0)), 0, 0);
+		Action(g_aizzzDots[g_izzzDotsCnt], ACT_SET_INVISIBLE, 1);
+		g_izzzDotsCnt++;
+	}
+	//
+	int spr;
+	for(spr = FirstSprite(); spr; spr = NextSprite())
+	{
+		if(( GetVid( spr ) == 3858 ))
+		{
+			g_aizzzDots[g_izzzDotsCnt] = spr;
+			g_izzzDotsCnt++;
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+zzz_AddDot()
+{
+	int x = GetInputAction(IA_MOUSE_X);
+	int y = GetInputAction(IA_MOUSE_Y);
+	if(Flagman(0))
+	{
+		x = GetX(Flagman(0));
+		y = GetY(Flagman(0));
+	}
+
+	g_aizzzDots[g_izzzDotsCnt] = CreateSprite(3858, x, y, 0, 0);
+	g_izzzDotsCnt++;
+}
+
+
+//------------------------------------------------------------------------------------------
+zzz_DotsTact()
+{
+	if(!Z_DEBUG)
+		return;
+	//
+	iff(1)
+		zzz_searchDots();
+	//
+	iff(Z_DEBUG)
+		g_bzzzDotsMode = true;
+	if( CheatHappen( "zzzdots" ) )
+		g_bzzzDotsMode = !g_bzzzDotsMode;
+	//
+	if(g_bzzzDotsMode && g_izzzDotsCnt > 0)
+	{
+		if(GetKey() == '0' || GetKey() == '9')
+		{
+			if(GetKey() == '0')
+				g_izzzCurDot++;
+			else
+				g_izzzCurDot--;
+			//
+			if(g_izzzCurDot > g_izzzDotsCnt-1)
+				g_izzzCurDot = 0;
+			if(g_izzzCurDot < 0)
+				g_izzzCurDot = g_izzzDotsCnt-1;
+			//
+			int s = g_aizzzDots[g_izzzCurDot];
+			if(s)
+			{
+				int x = GetX(s);
+				int y = GetY(s);
+				int z = GetGroundZ(x, y);
+				int NewFlagman = CreateSprite( GetFlagmanVid(0), x, y, z );
+				if(NewFlagman)
+				{
+					Destroy( Flagman(0) );
+					Action( NewFlagman, ACT_SET_ARMY, 0 );
+					SetFlagman(0, NewFlagman);
+					SetPosition(x, y);
+				}
+			}
+		}
+	}	
+}
+

@@ -1,0 +1,40 @@
+#define DONT_TURN_FLASH aaa
+#define Z_SURVIVE   111
+#define GAMMA_MORNING  0xF11148
+#define GAMMA_DAY      0xE2FC31
+#define GAMMA_EVENING  0x3D20F7
+#define GAMMA_TIME     120000
+#define RAIN_TIME      180000
+#define WIND_TIME      40000
+#define RAIN_ON_BEGIN  1
+
+#include "maps\export.lgc"
+#include "maps\common.lgc"
+#include "maps\common_survive.lgc"
+//#include "maps\common_compaign.lgc"
+
+
+
+main()
+{
+  iff( 1 )
+  {
+    if( Z_DEBUG )
+    {
+        SendCommand(EXT_ReloadDB);
+        SetGamma( 0 );
+    }
+    //
+    SetMapTypeEx( MAP_TYPE_LEVEL, "" );
+    InitGame();
+    //PlayMusic("music\\wind.ogg",1);
+    InitSurviveGame();
+  }
+  //
+  int menu = GameTact();
+  SurviveGameTact();
+  if( menu )
+    return;
+  //
+  //CompaignGameTact();
+}

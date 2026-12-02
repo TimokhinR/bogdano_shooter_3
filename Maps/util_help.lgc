@@ -1,0 +1,992 @@
+#define UTILHELP_H	aaa
+//----------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working with cheats
+//        
+
+//  @ingroup
+    
+//  2004Dec14 created. Zmanovsky Peter.
+//  (C) 2004    Sigma-Team
+//-----------------------------------------------------------------------------
+
+#ifndef UTIL_STATISTICS_H
+	#include "maps\util_statistics.lgc"
+#endif
+
+#ifndef UTIL_QUESTS_H
+	#include "maps\util_quests.lgc"
+#endif
+
+#ifndef UTIL_SHOP_H
+	#include "maps\util_shop.lgc"
+#endif
+
+#ifndef UTIL_CAR_H
+	#include "maps\util_car.lgc"
+#endif
+
+
+CheatEndInterval();
+CarRecTact();
+
+//------------------------------------------------------------------------------------------
+#define CHEAT_KEYWORD_MAXLEN	15
+static int aKeyPressed[ CHEAT_KEYWORD_MAXLEN ];
+#define CHEAT_STACK_MAXLEN		10
+static int aCheatStack[ CHEAT_STACK_MAXLEN ];
+static int iCheatStackSize = 0;
+
+static int gbZmZmZmDebug = false;
+//
+#define HELPSCREEN_Z	3000
+static int HelpScreen = 0;
+
+
+
+//------------------------------------------------------------------------------------------
+//remember last CHEAT_KEYWORD_MAXLEN pressed keys
+RememberKey( int iKey )
+{
+	//store capital letters
+	if( iKey >= 'a' &&  iKey <= 'z' )
+		iKey = iKey - ('a'-'A');
+
+	//remember key
+	int i;
+	for( i = 0; i < CHEAT_KEYWORD_MAXLEN - 1; i++ )
+		aKeyPressed[ i ] = aKeyPressed[ i + 1 ];
+	aKeyPressed[ CHEAT_KEYWORD_MAXLEN - 1 ] = iKey;
+}
+
+
+//------------------------------------------------------------------------------------------
+CheatPopInt()
+{
+	if( iCheatStackSize > 0 )
+	{
+		iCheatStackSize--;
+		return aCheatStack[ iCheatStackSize ];
+	}
+	return -1;
+}
+
+
+//------------------------------------------------------------------------------------------
+CheatPushInt( int iVal )
+{
+	if( iCheatStackSize == CHEAT_STACK_MAXLEN )
+	{
+		int i = 0;
+		for( i = 0; i < CHEAT_STACK_MAXLEN - 1; i++ )
+			aCheatStack[ i ] = aCheatStack[ i + 1 ];
+	}
+	else
+		iCheatStackSize++;
+	//
+	aCheatStack[ iCheatStackSize - 1 ] = iVal;
+}
+
+
+//------------------------------------------------------------------------------------------
+//	:)))
+CheatHappen( string sKeyWord, int iShift = 0 )
+{
+	sKeyWord = ToUpper( sKeyWord );
+	int len = strlen( sKeyWord );
+	//
+	int i;
+	int shift = 0;
+	i = 0;
+	while( i < len )
+	{
+		int ind = CHEAT_KEYWORD_MAXLEN - len + iShift + i - shift;	//for _d
+		bool processed = false;
+		int c = charat( sKeyWord, i );
+		//
+		if( ( c == '_' ) && ( i + 1 < len ) )
+		{
+			int c2 = charat( sKeyWord, i + 1 );
+			if( c2 == 'D' )
+			{
+				if( aKeyPressed[ ind ] >= '0' && aKeyPressed[ ind ] <= '9' )
+					CheatPushInt( aKeyPressed[ ind ] - '0' );
+				else
+					return false;
+				processed = true;
+				i++;
+				shift++;
+			}
+		}
+
+		if( ( !processed ) && ( c != aKeyPressed[ ind ] ) )
+			return false;
+		//
+		i++;
+	}
+
+	//erase keys
+	for( i = 0; i < CHEAT_KEYWORD_MAXLEN; i++ )
+		aKeyPressed[ i ] = 0;
+	LogToConsole( "Cheat happens: " + sKeyWord );
+	//
+	SendCommand(EXT_CheatHappen);
+	//
+	return true;
+}
+
+#ifndef UTIL_ZZZ_H
+	#include "maps\util_zzz.lgc"
+#endif
+
+//------------------------------------------------------------------------------------------
+/*ReceiveNetCheats()
+{
+	#ifndef NET_GAME_RUN
+		return;
+	#endif
+}*/
+
+
+//------------------------------------------------------------------------------------------
+//эта функция появилась здесь благодаря mad_xonix`у
+TeleportFlagmanToCursor(int nArmy)
+{
+	int x = GetInputAction(IA_MOUSE_X);
+	int y = GetInputAction(IA_MOUSE_Y);
+	int z = GetGroundZ(x, y);
+	//
+	if(1)//IsCharacter(Flagman(nArmy)))
+	{
+		int NewFlagman = CreateSprite( GetFlagmanVid(nArmy), x, y, z );
+		if(NewFlagman)
+		{
+			Destroy(Flagman(nArmy));
+			Action( NewFlagman, ACT_SET_ARMY, nArmy );
+			SetFlagman(nArmy, NewFlagman);
+		}
+	}
+	else
+	{
+		Action(Flagman(nArmy), ACT_CHANGE_COOR, x, y, z);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+MakeDamageInRadius(int iRadius, int iDamage)
+{
+	int xx = GetInputAction(IA_MOUSE_X);
+	int yy = GetInputAction(IA_MOUSE_Y);
+	int unit;
+	for( unit = FirstInBox( xx-iRadius, yy-iRadius, xx+iRadius, yy+iRadius ); unit; unit = NextInBox() )
+	{
+		if( SizeTo(unit, xx, yy) <= iRadius )
+			Action(unit, ACT_DAMAGE, iDamage);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+KillMonstInRad(int flagman, int radius)
+{
+	int i;
+	for( i = FirstUnit( U_UNIT ); i; i = NextUnit() )
+	{
+		if( Action( i, ACT_GET_ARMY ) == 1 )
+		{
+			int dist = SizeTo(flagman, GetX(i), GetY(i));
+			if( dist < radius)
+				Action( i, ANI_DEATH );
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+TeleportFlagmanToCoor(int iX, int iY)
+{
+	int NewFlagman = CreateSprite( GetFlagmanVid(0), iX, iY, GetGroundZ(iX, iY));
+	if(NewFlagman)
+	{
+		Destroy( Flagman(0) );
+		Action(NewFlagman, ACT_SET_ARMY, 0);
+		SetFlagman(0, NewFlagman);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+TeleportFlagmanTotMonst(int nArmy)
+{
+	static int fx = 0;
+	static int fy = 0;
+	iff(1)
+	{
+		fx = GetX(Flagman(nArmy));
+		fy = GetY(Flagman(nArmy));
+	}
+	//
+	static int prev = 0;
+	//
+	prev = FindNearestSprite(GETSPRITE_ARMY1|GETSPRITE_ARMY6|GETSPRITE_UNIT,fx,fy,1000000,prev);
+	if(!prev)
+		return;
+	//
+	int x = GetX(prev) + 20;
+	int y = GetY(prev) + 20;
+	int z = GetGroundZ(x, y);
+	//
+	int NewFlagman = CreateSprite( GetFlagmanVid(nArmy), x, y, z );
+	if(NewFlagman)
+	{
+		Destroy( Flagman(nArmy) );
+		Action( NewFlagman, ACT_SET_ARMY, nArmy );
+		SetFlagman(nArmy, NewFlagman);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+TeleportFlagmanToVid(int iVid)
+{
+	int i;
+	for(i = FirstSprite(); i; i=NextSprite())
+	{
+		if(GetVid(i) == iVid)
+			TeleportFlagmanToCoor(GetX(i), GetY(i));
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+AddSomeAmmo(int nArmy)
+{
+	SendCommandA( nArmy, EXT_ADDITEMBYBASEID, SendCommandC( EXT_GetIdByName, "Ammo_pistol" ) );
+	SendCommandA( nArmy, EXT_ADDITEMBYBASEID, SendCommandC( EXT_GetIdByName, "Ammo_shotgun" ) );
+	SendCommandA( nArmy, EXT_ADDITEMBYBASEID, SendCommandC( EXT_GetIdByName, "Ammo_minigun" ) );
+	SendCommandA( nArmy, EXT_ADDITEMBYBASEID, SendCommandC( EXT_GetIdByName, "Ammo_granate" ) );
+	SendCommandA( nArmy, EXT_ADDITEMBYBASEID, SendCommandC( EXT_GetIdByName, "Ammo_rocket" ) );
+	SendCommandA( nArmy, EXT_ADDITEMBYBASEID, SendCommandC( EXT_GetIdByName, "Ammo_ballon" ) );
+	SendCommandA( nArmy, EXT_ADDITEMBYBASEID, SendCommandC( EXT_GetIdByName, "Ammo_energy" ) );
+}
+
+
+//------------------------------------------------------------------------------------------
+ShowMonstInfo()
+{
+	Log2(";-------ShowMonstInfo");
+	int i;
+	for(i = 0; i < sizeof(MonstersVid)/4; i++)
+	{
+		Log2("Vid = " + itoa(MonstersVid[i]));
+		Log2("Name = " + GetVidData(MonstersVid[i], VID_NAME));
+		//
+		Log2("MAXHP = " + itoa(GetVidData(MonstersVid[i], VID_MAXHP)));
+		Log2("BATTLERANGE = " + itoa(GetVidData(MonstersVid[i], VID_BATTLERANGE)));
+		Log2("DETECTRANGE = " + itoa(GetVidData(MonstersVid[i], VID_DETECTRANGE)));
+		Log2("SPEED = " + itoa(GetVidData(MonstersVid[i], VID_SPEED)));
+		Log2("DAMAGE_MIN = " + itoa(GetVidData(MonstersVid[i], VID_DAMAGE_MIN)));
+		Log2("DAMAGE_MAX = " + itoa(GetVidData(MonstersVid[i], VID_DAMAGE_MAX)));
+		Log2("AIM_RADIUS = " + itoa(GetVidData(MonstersVid[i], VID_AIM_RADIUS)));
+		//
+		int bulletVid = GetVidData(MonstersVid[i], VID_CHILD+ANI_FIGHT);
+		int bulletsNo = GetVidData(MonstersVid[i], VID_NO_CHILD+ANI_FIGHT);
+		if(bulletVid && bulletsNo)
+		{
+			Log2("bulletVid = " + itoa(bulletVid) + ". bulletsNo = " + itoa(bulletsNo));
+			Log2("bullet SPEED = " + itoa(GetVidData(bulletVid, VID_SPEED)));
+			Log2("bullet DAMAGE_MIN = " + itoa(GetVidData(bulletVid, VID_DAMAGE_MIN)));
+			Log2("bullet DAMAGE_MAX = " + itoa(GetVidData(bulletVid, VID_DAMAGE_MAX)));
+		}
+		Log2(";-------");
+		
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+BornMineAtCursor()
+{
+	static int prevT = 0;
+	if(prevT != 0 && GetTime() - prevT < 1000)
+		return;
+
+	prevT = GetTime();
+	//
+	int xx = GetInputAction(IA_MOUSE_X);
+	int yy = GetInputAction(IA_MOUSE_Y);
+
+	int i;
+	for(i = 0; i < 1; i++)
+	{
+		int d = 30;
+		int x = xx;// - d + Random2(2*d);
+		int y = yy;// - d + Random2(2*d);
+		int spr = CreateSprite(2015, x, y, GetGroundZ(x, y)+5);
+		Action(spr, ACT_SET_ARMY, 2);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+BlowBags(int x, int y);
+
+//------------------------------------------------------------------------------------------
+CheatsTact()
+{
+	//initialize array
+	int i;
+	iff(1)
+	{
+		for( i = 0; i < CHEAT_KEYWORD_MAXLEN; i++ )
+			aKeyPressed[ i ] = 0;
+	}
+	//
+	//ReceiveNetCheats();
+	//
+	if( GetKey() )
+		RememberKey( GetKey() );
+	//
+	if(!Z_DEBUG && !SendCommand(EXT_IsDebugMode))
+	{
+		//в сетке и survive нет читов
+		if(g_iSurviveMode)
+			return;
+		if(Z_SAW_DEMO_VER)
+			return;
+		#ifdef NET_GAME_RUN
+			return;
+		#endif
+	}
+	//
+	zzz_DotsTact();
+	CarRecTact();
+	//
+	if(SendCommand(EXT_IsDebugMode))
+	{
+		if( CheatHappen( "stnet" ) )
+			CheatNetWin(0);
+	}
+	
+	//
+	if( Flagman(0) && SendCommand(EXT_IsDebugMode) && GetKey() == VK_F6 )
+		KillMonstInRad(Flagman(0), 1000);
+	//
+
+	if( Z_DEBUG && GetInputAction(IM_MBUTTONDOWN) )
+		BornMineAtCursor();
+	//
+	/*if(Z_DEBUG && gbDebugCheat1)
+	{
+		static int iSpr = 0;
+		if(!iSpr)
+			iSpr = CreateSprite(1602, 0, 0, 0, 0);
+		Action(iSpr, ACT_CHANGE_COOR, GetInputAction(IA_MOUSE_X), GetInputAction(IA_MOUSE_Y));
+	}*/
+	//
+	if( OneTimeInQuarterSecond() )
+	{
+		//
+		if(CheatHappen("stdot"))
+			zzz_AddDot();
+		//
+		//damage player
+		if( CheatHappen( "stdam" ) && Flagman(0) )
+		{
+			int hp = Action( Flagman(0), ACT_GET_HP );
+			hp = hp - 50;
+			if(hp > 0)
+				Action( Flagman(0), ACT_DAMAGE, hp );
+		}
+		//наносим урон 1000 под курсором
+		if( CheatHappen( "stddd" ) )
+			MakeDamageInRadius(40, 1000);
+		//remove gamma
+		if( CheatHappen( "remgamma" ) )
+			SetGamma( 0x000000 );
+		//increase speed
+		if( CheatHappen( "cheats" ) )
+			SendCommandA( -1, EXT_ADDSKILL, RPGHERO_SPEED, 50 );
+		//add health
+		if( CheatHappen( "cheath" ) )
+			SendCommandA( -1, EXT_ADDSKILL, RPGHERO__HP, 1000, true );
+		//add money
+		if( CheatHappen( "cheatm" ) || CheatHappen( "stm" ) )
+			SendCommandA( -1, EXT_ADDSKILL, RPGHERO_MONEY, 100000 );
+		//add exp
+		if( CheatHappen( "cheatexp" ) || CheatHappen( "stexp" ) )
+		{
+			//zmNEW2006Feb06 - добавляем до след. уровня
+			int buf2 = GetSkillValue( CurHeroID, RPGHERO_EXP );
+			int buf3 = GetSkillValue( CurHeroID, RPGHERO_NEXTLEVELEXP );
+			SendCommandA( -1, EXT_ADDSKILL, RPGHERO_EXP, buf3-buf2 );
+		}
+		//add all weapon
+		if( CheatHappen( "cheatw" ) )
+		{
+			//zmTODO
+			SendCommandA( -1, EXT_ADDSKILL, RPGHERO_PERK_QUICKSHOTRELOAD, 100 );
+			SendCommandA( -1, EXT_ADDSKILL, RPGHERO_PERK_QUICKCLIPRELOAD, 100 );
+		}
+		//add some ammo
+		if( CheatHappen( "stammo" ) )
+		{
+			AddSomeAmmo(giCurArmy);
+		}
+		//add 15000 hp
+		if( CheatHappen( "st1" ) )
+		{
+		#ifdef NET_GAME_RUN
+			CheatNetWin(1);
+		#else
+			SendCommandA( -1, EXT_ADDSKILL, RPGHERO__HP, 15000, true );
+			#ifdef Z_GUN_STAND
+				Action(Flagman(0), ACT_SET_HP, 100000);
+			#endif
+		#endif
+		}
+		//
+		if(CheatHappen( "hyj" ) && SendCommand(EXT_IsDebugMode))
+		{
+			CheatEndInterval();
+		}
+		//set player invulnerable
+		if( CheatHappen( "st2" ) )
+			AddInvuln(0,999999,true);
+		//
+		if( CheatHappen( "stgod" ) )
+		{
+			int val = 100;
+			if( SendCommand( EXT_GETSKILL, HeroID[giCurArmy], RPGHERO_HEALTH ) == 100 )
+				val = 200;
+			//
+			for( i = RPGHERO_HEALTH; i < RPGHERO_FOR_IMPLANTS_PARAMS_COUNT; i++ )
+				SendCommandA(giCurArmy, EXT_SETSKILL, i, val );
+			SendCommandA( -1, EXT_ADDSKILL, RPGHERO_MONEY, 50000 );
+		}
+
+		//kill all monsters on map
+		if( (CheatHappen("zstkk") ) && Flagman(0) )
+			KillMonstInRad(Flagman(0), 1000000);
+		//kill all monsters
+		if( (CheatHappen("stkk") ) && Flagman(0) )
+			KillMonstInRad(Flagman(0), 1000);
+		//
+		if( CheatHappen( "stk1" ) )
+			ShowMonstInfo();
+		//
+		if( CheatHappen( "stk9" ) )
+		{
+			for( i = FirstUnit( U_UNIT ); i; i = NextUnit() )
+			{
+				if( Action( i, ACT_GET_ARMY ) == 1 )
+					Action( i, ANI_DEATH );
+			}
+		}
+		//instant win
+		iff( CheatHappen( "stwin" ) && !g_iSurviveMode )
+		{
+			if(GetQuestLevNum(giCurLevCmpgnReal) != 15)
+				InstantWin();
+			//else
+			//	SendCommand( EXT_SETQUESTSTATE, 1, 94, QS_BEGUN );
+		}
+		//instant win
+		iff( CheatHappen( "stwnn" ) && !g_iSurviveMode && GetQuestLevNum(giCurLevCmpgnReal) != 15)
+			Action8 = 1;
+		//kill all monsters
+		if( CheatHappen( "stk7" ) )
+		{
+			for( i = FirstSprite(); i; i = NextSprite() )
+			{
+				if( IsMonsterVid( GetVid(i) ) )
+					Action(i, ANI_DEATH);
+			}
+			Genocide(908);
+			Genocide(450);
+			Genocide(1250);
+			Genocide(1380);
+		}
+		//loose
+		iff( CheatHappen( "stloose" ) || CheatHappen( "stooose" ) )
+			FailCurQuest();//Loose();
+		//
+		//load shop on level
+		if( giMapType == MAP_TYPE_LEVEL && (CheatHappen("stshop") || Z_DEBUG && CheatHappen("pp")) )
+			Action6 = 1;
+		//
+		if( CheatHappen( "cheatq000" ) || CheatHappen( "stq000" ) )
+			SendCommand( EXT_RESETQUESTSYSTEM );
+		//
+		if( CheatHappen( "cheatq_d_d_d", 3 ) || CheatHappen( "stq_d_d_d", 3 ) )
+		{
+			int x3 = CheatPopInt();
+			int x2 = CheatPopInt();
+			int x1 = CheatPopInt();
+			SendCommand( EXT_SETQUESTSTATE, x1, x2 * 10 + x3, QS_BEGUN );
+			LogToConsole("CheatBeginQuest:" +itoa(x1)+ "-" + itoa(x2 * 10 + x3) );
+		}
+		//
+		if( CheatHappen( "stmus_d_d", 2 ) )
+		{
+			//change music
+			int x2 = CheatPopInt();
+			int x1 = CheatPopInt();
+			Action1 = x1 * 10 + x2;
+		}
+		if( CheatHappen( "stmusstop" ) )
+			StopMusic();
+
+		if( CheatHappen( "stat" ) )
+			ToggleDebugStat();
+		//if( CheatHappen( "staq" ) )
+		//	ToggleDebugStat(true);
+
+		if( CheatHappen( "stsurv" ) )
+			ShowSGTMen();
+		if( CheatHappen( "stsw" ) )
+		{
+			bCheatSurvWin = true;
+			CreateWinText();
+			if(Z_DEBUG)
+			{
+				SendCommandA(-1, EXT_ADDSKILL, RPGHERO_Cheater, -1);
+			}
+		}
+
+		if(Z_DEBUG && CheatHappen("rrr"))
+		{
+			int r = SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_Cheater);
+			SendCommandA(-1, EXT_ADDSKILL, RPGHERO_Cheater, -r);
+		}
+
+		if( CheatHappen( "st8" ) )
+			SendCommand(Ext_ToggleLogCons);
+
+		if(SendCommand(EXT_IsDebugMode))
+		{
+			if( CheatHappen( "st5" ) )
+				TeleportFlagmanToCursor(0);
+			if( CheatHappen( "st6" ) )
+				TeleportFlagmanTotMonst(0);
+		}
+
+		if( CheatHappen( "zttt" ) )
+		{
+			bCheatInvShow = true;
+			CreateOptionsMenu(MT_INVMENU);
+		}
+
+		if( CheatHappen( "zmzmzm" ) )
+			gbZmZmZmDebug = true;
+		//if( CheatHappen( "stbbb" ) )
+		//		SendCommand( EXT_FORDEBUG, 3 );
+		//
+		int flX = 0, flY = 0, flZ = 0;
+		if( Flagman(0) )
+		{ flX = GetX(Flagman(0)); flY = GetY(Flagman(0)); flZ = GetZ(Flagman(0)); }
+		//
+		if( Z_DEBUG || gbZmZmZmDebug)
+		{
+			if( CheatHappen( "op_d", 1 ) )
+			{
+				int ii = CheatPopInt();
+				if(ii == 1)
+					TeleportFlagmanToCoor(4750, 11200);
+				if(ii == 2)
+					TeleportFlagmanToCoor(1750, 2480);
+				if(ii == 3)
+					TeleportFlagmanToCoor(11951, 2976);
+				if(ii == 4)
+				{
+					SendCommandA( -1, EXT_ADDITEMBYBASEID, SendCommandC( EXT_GetIdByName, "Obj_dynamite" ) );
+					SendCommandA( -1, EXT_ADDITEMBYBASEID, SendCommandC( EXT_GetIdByName, "Obj_dynamite" ) );
+					SendCommandA( -1, EXT_ADDITEMBYBASEID, SendCommandC( EXT_GetIdByName, "Obj_dynamite" ) );
+					SendCommandA( -1, EXT_ADDITEMBYBASEID, SendCommandC( EXT_GetIdByName, "Obj_dynamite" ) );
+				}
+				if(ii == 5)
+				{
+					//BlowBags(GetInputAction(IA_MOUSE_X), GetInputAction(IA_MOUSE_Y));
+					Action12 = 2;
+				}
+
+			}
+			//
+			if( CheatHappen( "stoo" ) )
+			{
+				SendCommandA(giCurArmy, EXT_SETSKILL, RPGHERO_SPEED, 500);
+				SendCommandA( -1, EXT_ADDSKILL, RPGHERO__HP, 15000, true );
+			}
+			//
+			if( CheatHappen( "bb" ) )
+			{
+				//Action(Flagman(0), ACT_SET_DIALOG, 999);
+				//ScriptEvent15(0, 3040, 32);
+				//Genocide(3958);
+				//Action15 = 3;
+				//ScriptEvent15(0, 3040, 32);
+				//g_bFlushWater = true;
+				//TeleportFlagmanToVid(1450);
+				Action(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 3, 3);
+				//Action( Flagman( 0 ), ACT_SET_DIALOG, 102 );
+				//CreateSprite( 3954, GetInputAction(IA_MOUSE_X), GetInputAction(IA_MOUSE_Y), 0 );
+				//int Picture = MenuCreate(2251, 0, ScreenX()/2, ScreenY()/2, 1000 );
+                //if( ScreenX() == 800)
+                //  Action(Picture, ACT_SET_SCALE, 800000 / 1024, 800000 / 1024, 1000);
+                //NetProperty(NET_DISCONNECT);
+				//SendCommand( EXT_FORDEBUG, 1 );
+				//gbShowGSMenu = true;
+				//FailCurQuest();
+				//BlinkSecretObjects();
+				//AddInvulnNet(0, 1000);
+				/*int spr = 0;
+				for(i = FirstSprite(); i; i=NextSprite())
+				{
+					if(GetVid(i) == 3629)
+						spr = i;
+				}
+				if(spr)
+					SendCommand(EXT_CarUtils, 2, 9, spr);*/
+				//SetCursor(CURSOR_OFF);
+				//gbDebugCheat1 = !gbDebugCheat1;
+			}
+			if( CheatHappen( "vv_d", 1 ) )
+			{
+				int num = CheatPopInt();
+				//AddCurrentRecord();
+				//AddInvulnerableB(0);
+				//Action( Flagman( 0 ), ACT_SET_DIALOG, 247 );
+				//SendCommandA(giCurArmy, Ext_SwitchToStandFirm,1);
+				//Log2("sdf - " + itoa(CurWeaponExpl[0]));
+				//RealShowExpAddSprite();
+				//CreateSprite( 1840, GetInputAction(IA_MOUSE_X), GetInputAction(IA_MOUSE_Y), 0 );
+				//Action( Flagman( 0 ), ACT_SET_DIALOG, num );
+				//if(num==1)
+				//	CreateSprite( 1060, GetInputAction(IA_MOUSE_X), GetInputAction(IA_MOUSE_Y), 0 );
+				//else
+				//	CreateSprite( 1850, GetInputAction(IA_MOUSE_X), GetInputAction(IA_MOUSE_Y), 0 );
+				if(num==1)
+				{
+					//Action10 = 1;
+					//Action15 = 1;
+					//SendCommandA( -1, EXT_ADDSKILL, RPGHERO_HEALTH, 5 );
+					Action16 = 1;
+				}
+				else
+				{
+					//Action10 = 2;
+					//ForceSubQuestText = "";
+					//SendCommandA( -1, EXT_ADDSKILL, RPGHERO_HEALTH, -5 );
+					Action16 = 2;
+				}
+			}
+			//if( CheatHappen( "aaa" ) )
+			//	ToggleDebugStat(false);
+			if( CheatHappen( "nn" ) )
+			{
+				//HideExpAddSprite();
+				/*static bool tt = true;
+				if(tt)
+					MenuLoad("maps\\gamebar"+itoa(ScreenX())+".men");
+				else
+					MenuRelease("maps\\gamebar"+itoa(ScreenX())+".men");
+				tt = !tt;
+				Genocide(1350);*/
+				/*for(i = 0; i < 15; i++)
+				{
+					int aa;
+					while(aa = MenuFind(i))
+						Destroy(aa);
+				}*/
+				//SendCommandA(giCurArmy, Ext_SwitchToStandFirm,2);
+				//int buf = SendCommand(EXT_GetHeroPDId, 0 );
+				//SendCommand(EXT_SetHeroPDId, 0, buf + 20);
+				//int buf = SendCommand(EXT_GetHeroPDClr, 0 );
+				//SendCommand(EXT_SetHeroPDClr, 0, buf + 1);
+				//Action( Flagman( 0 ), ACT_SET_DIALOG, 1 );
+				gbDebugCheat1 = true;
+				//CreateSprite(216, GetX(Flagman(0)), GetY(Flagman(0)) + 50, GetZ(Flagman(0)) + 120);
+				//GS_KillAllMonst();
+				//CreateSprite(3140, GetX(Flagman(0)), GetY(Flagman(0)) + 0, GetZ(Flagman(0)) + 70);
+				//CreateSoldier(3130);
+				//CreateGSGun();
+			}
+			if( CheatHappen( "bbxxx" ) )
+			{
+				//SendCommand( EXT_FORDEBUG, 2 );
+				int spr = CreateSprite( 250, flX + 100, flY + 100, flZ );
+				Action( spr, ACT_SET_DIALOG, 3 );
+			}
+			if( CheatHappen( "mm_d", 1 ) )
+			{
+				SendCommand( EXT_FORDEBUG, CheatPopInt() );
+			}
+			if( CheatHappen( "uu" ) )
+			{
+				/*int unit;
+				int radius = 1000;
+				int x = GetX(Flagman(0));int y = GetY(Flagman(0));int z = GetZ(Flagman(0));
+				for( unit = FirstInBox(x-radius,y-radius,x+radius,y+radius); unit; unit = NextInBox() )
+				{
+					int vid = GetVid(unit);
+					if( SizeTo(unit,x,y) < radius*2 && Action(unit,ACT_GET_ARMY)==1 
+						&& IsMonsterVid(vid) /&& !BossVid(vid)/ )
+					{
+						Action( unit, ACT_SET_COMMAND, COM_NONE, 0 );
+						Action( unit, ACT_SET_BEHAVE, 0 );
+					}
+				}*/
+				//DelInvulnerable(0);
+				//CreateEffectLink( Flagman(0), SURVIVE_FREEZE_EFFECT, 0 );
+				TeleportFlagmanToCursor(0);
+			}
+			if( CheatHappen( "v2" ) )
+			{
+				//Action( Flagman( 0 ), ACT_SET_DIALOG, 1 );
+				//static bool ttt1 = false;
+				//ttt1 = !ttt1;
+				//ProcessGunOnCars(ttt1);
+				//int spr = CreateSprite( 1025, GetInputAction(IA_MOUSE_X), GetInputAction(IA_MOUSE_Y), 0 );
+				//Action( spr, ACT_SET_HP, 50 );
+				//
+				//Action12 = 3;
+				//AddInvuln( 0, 0, true );
+				//ScriptEvent16( 0, 0, 0 );
+				//SendCommand( EXT_REMOVEITEMIFHAS, ITM_DYNAMITE );
+				//Action1 = 13;
+				//SendCommandA( -1, EXT_ADDSKILL, RPGHERO_EXP, -1500, true );
+				//FailCurQuest();
+				//AddInvuln( 0, 0, true );
+				//
+				//SetCursor(CURSOR_ATTACK);
+				//int spr = Flagman(0);
+				//CreateSprite(181, GetX(spr), GetY(spr)+20, GetZ(spr)+65,0,spr);
+				//CreateSprite(770, GetX(spr)+200, GetY(spr)+200, GetZ(spr));
+				//CreateJeepBonus( 0, GetX(Flagman(0)), GetY(Flagman(0)), GetZ(Flagman(0)) );
+				//CreateSoldierBonus( 0, GetX(Flagman(0)), GetY(Flagman(0)), GetZ(Flagman(0)) );
+				//CreateNuke( 0, GetX(Flagman(0)), GetY(Flagman(0)), GetZ(Flagman(0)) );
+				//HypnotizeMonstersBns( 0, GetX(Flagman(0)), GetY(Flagman(0)), GetZ(Flagman(0)) );
+				//BombBonus( 0, GetX(Flagman(0)), GetY(Flagman(0)), GetZ(Flagman(0)) );
+				//FreezeMonstersBns( 0, GetX(Flagman(0)), GetY(Flagman(0)), GetZ(Flagman(0)) );
+				//ReduceMonstersBns( 0, GetX(Flagman(0)), GetY(Flagman(0)), GetZ(Flagman(0)) );
+				//AddInvulnerableB(0);
+				//F1358_15(0);
+
+				//Action8 = 1;
+				//
+				/*
+				iff(1)
+					Action( Flagman( 0 ), ACT_SET_DIALOG, 1 );
+				else
+				iff(1)
+					Action( Flagman( 0 ), ACT_SET_DIALOG, 114 );
+				else
+				iff(1)
+					Action( Flagman( 0 ), ACT_SET_DIALOG, 4 );
+				else
+					Action( Flagman( 0 ), ACT_SET_DIALOG, 1, 4 );//*/
+				//
+				//SendCommandA( -1, EXT_ADDSKILL, RPGHERO_EXP, 1000 );
+				for( i = 0; i < 400; i++ )
+				{
+					int yyy = 200;
+					int yyy2 = yyy * 2;
+                    int spr = CreateSprite( 1860, GetInputAction(IA_MOUSE_X)-yyy+Random(yyy2,0), GetInputAction(IA_MOUSE_Y)-yyy+Random(yyy2,0), 0 );
+					Action( spr, ACT_DAMAGE, 1000000 );
+				}//*/
+			}
+			if( CheatHappen( "zhh" ) )
+				MakeDamageInRadius(40, 30);
+			if( CheatHappen( "ee" ) )
+				MakeDamageInRadius(100, 20000);
+			//if( CheatHappen( "gg" ) )
+			{
+			//	CreateSprite( 140, xx, yy, 20 );
+			}
+
+			//if( CheatHappen( "stsave" ) )
+			//	SendCommand( EXT_SAVEHEROTOFILE );
+			//if( CheatHappen( "vvv" ) )
+			{
+				//int kate = FindNearestSprite( GETSPRITE_VID( 1180 ), 0, 0, 100000 );
+				//if( kate )
+				//	Action( kate, ACT_SET_DIALOG, 151 );
+				//Action( Flagman( 0 ), ACT_DESTROY_UNIT, 1357 );
+				//ToggleStatScreen();
+				//HideAllSprites( 0 );
+				//PlayMusic( MUSIC_ACTIONRAND );
+				//MenuRelease("maps\\aaa.men");
+				//Action( Flagman( 0 ), ACT_SET_DIALOG, 116 );
+				//Action( Flagman( 0 ), ACT_SET_DIALOG, 241 );
+			}
+			if( CheatHappen( "bbb" ) )
+			{
+				//ScriptEvent15( 0, 3010, 20 );
+				ScriptEvent15( 0, 3040, 20 );
+				//InstantWin();
+				//MenuLoad("maps\\aaa.men");
+				//int ing = FindNearestSprite( GETSPRITE_VID( 1170 ), 0, 0, 100000 );
+				//if( ing )
+				//	Action( ing, ACT_SET_DIALOG, 41 );
+				//Action( Flagman( 0 ), ACT_DESTROY_UNIT, 1358 );
+				//static int buf = 0;
+				//buf++;
+				//LogToConsole( "dialog - " + itoa( buf ) );
+				//Action( Flagman( 0 ), ACT_SET_DIALOG, buf );
+				//SendCommand( EXT_ONBEGINNEWLEVEL );
+				//CreateSprite( 770, GetX(Flagman(0)), GetY(Flagman(0)), 0 );
+			}
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+ShowHelpScreen( bool bShow )
+{
+	if( !GetVidData( 2205, VID_EXIST ) )
+		return;
+
+	if( bShow && !HelpScreen )
+	{
+		PushMenuState();
+		HelpScreen = CreateSprite( 2205, ScreenX() / 2, ScreenY() / 2 + HELPSCREEN_Z, HELPSCREEN_Z );
+    	CreateSprite( 706, ScreenX() / 2, ScreenY() / 2 + HELPSCREEN_Z - 10, HELPSCREEN_Z - 10 );
+		Pause( 1 );
+		SetScrollType(SCROLL_NONE);
+	}
+	else
+	if( !bShow && HelpScreen )
+	{
+		SetScrollTypeEx( ST_DEFAULT );
+		Destroy( HelpScreen );
+        Destroy(MenuFind(706));
+		HelpScreen = 0;
+		Pause( 0 );
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+HelpScreenTact()
+{
+	if( GetKey() == VK_F1 )
+		return true;
+	if( HelpScreen ) 
+	{
+        if( GetInputAction(IA_ANY_KEY) )
+			return true;
+	}
+
+	return false;
+}
+
+
+/*
+//------------------------------------------------------------------------------------------
+// *zm060706. 14:01:47.
+через несколько минут отправляем апдейт для мастер кандидата.
+хочу сказать спасибо всем фанам, которые ждали выхода этой игры!
+и помните самое главное: мы действительно делали эту игру с душой! Пусть, быть может, и не всё получилось.
+Хотя, лично я, доволен результатом.
+
+Отдельно передаю привет товарищам под никами: NeutralD, mad_xonix, Neonsan, uvnik, T3RmIt, Xamster, Nemexis,
+Disa, black soul, Tab10id, The-exp, Id, Cookie, pashchok, kodov, Gep@rd, Zubila, Veselshak, Silent Hill,
+Dr.Lector, Darklin, Razoredge, Disaster (извините, если кого забыл :)) и всем остальным фанам,
+которые ждали игру и поддерживали нас всё это время.
+
+// *zm080819. 12:45:48.
+Вышенаписанное было про игру Alien Shooter 2 (написал, чтоб никто не забыл :)).
+*/
+
+//
+//------------------------------------------------------------------------------------------
+ToggleHelpScreen()
+{
+	if( HelpScreen )
+		ShowHelpScreen( false );
+	else
+		ShowHelpScreen( true );
+}
+
+
+//------------------------------------------------------------------------------------------
+CarRecTact()
+{
+	//запись подпути
+	if( CheatHappen( "jore_d", 1 ) )
+		Call_ii(EXT_CarUtils, 1, CheatPopInt());
+	
+	//проигрывание подпути
+	if( CheatHappen( "jopay_d", 1 ) )
+		Call_ii(EXT_CarUtils, 2, CheatPopInt());
+	
+	int s = Call_v(EXT_GetCarUtilsState);
+	//Log2("aaa - " + itoa(s));
+	//
+	if(SendCommand(EXT_IsDebugMode))
+	{
+		static int spr = 0;
+		if(!s)
+			Destroy(spr);
+		else
+		{
+			if(!spr)
+				spr = CreateSprite(3, 10, 150+3000, 3000);
+			//
+			string str = "CarRecState: ";
+			if(s == 2)
+				str += "REC";
+			else
+				str += "PLAY";
+			//
+			Action(spr, ACT_SET_TEXT,&str);
+			//
+			if(GetKey() == VK_F8)
+			{
+				Call_i(EXT_CarUtils, 3);
+				Log2("CarRecPlayStop");
+			}
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+DbgStrConvert(string str, int shift)
+{
+	int len;
+	len = strlen(str);
+	string ret;
+	ret = "";
+	//
+	int i, c, b;
+	for(i = len-1; i >= 0; i--)
+	{
+		c = charat(str, i);
+		if(c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z')
+		{
+			b = 'a';
+			if(c >= 'A' && c <= 'Z')
+				b = 'A';
+			c = c - b + shift;
+			//
+			while(c < 0)
+				c+= 26;
+			while(c >= 26)
+				c-= 26;
+			//
+			c += b;
+		}
+		//
+		ret += Printf("%c", c);
+	}
+	return ret;
+}
+
+
+/*F214_15(int unit)
+{
+	Log2("214_15. z = " + itoa(GetZ(unit)));
+}*/

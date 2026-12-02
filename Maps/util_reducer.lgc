@@ -1,0 +1,185 @@
+#define UTIL_REDUCER_H 1
+//------------------------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working with reducing weapon
+//        
+
+//  @ingroup
+    
+//  2004Oct20 created. Zmanovsky Peter.
+//  (C) 2004    Sigma-Team
+//------------------------------------------------------------------------------------------
+
+
+#define MAX_NUMBER_OF_REDUCING_MONSTERS		100		//zmTEMP?
+//list of reducing monsters
+static int ReduceMonsters[ MAX_NUMBER_OF_REDUCING_MONSTERS ];
+static int TargetScale[ MAX_NUMBER_OF_REDUCING_MONSTERS ];
+static int giRMNum = 0;
+
+
+
+//------------------------------------------------------------------------------------------
+GetReduceScale(int VidNum)
+{
+	int ReduceScale = SendCommand( EXT_GETVIDREDUCESCALE, VidNum );
+	if( !ReduceScale )
+		ReduceScale = REDUCE_PERCENT;
+	return ReduceScale * 10;
+}
+
+
+//------------------------------------------------------------------------------------------
+IsMonsterNeedReducing( int iUnit )
+{
+	int CurScale = Action( iUnit, ACT_GET_SCALE, 0 );
+	return ( CurScale > GetReduceScale( GetVid(iUnit) ) + REDUCE_DISPERSION );
+}
+
+
+//------------------------------------------------------------------------------------------
+ReducingTact()
+{
+	int i = 0;
+
+	static int PrevTime = 0;
+	if( !PrevTime )
+	{
+		PrevTime = GetTime();
+		return;
+	}
+
+	//
+	while( i < giRMNum )
+	{
+		bool ForgetMonster = false;
+
+		//monsters from the list may be killed already, so check it
+		if( ReduceMonsters[ i ] )
+		{
+			int CurScale = Action( ReduceMonsters[ i ], ACT_GET_SCALE, 0 );
+			CurScale -= CurScale * ( GetTime() - PrevTime ) * REDUCING_SPEED / 1000 / 100;
+
+			//
+			if( CurScale <= TargetScale[ i ] )
+			{
+				ForgetMonster = true;
+				CurScale = TargetScale[ i ];
+			}
+			//
+			MonsterScale( ReduceMonsters[i], CurScale, false, GetReduceScale(GetVid(ReduceMonsters[i])) );
+			//LogToConsole("scale - "+ itoa(CurScale) +", min - "+ itoa(TargetScale[ i ]) );
+
+		}
+		else
+			ForgetMonster = true;
+		
+		if( ForgetMonster )
+		{
+			if(ReduceMonsters[i])
+			{
+				//если уменьшили до минимума - тогда BEH_COWARDLY
+				bool coward = !IsMonsterNeedReducing(ReduceMonsters[i]);
+				if(coward)
+				{
+					Action( ReduceMonsters[i],ACT_SET_BEHAVE,BEH_COWARDLY );
+					Action( ReduceMonsters[i], ACT_SET_DEATH_TIMER, 15000 );
+					Action( ReduceMonsters[i], ACT_SET_COMMAND, COM_NONE, 0 );
+					Action( ReduceMonsters[i], ACT_CLEAR_STACK, 0 );
+				}
+				//Log2("coward = " + itoa(coward));
+			}
+			//
+			DeleteEffectLink( ReduceMonsters[ i ], NVID_REDUCE_EFFECT );
+			ReduceMonsters[ i ] = ReduceMonsters[ giRMNum - 1 ];
+			giRMNum--;
+		}
+		else
+			i++;
+	}
+
+	PrevTime = GetTime();
+}
+
+
+//------------------------------------------------------------------------------------------
+IsMonsterReducing( int iUnit )
+{
+	int ret = -1;
+
+	int i;
+	for( i = 0; i < giRMNum; i++ )
+	{
+		if( ReduceMonsters[ i ] == iUnit )
+		{
+			ret = i;
+			break;
+		}
+	}
+
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+ReducingDamage( int iUnit, int iBeatingUnit, int iDamage )
+{
+//Log2("GetVid( iBeatingUnit ) = " + itoa(GetVid( iBeatingUnit )));
+	int ret = 0;
+	//if monster is damages from reducing weapon
+	if( iBeatingUnit && GetVid( iBeatingUnit ) == NVID_REDUCE_BULLET )
+	{
+		int VidNum = GetVid( iUnit );
+		//
+		int MaxHp = GetVidData( VidNum, VID_MAXHP );
+		if( MaxHp )
+		{
+			int NewHp = Action( iUnit, ACT_GET_HP ) - iDamage;
+			//
+			if( ( giRMNum < MAX_NUMBER_OF_REDUCING_MONSTERS - 1  ) && IsMonsterNeedReducing( iUnit ) )
+			{
+				//first type of reducing
+				if( REDUCING_TYPE == 1 && ( NewHp * 100 / MaxHp < HP_FOR_REDUCE )
+																	&& IsMonsterReducing( iUnit ) == -1 )
+				{
+					ReduceMonsters[ giRMNum ] = iUnit;
+					int ReduceScale = GetReduceScale(VidNum);
+					TargetScale[ giRMNum ] = ReduceScale + Random( 2 * REDUCE_DISPERSION, 1029 ) - REDUCE_DISPERSION;
+					giRMNum++;
+					CreateEffectLink( iUnit, NVID_REDUCE_EFFECT, REDUCE_EFFECT_Z );
+				}
+
+				//second type of reducing
+				if( REDUCING_TYPE == 2 )
+				{
+					int num = IsMonsterReducing( iUnit );
+					if( num == -1 )
+					{
+						//monster is not reducing, add it to array
+						ReduceMonsters[ giRMNum ] = iUnit;
+						TargetScale[ giRMNum ] = Action( iUnit, ACT_GET_SCALE, 0 );
+						num = giRMNum;
+						giRMNum++;
+						CreateEffectLink( iUnit, NVID_REDUCE_EFFECT, REDUCE_EFFECT_Z );
+					}
+					//set target scale
+					int ReduceScale = GetReduceScale(VidNum);
+
+					//monsters reduce according to Damage / MaxHp
+					TargetScale[ num ] -= ( 1000 - ReduceScale ) * iDamage / MaxHp;
+					if( TargetScale[ num ] < ReduceScale )
+						TargetScale[ num ] = ReduceScale;
+				}
+			}
+
+			//
+			if( NewHp <= 0 )
+			{
+				Action( iUnit, ACT_SET_HP, 1 );	//zmQUESTION
+				ret = 1;
+			}
+		}
+	}
+	return ret;
+}
+

@@ -1,0 +1,48 @@
+#define DONT_TURN_FLASH aaa
+#define Z_SURVIVE   111
+/*#define GAMMA_MORNING  0x2b3a45
+#define GAMMA_DAY      0
+#define GAMMA_EVENING  0x655F45
+#define GAMMA_TIME     80000
+#define RAIN_TIME      140000
+#define WIND_TIME      40000
+#define RAIN_ON_BEGIN  1*/
+
+#include "maps\export.lgc"
+#include "maps\common.lgc"
+#include "maps\common_survive.lgc"
+#include "maps\util_queen.lgc"
+//#include "maps\common_compaign.lgc"
+
+
+
+main()
+{
+  iff( 1 )
+  {
+    if( Z_DEBUG )
+    {
+        SendCommand(EXT_ReloadDB);
+        SetGamma( 0 );
+    }
+    //
+    SetMapTypeEx( MAP_TYPE_LEVEL, "" );
+    InitGame();
+    //PlayMusic("music\\wind.ogg",1);
+    InitSurviveGame();
+  }
+  //
+  int menu = GameTact();
+  SurviveGameTact();
+  Boss = FindNearestSprite(GETSPRITE_VID(4004), 0, 0, 100000);
+  iff(Boss)
+  {
+        BossMaxHp = GetVidData(GetVid(Boss), VID_MAXHP1);
+        BossPrevHp = Action( Boss, ACT_GET_HP );
+  }
+  BossTact();
+  if( menu )
+    return;
+     //
+  //CompaignGameTact();
+}

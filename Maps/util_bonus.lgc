@@ -1,0 +1,412 @@
+#define UTIL_BONUS_H 1
+//------------------------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working with survive bonuses
+//        
+
+//  @ingroup
+    
+//  2005Aug30 created. Zmanovsky Peter.
+//  (C) 2005    Sigma-Team
+//------------------------------------------------------------------------------------------
+
+#ifndef CONST_SURVBONUS_H
+    #include "maps\const_survbonus.lgc"
+#endif
+
+
+//------------------------------------------------------------------------------------------
+//ремонт брони
+RepairArmor(int nArmy)
+{
+    SendCommandA( nArmy, EXT_REPAIRARMOR );
+}
+
+//------------------------------------------------------------------------------------------
+DamageMonsters(int x, int y, int z, int radius, int iDamage)
+{
+    int unit;
+    for( unit = FirstInBox(x-radius,y-radius,x+radius,y+radius); unit; unit = NextInBox() )
+    {
+        if( SizeTo(unit,x,y) < radius*2 && Action(unit,ACT_GET_ARMY)==1 && IsMonsterVid(GetVid(unit)) )
+            Action( unit, ACT_DAMAGE, iDamage );
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+//nuke
+CreateNuke(int nArmy, int x, int y, int z, int radius = SURV_NUKE_RADIUS)
+{
+    int spr = CreateSprite( NVID_NUKE, x, y, z );
+    Action( spr, ACT_SET_ARMY, nArmy );
+    //
+    //EarthQuake(SURV_NUKE_QUAKE_LEN);
+    Effect( EFF_NUKE, SURV_NUKE_GAMMA );
+    DamageMonsters(x,  y,  z, radius, SURV_NUKE_DAMAGE );
+}
+
+
+//------------------------------------------------------------------------------------------
+//возвратить направление для льда в зависимости от размера монстра.
+//плюс случайный разброс на 3-4 направления
+GetFreezeDirection(int unit)
+{
+    int dir = 0;
+    int vid = GetVid(unit);
+    //
+    int scale = Action( unit, ACT_GET_SCALE, 0 );
+    int s = GetVidData(vid, VID_SIZE_X) * scale / 1000;
+    int sy = GetVidData(vid, VID_SIZE_Y) * scale / 1000;
+    if( sy > s )    //выбираем максимальный размер
+        s = sy;
+    //
+    if(s < GET_FREEZE_SIZE_MIN)
+        s = GET_FREEZE_SIZE_MIN;
+    if(s > GET_FREEZE_SIZE_MAX)
+        s = GET_FREEZE_SIZE_MAX;
+    //
+    int d = GET_FREEZE_SIZE_MAX-GET_FREEZE_SIZE_MIN;
+    dir = (s - GET_FREEZE_SIZE_MIN) * GET_FREEZE_MAXDIR;
+    dir = (dir + d/2)/ d;
+    //
+    //плюс случайный разброс на 3-4 направления
+    dir = dir + RandomZ(GET_FREEZE_DIR_DISP);
+    //
+    if( dir < 0 )
+        dir = 0;
+    if( dir > GET_FREEZE_MAXDIR )
+        dir = GET_FREEZE_MAXDIR;
+    //
+    dir = SendCommand( EXT_GETABSDIR, vid, dir );
+    return dir;
+}
+
+
+//------------------------------------------------------------------------------------------
+IsFreezed(int unit)
+{
+	return (HaveLink( unit, SURVIVE_FREEZE_EFFECT ) || Action(unit, ACT_HAVE_ITEM, -666));
+}
+
+
+//------------------------------------------------------------------------------------------
+//возвращает 1 если данный объект можно морозить
+//возвращает 2 если данный объект надо убить
+IsForFreeze(int unit)
+{
+    int vid = GetVid(unit);
+    if( !IsMonsterVid(vid) )
+        return 0;
+    //
+    //if(vid == 1050) //не морозим камикадзе и летунов
+    //    return 2;
+    //
+    if( HaveLink(unit, SURVIVE_FREEZE_EFFECT) || Action(unit, ACT_HAVE_ITEM, -666) )        //уже заморожен
+        return 0;
+    //
+    return 1;
+}
+
+
+//------------------------------------------------------------------------------------------
+FreezeMonster(int nArmy, int unit)
+{
+    Action( unit, ACT_SET_COMMAND, COM_NONE, 0 );
+    Action( unit, ACT_SET_BEHAVE,0,0);
+    Action( unit, ACT_CLEAR_STACK, 0);
+    Action( unit, ACT_SET_SPEED, 0);
+    Action( unit, ANI_STAND);
+
+    //
+    Action( unit, ACT_SET_GAMMA, GammaEncodeToDword( FREEZE_GAMMA_R, FREEZE_GAMMA_G, FREEZE_GAMMA_B ) );
+    //
+    int effect = CreateEffectLink( unit, SURVIVE_FREEZE_EFFECT, 0 );
+    Action( effect, ACT_SET_DEATH_TIMER, FREEZE_TIMER + RandomZ(FREEZE_TIMER_DISP) );
+    Action( effect, ACT_CHANGE_DIRECTION, GetFreezeDirection(unit) );
+    //добавляем exp за заморозку
+    SendCommandA( nArmy, EXT_ADDSKILL, RPGHERO_EXP, GetVidData(GetVid(unit),VID_MAXHP) );
+}
+
+
+//------------------------------------------------------------------------------------------
+//freeze
+FreezeMonstersBns(int nArmy, int x, int y, int z, int radius = SURV_FREEZE_RADIUS)
+{
+    int unit;
+    for( unit = FirstInBox(x-radius,y-radius,x+radius,y+radius); unit; unit = NextInBox() )
+    {
+        int vid = GetVid(unit);
+        int hp = GetVidData(vid,VID_MAXHP); //Action(unit, ACT_GET_HP);
+        //
+        if( SizeTo(unit,x,y) < radius*2 && Action(unit,ACT_GET_ARMY)==1 
+            && hp <= FREEZE_MONST_HP )
+        {
+            int buf = IsForFreeze(unit);
+            if( buf == 1 )
+                FreezeMonster(nArmy, unit);
+            else
+            if( buf == 2 )
+                Action(unit,ANI_DEATH);
+        }
+    }
+    Effect( EFF_NUKE, SURV_FREEZE_GAMMA );
+    CreateSprite(1378, x, y+8, z+8);
+    if ( Rain )
+    {// сменить дождь на снег временно
+        SetEnvironment(ENV_STOP + ENV_RAIN);
+        SetEnvironment(ENV_SNOW);
+        SnowStartTime = GetTime();
+    }
+}
+//------------------------------------------------------------------------------------------
+F210_15(int this)
+{
+    int cur, uplink;
+    cur = 0; uplink = 0;	//зачем-то ругается, что неинициализировано
+    for( cur = Action( this, ACT_GET_UPLINK ); uplink; uplink = Action( uplink, ACT_GET_UPLINK ) )
+    {
+        if(uplink)
+            cur = uplink;
+    }
+    //уничтожаем монстра
+    if(cur)
+    {
+        int NewSpr = CreateSprite( 210, GetX(this), GetY(this), GetZ(this), GetDirection(this) );
+        Action(NewSpr,ANI_DEATH);
+        //Destroy(cur);
+        Action( cur, ACT_ADD_ITEM, -666 );//метка что должен убить себя вместо ANI_DEATH
+        Action( cur, ANI_DEATH );
+        return 1;
+    }
+
+}
+F210_16(int this){ F210_15(this); }
+
+
+//------------------------------------------------------------------------------------------
+//создать джип
+//    если падает на игрока - садить в машину
+//    рожать в центре карты
+//    падать его сверху
+//    трясти при этом экран и рожать эффект
+//    давить монстров при падении
+CreateJeepBonus(int nArmy, int x, int y, int z)
+{
+    //рожать в центре карты (в отлад. режиме - над игроком)
+    if( !Z_DEBUG )
+    {
+        x = MapSizeX() / 2;
+        y = MapSizeY() / 2 - 50;    //*zm2006Mar21 - wit сказал на 50 пикс. повыше
+    }
+
+    //
+    int car = CreateSprite( 1208, x, y, GetGroundZ(x,y) + SURVIVE_JEEP_BIRTH_Z, Random(255, 1020) );
+    //Action( car, ACT_SET_ZSPEED, SURVIVE_JEEP_ZSPEED );
+    OnCarBorn(car);
+    SendCommand( EXT_SetCtrlWheelsCar, car );
+    if(SURVIVE_JEEP_EFFECT)
+	    CreateEffectLink( car, SURVIVE_JEEP_EFFECT, 0 );
+    //
+    EarthQuake(SURVIVE_JEEP_QUAKE_LEN);
+}
+//------------------------------------------------------------------------------------------
+F1208_15(int car)
+{
+    int x = GetX(car); int y = GetY(car); int z = GetZ(car); int dir = GetDirection(car);
+    DamageMonsters(x,  y,  z, SURVIVE_JEEP_DAMAGE_RADIUS, 999999 );
+    OnCarDeath(car);
+    SendCommand( EXT_SetCtrlWheelsCar, 0 );
+    //обнуляем MoveMask джипа, чтобы он нормально создался, если упал на героя
+    int buf = GetVidData( SURVIVE_JEEP_VID, VID_MOVE_MASK );
+    SetVidData( SURVIVE_JEEP_VID, VID_MOVE_MASK, 0 );
+    //
+    //создаем новый джип
+    int NewCar = CreateSprite( SURVIVE_JEEP_VID, x, y, z, dir );
+    Action(NewCar, ACT_SET_HP, SURVIVE_JEEP_HP);
+    //
+    //проверяем, вдруг упал на героя
+    TryBecomeAFlagman( NewCar, 100, false );
+    //возвращаем MoveMask джипа
+    SetVidData( SURVIVE_JEEP_VID, VID_MOVE_MASK, buf );
+}
+F1208_16(int car) { F1208_15(car); }
+
+
+//------------------------------------------------------------------------------------------
+//reduce monsters
+ReduceMonstersBns(int nArmy, int x, int y, int z, int radius = SURV_REDUCE_RADIUS)
+{
+    int unit;
+    for( unit = FirstInBox(x-radius,y-radius,x+radius,y+radius); unit; unit = NextInBox() )
+    {
+        int vid = GetVid(unit);
+        int hp = GetVidData(vid,VID_MAXHP); //Action(unit, ACT_GET_HP);
+        if( SizeTo(unit,x,y) < radius*2 && Action(unit,ACT_GET_ARMY)==1 
+            && IsMonsterVid(vid) && hp <= REDUCE_MONST_HP
+            && !HaveLink( unit, SURVIVE_FREEZE_EFFECT ) )
+        {
+            int scale = GetReduceScale(vid);
+            MonsterScale( unit, scale, false, scale );
+            Action( unit, ACT_SET_COMMAND, COM_NONE, 0 );
+            Action( unit, ACT_SET_BEHAVE, BEH_COWARDLY );
+            Action( unit, ACT_CLEAR_STACK, 0);
+            Action( unit, ACT_SET_ARMY, 2 );
+            Action( unit, ACT_SET_DEATH_TIMER, 15000 );
+            //добавляем exp за уменьшение
+            SendCommandA( nArmy, EXT_ADDSKILL, RPGHERO_EXP, hp );
+        }
+    }
+    Effect( EFF_NUKE, SURV_REDUCE_GAMMA );
+    Log2("Reduce bomb");
+}
+
+
+//------------------------------------------------------------------------------------------
+//reduce monsters
+HypnotizeMonstersBns(int nArmy, int x, int y, int z, int radius = SURV_HYPN_RADIUS)
+{
+    int unit;
+    for( unit = FirstInBox(x-radius,y-radius,x+radius,y+radius); unit; unit = NextInBox() )
+    {
+        int vid = GetVid(unit);
+        if( SizeTo(unit,x,y) < radius*2 && Action(unit,ACT_GET_ARMY)==1 
+            && IsMonsterVid(vid) && !Action(unit, ACT_HAVE_ITEM, -777)/*боссов не гипнотизируем*/
+            && !HaveLink( unit, SURVIVE_FREEZE_EFFECT ) )
+        {
+            SendCommandA( nArmy, EXT_ADDHYPNMONSTER, unit, SURV_HYPN_LEN );
+            Hypnotize( unit, SURV_HYPN_LEN );
+            //exp не добавляем, т.к. при смерти добавится
+        }
+    }
+    Effect( EFF_NUKE, SURV_HYPN_GAMMA );
+}
+
+
+//------------------------------------------------------------------------------------------
+//добавить неуязвимость
+AddInvulnerableB(int nArmy)
+{
+    AddInvuln( nArmy, -1/*INVULN_LENGTH_SURVIVE*/, true );
+}
+
+
+//------------------------------------------------------------------------------------------
+//создать солдата недалеко от игрока
+//   рождение по рэндому (10-20 попыток)
+//   если не получается, то убивать монстров
+//   не убивать боссов.
+//   эффект на рождение.
+//   установка нужной армии.
+CreateSoldierBonus(int nArmy, int x, int y, int z, int radius = SURV_SOLDIER_RADIUS )
+{
+    int xx, yy, i;
+    int zz2 = 5;	//*zm060704
+    //
+    int cnt = 20;   //20 попыток
+    bool t = true;
+    do
+    {
+        xx = x-radius+Random(2*radius, 1021);
+        yy = y-radius+Random(2*radius, 1022);
+        //
+        if( cnt <= 0 )
+        {
+            while( i = CanPlace( SURVIVE_SOLDIER_VID, xx, yy, zz2 ) )
+            {
+                int vid = GetVid(i);
+                if( IsMonsterVid(vid) /*&& !BossVid(vid)*/ )
+                    Destroy(i);
+                else
+                    break;
+            }
+        }
+        if( cnt <= -30 )    //если всё-равно никак не можем создать солдата
+        {
+            LogToConsole("!!Error. Soldier was not created!");
+            break;
+        }
+        //
+        if( !CanPlace( SURVIVE_SOLDIER_VID, xx, yy, zz2 ) )
+            t = false;
+        //
+        cnt--;
+    }while( t )
+    //
+    if(!t)
+    {
+        int unit = CreateSprite( SURVIVE_SOLDIER_VID, xx, yy, zz2, Random(255, 1024) );
+        CreateSprite( SURVIVE_SOLDIER_EFFECT, xx, yy + 40, zz2 + 30 + 40 );
+        Action( unit, ACT_SET_ARMY, nArmy );
+        Action( unit, ACT_FOLLOW, Flagman(nArmy) );
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+//Бомбежка
+//   рожать в небе vid 215 в некот. радиусе(500) рэндомом.
+//   устанавливать нужную армию.
+BombBonus(int nArmy, int x, int y, int z, int radius = SURV_BOMB_RADIUS )
+{
+    int i;
+    for( i = 0; i < SURVIVE_BONUS_BOMB_CNT; i++ )
+    {
+        int xx = x+RandomZ(radius);
+        int yy = y+RandomZ(radius);
+        int bomb = CreateSprite( NVID_BOMB, xx, yy, GetGroundZ(xx,yy)+BOMB_BIRTH_Z );
+        Action( bomb, ACT_SET_ARMY, nArmy );
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+CommonBonusTact(int bonus)
+{
+    int fl = FindNearestFlagman( GetX(bonus), GetY(bonus), AUTOTAKING_DIST + 20/*на всякий случай*/ );
+    if( true )//fl )
+    {
+        int vid = GetVid(bonus);
+        int nArmy = Action( fl, ACT_GET_ARMY );
+        if( vid == 1682 || vid == 1691 )    //пополнение брони
+            RepairArmor(nArmy);
+        else
+        if( vid == 1683)    //Nuke
+            CreateNuke(nArmy, GetX(bonus), GetY(bonus), GetZ(bonus));
+        else
+        if( vid == 1684)    //Freeze
+            FreezeMonstersBns(nArmy, GetX(bonus), GetY(bonus), GetZ(bonus));
+        else
+        if( vid == 1685)    //Soldier
+            CreateSoldierBonus(nArmy, GetX(bonus), GetY(bonus), GetZ(bonus));
+        else
+        if( vid == 1686)    //Jeep
+            CreateJeepBonus(nArmy, GetX(bonus), GetY(bonus), GetZ(bonus));
+        else
+        if( vid == 1687)    //Бомбежка
+            BombBonus(nArmy, GetX(bonus), GetY(bonus), GetZ(bonus));
+        else
+        if( vid == 1688)    //Уменьшительная бомба
+            ReduceMonstersBns(nArmy, GetX(bonus), GetY(bonus), GetZ(bonus));
+        else
+        if( vid == 1689)    //Гипноз бомба
+            HypnotizeMonstersBns(nArmy, GetX(bonus), GetY(bonus), GetZ(bonus));
+        else
+        if( vid == 1690)    //Защитное поле (invulnarability)
+            AddInvulnerableB(nArmy);
+        Action(bonus,ANI_DEATH2,0,0);
+    }
+}
+
+
+F1682_16(int bonus) { CommonBonusTact(bonus); } //пополнение брони
+F1683_16(int bonus) { CommonBonusTact(bonus); } //Nuke
+F1684_16(int bonus) { CommonBonusTact(bonus); } //Freeze
+F1685_16(int bonus) { CommonBonusTact(bonus); } //Soldier
+F1686_16(int bonus) { CommonBonusTact(bonus); } //Jeep
+F1687_16(int bonus) { CommonBonusTact(bonus); } //Бомбежка
+F1688_16(int bonus) { CommonBonusTact(bonus); } //Уменьшительная бомба
+F1689_16(int bonus) { CommonBonusTact(bonus); } //Гипноз бомба
+F1690_16(int bonus) { CommonBonusTact(bonus); } //Защитное поле (invulnarability)
+//
+F1691_16(int bonus) { CommonBonusTact(bonus); } //пополнение брони - mapedit

@@ -1,0 +1,144 @@
+#define UTILNPC_H   aaa
+//----------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working with 
+//        
+
+//  @ingroup
+    
+//  2004Dec14 created. Zmanovsky Peter.
+//  (C) 2004    Sigma-Team
+//-----------------------------------------------------------------------------
+
+
+//------------------------------------------------------------------------------------------
+F1158_0(int unit)//простой солдат
+{
+//    if( !Action( unit, ACT_NO_STACK ) )
+    {
+        int command = Action( unit, ACT_GET_COMMAND );
+        //if( command == COM_ONEATTACK || command == COM_ATTACK || command == COM_DISTATTACK )
+        //  Action( unit, ACT_CHANGE_VID, 1155 );
+        //else
+        if( !command )//&& GetAnimation( unit ) == ANI_STAND )
+        {
+            if( !Random( 5*1, 1028 ) )//иногда выпролнять LAZY действие
+                Action( unit, ANI_OPEN );
+//            else
+//            if( !Random( 10*1 ) )//иногда выпролнять LAZY2 действие
+//                Action( unit, ANI_SALUT );
+        }
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+//F1155_1(int unit) { F1155_0(unit); }
+//F1155_2(int unit) { F1155_0(unit); }
+
+
+//------------------------------------------------------------------------------------------
+/*F1150_8(int unit)
+{
+    Action( unit, ACT_CHANGE_VID, 1155 );
+}*/
+
+
+//------------------------------------------------------------------------------------------
+//при повреждении солдат игроком
+//F1150_DAMAGE( int unit, int beating_unit, int damage )
+//{
+    /*if( Action( beating_unit, ACT_GET_ARMY ) == 0 )
+    {
+        Action( unit, ACT_SET_COMMAND, COM_ONEATTACK,
+                Flagman( Action( beating_unit, ACT_GET_ARMY ) ) );
+        //
+        if( damage >= Action( unit, ACT_GET_HP  ) )
+        {
+            int army = Action( unit, ACT_GET_ARMY );
+            SetRelation( army, 0, RELATION_ENEMY );
+            SetRelation( 0, army, RELATION_ENEMY );
+        }
+        else
+        {
+            if( !Action( unit, ACT_GET_DIALOG ) )
+                Action( unit, ACT_SET_DIALOG, 10 + Random( 4 ) );
+        }
+    }*/
+//}
+
+
+//------------------------------------------------------------------------------------------
+//при убийстве солдата игроком
+//F1150_15( int this )
+//{
+    //if( Action( beating_unit, ACT_GET_ARMY ) == 0 )
+//  {
+//      
+//  }
+//}
+
+
+//F1150_16( int this ){ F1150_15( this ); }
+
+
+//------------------------------------------------------------------------------------------
+/*F1155_0(int unit)//солдат с ружьем наизготовку
+{
+  int command;
+  if( !Action(unit,ACT_NO_STACK) )
+  {
+    if( !Action(unit,ACT_GET_TIMER) )//солдат давно не стрелял
+    {
+      command = Action(unit,ACT_GET_COMMAND);
+      if( command!=COM_ONEATTACK && command!=COM_ATTACK && command!=COM_DISTATTACK )
+        Action(unit,ACT_CHANGE_VID,1150);
+    }
+    //else if( !Random(14*5) )
+    //{
+    //  Action(unit,ANI_OPEN);
+    //}
+  }
+}*/
+
+
+//------------------------------------------------------------------------------------------
+//F1155_1( int unit ) { F1155_0(unit); }
+//F1155_2( int unit ) { F1155_0(unit); }
+
+
+//------------------------------------------------------------------------------------------
+/*F1155_DAMAGE( int unit, int beating_unit, int damage )
+{
+    if( Action(beating_unit,ACT_GET_ARMY) == 0 )
+    {
+        if( Action(unit,ACT_GET_COMMAND) == COM_NONE )
+        {
+            Action(unit, ACT_SET_COMMAND, COM_ONEATTACK, Flagman(Action(beating_unit, ACT_GET_ARMY)));
+        }
+        if ( !Action(unit, ACT_GET_DIALOG) )
+            Action(unit, ACT_SET_DIALOG, 10 + Random(4));
+    }
+}
+*/
+
+//------------------------------------------------------------------------------------------
+//инженер
+/*F1170_0(int unit)
+{
+  if( !Action(unit,ACT_GET_COMMAND) )
+    if( !Random(10*1) )//иногда выполнять LAZY2 действие
+      Action(unit,ANI_SALUT);
+}
+*/
+
+//------------------------------------------------------------------------------------------
+/*F1170_DAMAGE(int unit,int beating_unit,int damage)
+{
+  if( Action(beating_unit,ACT_GET_ARMY) == 0 )
+  {
+    if ( !Action(unit, ACT_GET_DIALOG) )
+        Action(unit, ACT_SET_DIALOG, 10 + Random(4));
+  }
+}
+*/

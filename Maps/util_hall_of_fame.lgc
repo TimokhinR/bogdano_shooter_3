@@ -1,0 +1,435 @@
+#define UTIL_HALL_OF_FAME_H 1
+//------------------------------------------------------------------------------------------
+//  @brief
+//        hall of fame
+//
+
+//  2006May02 товарищ скриптовальная обезьянка: Zmanovsky Peter.
+//  (C) 2006    Sigma-Team
+//------------------------------------------------------------------------------------------
+
+#include "maps\util_create_scores_html.lgc"
+
+
+#define HALL_OF_FAME_TYPES				4
+
+
+//------------------------------------------------------------------------------------------
+static int giLastRecGamma = 0;
+//------------------------------------------------------------------------------------------
+SetFameText(int spr, string str, bool bLastRec)
+{
+	Action(spr,ACT_SET_TEXT,&str);
+	if(bLastRec)
+		Action(spr, ACT_SET_GAMMA, giLastRecGamma);
+	else
+		Action(spr, ACT_SET_GAMMA, GammaEncodeToDword(1,1,1));
+}
+
+
+//------------------------------------------------------------------------------------------
+//0 - career, 1 - standfirm, 2 - gunstand
+OutputCurFame(int iSurvMode)
+{
+	int i;
+	int spr = 0;
+	string str;
+	giLastRecInd = -1;
+	//
+	if( spr = MenuFindNamed("NS_name1") )
+		giLastRecGamma = Action(spr, ACT_GET_GAMMA);
+	else
+		giLastRecGamma = 0;
+	int iHallType = giCurHallType;
+	if(iSurvMode==1)
+		iHallType = 2;
+	else
+	if(iSurvMode==2)
+		iHallType = 3;
+	//
+	bool bHighLighted = false;
+	bool hHideLast = true;
+	//
+	string LastRecName = GetGlobValS("LastRecName", "" );
+	int LastRecScores = GetGlobValI("LastRecScores", 0 );
+	int LastRecMonst = GetGlobValI("LastRecMonst", 0 );
+	int LastRecTime = GetGlobValI("LastRecTime", 0 );
+	SetGlobValS("LastRecName", "" );
+	SetGlobValI("LastRecScores", 0 );
+	SetGlobValI("LastRecMonst", 0 );
+	SetGlobValI("LastRecTime", 0 );
+
+	//
+	int cnt = SendCommand(EXT_GetHallRecCnt, iHallType);
+	for(i = 0; i < cnt; i++)
+	{
+		string CurName = SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_NAME);
+		string Score = SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_1);
+		string Monst = SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_2);
+		bool bCheater = SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_CHEATER);
+		int Time = SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_3);
+		bool HighlighThis = false;
+		//
+		if(!bHighLighted && CurName == LastRecName && Score == itoa(LastRecScores)
+				&& Monst == itoa(LastRecMonst) && Time == LastRecTime )
+		{
+			bHighLighted = true;
+			HighlighThis = true;
+			giLastRecInd = i;
+		}
+		if(bCheater)
+			CurName = CurName + "<Color="+itoa(255 << 16)+">" + " (" + GetString( "menu", "Cheater" ) + ")";
+		//
+		if(i < 10 || HighlighThis)
+		{
+			int p = i+1;
+			if(i>=10)
+			{
+				p = 11;
+				hHideLast = false;
+				str = itoa(i+1)+".";
+				if(spr = MenuFindNamed("NS_PL"))
+					Action(spr, ACT_SET_TEXT, &str);
+			}
+			//
+			if(spr = MenuFindNamed("NS_name"+itoa(p)))
+				SetFameText(spr,CurName,HighlighThis);
+			if(spr = MenuFindNamed("NS_Scores"+itoa(p)))
+				SetFameText(spr,Score,HighlighThis);
+			if(spr = MenuFindNamed("NS_Monst"+itoa(p)))
+				SetFameText(spr,Monst,HighlighThis);
+			if(spr = MenuFindNamed("NS_Time"+itoa(p)))
+			{
+				str = GetTimeStr(Time*1000);
+				SetFameText(spr,str,HighlighThis);
+			}
+		}
+	}
+	if(hHideLast)
+	{
+		if(spr = MenuFindNamed("NS_PL"))
+			Action(spr, ACT_SET_INVISIBLE, 1);
+		if(spr = MenuFindNamed("NS_name11"))
+			Action(spr, ACT_SET_INVISIBLE, 1);
+		if(spr = MenuFindNamed("NS_Scores11"))
+			Action(spr, ACT_SET_INVISIBLE, 1);
+		if(spr = MenuFindNamed("NS_Monst11"))
+			Action(spr, ACT_SET_INVISIBLE, 1);
+		if(spr = MenuFindNamed("NS_Time11"))
+			Action(spr, ACT_SET_INVISIBLE, 1);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+ShowFame(int type = -1)
+{
+   	if(Z_DEMO_VER && (type == 2 && !Z_ALLOW_STANDFIRM_INDEMO))
+   	{
+        CreateTip(TIP_NOTINDEMO);
+        return;
+	}
+
+	if(type == -1)
+		type = GetGlobValI("LastHallOfFame",0);
+	else
+		SetGlobValI("LastHallOfFame",type);
+	//
+	giCurHallType = type;
+	//
+	int i;
+	for(i = 0; i < HALL_OF_FAME_TYPES; i++)
+		MenuRelease("maps\\hall"+itoa(i+1)+".men");
+	MenuLoad("maps\\hall"+itoa(giCurHallType+1)+".men");
+	//
+	OutputCurFame(0);
+}
+
+
+//------------------------------------------------------------------------------------------
+//коорд-ты мышки при создании инфо
+static int giHFLastX = 0;
+static int giHFLastY = 0;
+//время создания
+static int giHFCrtTime = 0;
+//------------------------------------------------------------------------------------------
+ShowRecDetails(int iRecNum)
+{
+	int i, spr;
+	if(giCurHallType != 2 && !GetSurvStandFirm(giCurLevSurv))
+		return;
+	//
+	int iHallType = giCurHallType;
+	if(GetSurvStandFirm(giCurLevSurv))
+		iHallType = 2;
+	//
+	gbDetailsShowed = true;
+    giHFLastX = GetInputAction(IA_SCREEN_MOUSE_X);
+    giHFLastY = GetInputAction(IA_SCREEN_MOUSE_Y);
+    //
+	static bool bFirstScreen = true;
+    if(GetSurvStandFirm(giCurLevSurv) && bFirstScreen)
+    {
+    	giHFLastX = -1;
+    	giHFLastY = -1;
+    }
+    bFirstScreen = false;
+    //
+	giHFCrtTime = GetTime();
+	MenuLoad("maps\\firm_stat_detail.men");
+	//
+	int disblgamma = 0;
+	if(spr = MenuFindNamed("RW_5"))
+		disblgamma = Action(spr, ACT_GET_GAMMA);
+	//
+	string str;
+	int cnt = SendCommand(EXT_GetHallData, iHallType, iRecNum, REC_VAR_WPN_CNT);
+	for(i = 0; i < 5; i++)
+	{
+		int Scores = 0;
+		int Monst = 0;
+		if(i < cnt)
+		{
+			Scores = SendCommand(EXT_GetHallData, iHallType, iRecNum, REC_VAR_WPN_DATA + i*2);
+			Monst =SendCommand(EXT_GetHallData, iHallType, iRecNum, REC_VAR_WPN_DATA + i*2+1);
+		}
+		//
+		if(spr = MenuFindNamed("RW_"+itoa(i+1)))
+		{
+			if(Scores == 0)
+				Action(spr, ACT_SET_GAMMA, disblgamma);
+			else
+				Action(spr, ACT_SET_GAMMA, 0);
+		}
+		if(spr = MenuFindNamed("RW_SCOR"+itoa(i+1)))
+		{
+			str = itoa(Scores);
+			Action(spr,ACT_SET_TEXT,&str);
+		}
+		if(spr = MenuFindNamed("RW_MONST"+itoa(i+1)))
+		{
+			str = itoa(Monst);
+			Action(spr,ACT_SET_TEXT,&str);
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+DeleteDetails()
+{
+	gbDetailsShowed = false;
+	MenuRelease("maps\\firm_stat_detail.men");
+}
+
+
+//------------------------------------------------------------------------------------------
+DelDetailIfNeed()
+{
+	if(gbDetailsShowed)
+	{
+		bool bKey = GetKey() || MenuLClick() || GetInputAction(IM_LBUTTONCLICK);
+		//if(bKey)
+		//	Log2("bKey");
+		bool bMoved = false;
+		if(giHFLastX != -1 || giHFLastY != -1)
+		{
+			bMoved = abs(giHFLastX-GetInputAction(IA_SCREEN_MOUSE_X)) > 5
+		        	 || abs(giHFLastY-GetInputAction(IA_SCREEN_MOUSE_Y)) > 5;
+		}
+		//
+		if(giHFLastX == -1 && giHFLastY == -1 &&
+			(GetTime() - giHFCrtTime > 3000 || bKey && (GetTime() - giHFCrtTime > 500)) )
+		{
+		    giHFLastX = GetInputAction(IA_SCREEN_MOUSE_X);
+		    giHFLastY = GetInputAction(IA_SCREEN_MOUSE_Y);
+		}
+		//
+		if( (giHFLastX != -1 || giHFLastY != -1) && (bMoved && GetTime() - giHFCrtTime > 500 || bKey) )
+			DeleteDetails();
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+HallOfFameTact()
+{
+	bool ret = false;
+	if(gbMsgDlg && giMsgDlgType == MD_CLEARHALL)
+	{
+		MessageDlgTact();
+		return ret;
+	}
+	DelTipIfNeed();
+	//
+	if(gbDetailsShowed)
+		DelDetailIfNeed();
+	if(gbDetailsShowed)
+		return ret;
+	//
+	int i;
+	//
+    int b1 = GetInputAction(IM_LBUTTONCLICK) || GetInputAction(IM_RBUTTONCLICK);
+    int b2 = MenuLClick();
+    if( b1 || b2 )
+    {
+        //get screen coordinates of mouse
+        int x = GetInputAction(IA_SCREEN_MOUSE_X);
+        int y = GetInputAction(IA_SCREEN_MOUSE_Y);
+        int btn;
+        //
+		for( i = 0; i < HALL_OF_FAME_TYPES; i++ )
+		{
+			if(btn = MenuFindNamed("NST_TAB" + itoa(i+1)))
+			{
+	            int bX = ToScreenX( GetX(btn) );
+    	        int bY = ToScreenY( GetY(btn), GetZ(btn) );
+	            if( x >= bX - 85 && x <= bX + 85 && y >= bY - 15 && y <= bY + 15 )
+	            {
+	            	ShowFame(i);
+					break;
+	            }
+			}
+		}
+        //
+		for( i = 0; i < 10; i++ )
+		{
+			if(btn = MenuFindNamed("NS_name" + itoa(i+1)))
+			{
+	            int bX = ToScreenX( GetX(btn) );
+    	        int bY = ToScreenY( GetY(btn), GetZ(btn) );
+	            if( x >= bX - 0 && x <= bX + 470 && y >= bY - 12 && y <= bY + 12 )
+	            {
+	            	ShowRecDetails(i);
+					break;
+	            }
+			}
+		}
+    }
+	//
+	if( b2 && b2 == MenuFindNamed("NBTN_OK") || GetKey() == VK_ESCAPE )
+		ret = true;
+	//
+	if( b2 && b2 == MenuFindNamed("NBTN_CLEAR") )
+		ShowMessageDlg(MD_CLEARHALL, "Confirm_ClearRecords");
+	//
+	if( b2 && b2 == MenuFindNamed("NBTN_SEND_ONLINE") )
+	{
+	   	if(Z_DEMO_VER)
+   	    	CreateTip(TIP_NOTINDEMO);
+	   	else
+	   	{
+            if ( !CreateScoresHtml(giCurHallType) )
+                if ( Exec(SaveFolder() + "send\\send.html") )
+           	    	CreateTip(TIP_CHECK_ERR);
+	   	}
+	}
+	//
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+ClearCurHall()
+{
+	SendCommand(EXT_ClearHallData, giCurHallType);
+	ShowFame(giCurHallType);
+}
+
+
+//------------------------------------------------------------------------------------------
+AddCurrentRecord()
+{
+	int i;
+	if(Z_SAW_DEMO_VER)
+		SendCommandC(EXT_AddHallData, g_SawNameText);
+	else
+		SendCommandC(EXT_AddHallData, GetCurUserName());
+	//
+	int iGameType = 0;
+	int LevNum = giCurLevCmpgn-1;//для текущего уровня сами приплюсуем
+    if(g_iSurviveMode)
+    {
+   		LevNum = giCurLevSurv-1;//для текущего уровня сами приплюсуем
+    	if(giCurLevSurv == SURV_LEV_STANDFIRM)
+    		iGameType = 2;
+		else
+    	if(giCurLevSurv == SURV_LEV_GUNSTAND)
+    		iGameType = 3;
+		else
+	    	iGameType = 1;
+	}
+	//
+	int Score = SendCommand(EXT_GETSKILL, HeroID[giCurArmy], RPGHERO_EXP );
+	if(Z_SAW_DEMO_VER)
+		Score = g_iSawScoreSend;
+	int Monst = CurStatData[ VSTAT_MMONSTERSKILLED ];
+	//
+	int Time = 0;
+	if(giCurLevSurv != SURV_LEV_STANDFIRM && giCurLevSurv != SURV_LEV_GUNSTAND)
+	{
+	    LoadFullStat(LevNum);
+	    Time = Time + OldStatData[VSTAT_MTIME];
+	    Monst = Monst + OldStatData[VSTAT_MMONSTERSKILLED];
+	}
+	Time = (Time + GetTime() - InitStatData[ VSTAT_MTIME ])/1000;
+	//
+	SendCommand(EXT_AddHallData, 0, Score);
+	SendCommand(EXT_AddHallData, 1, Monst, Time);
+	//теперь добавляем оружие
+	for(i = 0; i < MAX_SFIRM_WPN_CNT; i++)
+	{
+		if(gWpnScore[i] != 0)
+			SendCommand(EXT_AddHallData, 2, gWpnScore[i], gWpnMonst[i]);
+	}
+	//
+	bool bCheater1 = SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_Cheater);
+	bool bCheater2 = SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_Cheater2);
+#ifdef Z_GUN_STAND
+	bool bCheater = bCheater1;
+#else
+	bool bCheater = (bCheater1 || bCheater2);
+#endif
+	if(Z_SAW_DEMO_VER)
+		bCheater = bCheater1;
+	//
+	if(bCheater && Z_DEBUG)
+	{
+		Log2("bCheater - " + itoa(bCheater1) + " - " + itoa(bCheater2));
+	}
+	
+	//
+	SendCommand(EXT_AddHallData, 3, iGameType, bCheater);	//завершаем добавление
+
+	//
+	//для подсветки последнего рекорда для survive-standfirm
+	if(Z_SAW_DEMO_VER)
+		SetGlobValS("LastRecName", g_SawNameText );
+	else
+		SetGlobValS("LastRecName", GetCurUserName() );
+	SetGlobValI("LastRecScores", Score);
+	SetGlobValI("LastRecMonst", Monst);
+	SetGlobValI("LastRecTime", Time);
+}
+
+
+//------------------------------------------------------------------------------------------
+GetFirstNonCheater(int iHallType)
+{
+	int ret = -1;
+	//
+	int cnt = SendCommand(EXT_GetHallRecCnt, iHallType);
+	int i;
+	for(i = 0; i < cnt; i++)
+	{
+		bool bCheater = SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_CHEATER);
+		if(!bCheater)
+		{
+			ret = i;
+			break;
+		}
+	}
+	//
+	return ret;
+}
+

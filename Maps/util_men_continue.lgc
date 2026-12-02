@@ -1,0 +1,259 @@
+#define UTIL_MEN_CONTINUE_H 1
+//------------------------------------------------------------------------------------------
+//  @brief
+//        менюшка для продожения игры
+//
+
+//  2006Mar15 аффтар-чудак: Zmanovsky Peter.
+//				ПРЕВЕД, МЕДВЕД!
+//  (C) 2006    Sigma-Team
+//------------------------------------------------------------------------------------------
+
+static int giFirstItem = 0;
+static int giSelItem = 0;
+
+static int CM_GammaCur = 0;
+static int CM_GammaOld = 0;
+static int CM_GammaNew = 0;
+static int CM_GammaContBtn = 0;
+
+//количество уровней в списке
+#define CM_LIST_CNT					5
+#define CM_LEV_NUM					MAX_LEVEL-1		//15
+
+
+//------------------------------------------------------------------------------------------
+CM_GetSelLevel()
+{
+	int iCurProf = SendCommand(EXT_GetCurProf);
+	int iMaxLevNum = SendCommand(EXT_GetMaxLevNum, iCurProf, 0);
+	//
+	int ret = giSelItem + 1;
+	if(ret > iMaxLevNum)
+		ret = 0;
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+RedrawMenContinue(bool bInit)
+{
+	int iCurProf = SendCommand(EXT_GetCurProf);
+	int iMaxLevNum = SendCommand(EXT_GetMaxLevNum, iCurProf, 0);
+	//
+	if( Z_DEMO_VER && iMaxLevNum > Z_DEMO_MAXLEV )
+		iMaxLevNum = Z_DEMO_MAXLEV;
+	//
+	if(bInit)
+	{
+		int LevelText = MenuFindNamed("NGAME_LEVNUM");
+		if(LevelText)
+		{
+			int val = iMaxLevNum - (Z_FIRST_LEVEL_NUM-1);
+			if(val > CM_LEV_NUM)
+				val = CM_LEV_NUM;
+			//
+			string str = Printf("%02d",val);
+			Action( LevelText, ACT_SET_TEXT, &str );
+		}
+		//
+		int spr;
+		if(spr = MenuFindNamed("CM_M02"))
+			CM_GammaCur = Action(spr, ACT_GET_GAMMA);
+		if(spr = MenuFindNamed("CM_M01"))
+			CM_GammaOld = Action(spr, ACT_GET_GAMMA);
+		if(spr = MenuFindNamed("CM_M03"))
+			CM_GammaNew = Action(spr, ACT_GET_GAMMA);
+		if(spr = MenuFindNamed("CM_BTN_CONTINUE"))
+			CM_GammaContBtn = Action(spr, ACT_GET_GAMMA);
+	}
+	//
+	int i;
+	int iFrameY = 0;
+	for(i = 0; i < CM_LIST_CNT; i++)
+	{
+		int LevNum = giFirstItem + i+1;
+		//
+		int text = MenuFindNamed("CM_M0"+itoa(i+1));
+		if(text)
+		{
+			string str = GetString("menu","Mission_c")+" "+Printf("%02d",LevNum-(Z_FIRST_LEVEL_NUM-1));
+			Action(text,ACT_SET_TEXT,&str);
+			//
+			int gamma = CM_GammaCur;
+			if(LevNum < iMaxLevNum)
+				gamma = CM_GammaOld;
+			if(LevNum > iMaxLevNum)
+				gamma = CM_GammaNew;
+			Action(text, ACT_SET_GAMMA, gamma);
+		}
+
+		//находим кнопку показа статистики и устанавливаем её невидимость
+		int btn = MenuFindNamed("CM_INFOBTN0"+itoa(i+1));
+		if(btn)
+		{
+			//int vivible = HaveStatForLev(LevNum);//(LevNum < iMaxLevNum);
+			//*zm2009Mar04 - непонятно, почему так было, видимо была затычка, кот. перестала работать
+			int vivible = (LevNum < iMaxLevNum);
+			Action( btn, ACT_SET_INVISIBLE, !vivible );
+			if(!vivible)
+				Action(btn, ACT_CHANGE_ANIMATION, ANI_MENUDISABLE);
+			else
+			{
+				if(GetAnimation(btn) == ANI_MENUDISABLE)
+					Action(btn, ACT_CHANGE_ANIMATION, ANI_MENUSTAND);
+			}
+		}
+		//
+		if(LevNum-1 == giSelItem)
+			iFrameY = GetY(text)-GetZ(text);
+	}
+	//
+	//int btnName = MenuFindNamed( "CM_BTN_CONTINUE" );
+	int btnCont = FindNearestSprite(GETSPRITE_VID(817), 0, 0, 10000);
+	btnCont = FindNearestSprite(GETSPRITE_VID(817), GetX(btnCont) + 200, GetY(btnCont)-GetZ(btnCont), 10000);
+	if(btnCont)//btnName)
+	{
+		/*string str = "Continue";
+		if(giSelItem + 1 < iMaxLevNum)
+			str = "RestartL";
+		str = GetString("menu", str);
+		Action(btnName,ACT_SET_TEXT,&str);
+		//
+		int gamma = 0;
+		if(giSelItem + 1 > iMaxLevNum)
+			gamma = CM_GammaContBtn;
+		Action(btnName, ACT_SET_GAMMA, gamma);*/
+		int dirr = 0;
+		if(giSelItem + 1 < iMaxLevNum)
+			dirr = 4;
+		else
+			dirr = 3;
+		dirr = SendCommand(EXT_GETABSDIR, GetVid(btnCont), dirr);
+		Action(btnCont, ACT_CHANGE_DIRECTION, dirr);
+	}
+	
+	//
+	int frame = MenuFind(725);
+	if(frame)
+	{
+		Action(frame, ACT_CHANGE_COOR, GetX(frame), iFrameY + GetZ(frame) + 0, GetZ(frame) );
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+ContinueMenTact(bool bInit)
+{
+	int btn = MenuLClick();
+	//
+	if(giStatShownType == STT_REPLAY)
+	{
+		StatScreenTact();
+		if( btn && btn == MenuFindNamed( "INV_BTN_CLOSE" ) || GetKey() != 0
+			||  abs(GetInputAction(IA_SCREEN_MOUSE_X)-giStatMouseX ) +
+				abs(GetInputAction(IA_SCREEN_MOUSE_Y)-giStatMouseY ) >= 10
+			||
+			GetInputAction(IM_LBUTTONUP) )
+		{
+			ToggleStatScr(STT_REPLAY);
+		}
+		return;
+	}
+
+	//
+	int iCurProf = SendCommand(EXT_GetCurProf);
+	int iMaxLevNum = SendCommand(EXT_GetMaxLevNum, iCurProf, 0);
+	if(iMaxLevNum > CM_LEV_NUM)//*zm2006Mar28 - когда проходишь 15-ый уровень, то iMaxLevNum == 16
+		iMaxLevNum = CM_LEV_NUM;//просто comment: zm2006Jun21 - неправда, теперь win не делается. да и вообще не делался
+	//
+	if( Z_DEMO_VER && iMaxLevNum > Z_DEMO_MAXLEV )
+		iMaxLevNum = Z_DEMO_MAXLEV;
+	//
+	int iMaxFirstItem = iMaxLevNum - 2;
+	if(iMaxFirstItem<Z_FIRST_LEVEL_NUM-1)
+		iMaxFirstItem = Z_FIRST_LEVEL_NUM-1;
+	if(iMaxFirstItem > CM_LEV_NUM - 5)
+		iMaxFirstItem = CM_LEV_NUM - 5;
+
+	//
+	if(bInit)
+	{
+		giSelItem = iMaxLevNum-1;
+		if(giSelItem<(Z_FIRST_LEVEL_NUM-1))
+			giSelItem = (Z_FIRST_LEVEL_NUM-1);
+		giFirstItem = giSelItem - 2;
+		if(giFirstItem<(Z_FIRST_LEVEL_NUM-1))
+			giFirstItem = (Z_FIRST_LEVEL_NUM-1);
+		if(giFirstItem>iMaxFirstItem)
+			giFirstItem = iMaxFirstItem;
+	}
+	//
+	if(GetInputAction(IM_MOUSEWHEELDOWN) || GetKey() == VK_DOWN || btn && btn==MenuFindNamed("CM_BTNDOWN"))
+	{
+		if(giSelItem < iMaxLevNum-1)
+		{
+			giSelItem++;
+			if(giSelItem >= giFirstItem + CM_LIST_CNT)
+				giFirstItem++;
+		}
+		else
+		if(giFirstItem <= giSelItem - 3 )
+			giFirstItem++;
+		if(giFirstItem>iMaxFirstItem)
+			giFirstItem = iMaxFirstItem;
+	}
+	else
+	if(GetInputAction(IM_MOUSEWHEELUP) || GetKey() == VK_UP || btn && btn==MenuFindNamed("CM_BTNUP"))
+	{
+		if(giSelItem > (Z_FIRST_LEVEL_NUM-1))
+			giSelItem--;
+		if(giSelItem < giFirstItem)
+			giFirstItem--;
+	}
+	else
+	if(GetKey() == VK_PRIOR)
+	{
+	}
+	else
+	if(GetKey() == VK_NEXT)
+	{
+	}
+	//
+	if( GetInputAction(IM_LBUTTONCLICK) || MenuLClick())
+	{
+		//пытаемся выделить уровень
+		int y = GetInputAction(IA_SCREEN_MOUSE_Y);
+		int i;
+		int sel = -1;
+		for( i = 1; i <= CM_LIST_CNT; i++ )
+		{
+			int text = MenuFindNamed("CM_M0"+itoa(i));
+			if(text && abs(y-ToScreenY(GetY(text), GetZ(text))+0) < 15)
+			{
+				sel = i;
+				break;
+			}
+		}
+		//
+		if(sel >= 0)
+		{
+			giSelItem =  giFirstItem + sel - 1;
+			if(giSelItem >= iMaxLevNum-1)
+				giSelItem = iMaxLevNum-1;
+		}
+	}
+	//
+	if(btn)
+	{
+		int i;
+		for( i = 1; i <= CM_LEV_NUM; i++)
+		if(btn == MenuFindNamed( "CM_INFOBTN"+Printf("%02d",i) ))
+		{
+			ToggleStatScr(STT_REPLAY, i+giFirstItem);
+		}
+	}
+	//
+	RedrawMenContinue(bInit);
+}
+

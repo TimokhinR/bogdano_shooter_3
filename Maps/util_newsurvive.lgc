@@ -1,0 +1,769 @@
+#define  UTIL_NEWSURVIVE_H aaa
+//----------------------------------------------------------------------------
+//  @brief
+//              new survive
+
+//  @ingroup
+    
+//  2008May20 created. Zmanovsky Peter.
+//  (C) 2008    Sigma-Team
+//-----------------------------------------------------------------------------
+
+#ifndef CONST_GUNSTAND_H
+    #include "maps\const_gunstand.lgc"
+#endif
+
+
+static int giGSCurUpd = -1;
+//
+static int g_Rocket = 0;
+//
+static int g_iCurWaveNum = 0;
+static int g_iCurWaveSpr = 0;
+//
+static int aGSSkills[4] = {0, 0, 0, 0};
+//
+#define MAX_SOLD_POS       40
+static int gaSoldPosX[MAX_SOLD_POS];
+static int gaSoldPosY[MAX_SOLD_POS];
+static int gaSoldDir[MAX_SOLD_POS];
+static int giSoldPosCnt = 0;
+//
+#define MAX_GUN_POS       40
+static int gaGunPosX[MAX_GUN_POS];
+static int gaGunPosY[MAX_GUN_POS];
+static int gaGunPosZ[MAX_GUN_POS];
+static int gaGunDir[MAX_GUN_POS];
+static int giGunPosCnt = 0;
+//
+static int gaGuns[MAX_GUN_POS];
+static int giGunsCnt = 0;
+
+
+//------------------------------------------------------------------------------------------
+UpgradeSkill();
+SetFenceUpgrade();
+
+//------------------------------------------------------------------------------------------
+SetWpnUpgrade()
+{
+        int val = aGSSkills[0];
+        if(val < 0) val = 0;
+        if(val > 3) val = 3;
+        //
+        int iVid = 3868;
+        if(val == 1) iVid = 3869;
+        if(val == 2) iVid = 3870;
+        if(val == 3) iVid = 3871;
+        //
+        SetVidData(3864, VID_MAXHP0, GS_GUN_MAXHP[val]);
+        //
+        if(GetVidData(3864, VID_LINK) != 3872)
+        {
+                SetVidData(3864, VID_LINK, 3872);
+                //
+                int x = GetX(Flagman(0));
+                int y = GetY(Flagman(0));
+                int z = GetZ(Flagman(0));
+                int dir = GetDirection(Flagman(0));
+                Destroy(Flagman(0));
+                int spr = CreateSprite(3864, x, y, z, dir);
+                SetFlagman(0, spr);
+                Action(spr, ACT_SET_ARMY, 0);
+        }
+        //
+        SetVidData(3872, VID_COPY_VID, iVid);
+        //
+        SetVidData(3861, VID_DAMAGE_MIN, GS_GUN_DAMAGE[val]);
+        SetVidData(3861, VID_DAMAGE_MAX, GS_GUN_DAMAGE[val]);
+        SetVidData(3861, VID_DEATHRANGE, GS_GUN_DMGRADIUS[val]);
+        //
+        SetVidData(3872, VID_RELOAD_TIME, GS_GUN_RELOAD[val]);
+    SetVidData(3872, VID_RELOAD_TIME_IN_VOLLEY, GS_GUN_RELOAD[val]);
+        //
+    int unit;
+        for( unit = FirstUnit( U_UNIT ); unit; unit = NextUnit() )
+    {
+        if(GetVid(unit) == 3864)
+        {
+                int hp = GetVidData(3864, VID_MAXHP0);
+                Action(unit, ACT_SET_HP, hp);
+        }
+        }
+}
+
+//------------------------------------------------------------------------------------------
+SetRocketUpgrade()
+{
+        int val = aGSSkills[1];
+        if(val < 0) val = 0;
+        if(val > 3) val = 3;
+        //
+        int iVid = 3135;
+        if(val == 3)
+                iVid = 214;
+        //
+        SetVidData(iVid, VID_DAMAGE_MIN, GS_ROCKET_DAMAGE[val]);
+        SetVidData(iVid, VID_DAMAGE_MAX, GS_ROCKET_DAMAGE[val]);
+        SetVidData(iVid, VID_DEATHRANGE, GS_ROCKET_DMGRADIUS[val]);
+        //
+        SetVidData(3867, VID_CHILD + ANI_FIGHT, iVid);
+        SetVidData(3867, VID_RELOAD_TIME, GS_ROCKET_RELOAD[val]);
+    SetVidData(3867, VID_RELOAD_TIME_IN_VOLLEY, GS_ROCKET_RELOAD[val]);
+}
+
+
+//------------------------------------------------------------------------------------------
+RotateRocket()
+{
+        if(!g_Rocket || !Flagman(0))
+                return;
+
+        int link = Action(Flagman(0), ACT_GET_LINK);
+        if(!link)
+                return;
+
+        //int dir = GetDirection(link);
+        int dir = DirectionTo(Flagman(0), GetInputAction(IA_MOUSE_X), GetInputAction(IA_MOUSE_Y));
+        Action(g_Rocket, ACT_CHANGE_DIRECTION, dir);
+}
+
+
+//------------------------------------------------------------------------------------------
+CreateRocketIfNeed()
+{
+        if(aGSSkills[1] == 0)
+        {
+                if(g_Rocket)
+                        Destroy(g_Rocket);
+                g_Rocket = 0;
+                return;
+        }
+        //
+        if(g_Rocket || !Flagman(0))
+                return;
+        //
+        g_Rocket = CreateSprite(3867, GetX(Flagman(0)), GetY(Flagman(0)), GetZ(Flagman(0)) + ROCKET_LINK_Z);
+        Action(g_Rocket, ACT_SET_ARMY, 0);
+        RotateRocket();
+}
+
+
+//------------------------------------------------------------------------------------------
+/*ProcessMonstVid(int iVid)
+{
+        int val = GetVidData(iVid, VID_SPEED);
+        val = val * MAX_SPEED_PERCENT / 100;
+        if(val == 0)
+                val = 1;
+        SetVidData(iVid, VID_SPEED, val);
+        //Log2("VID_SPEED = " + itoa(val));
+        //
+        val = GetVidData(iVid, VID_BATTLERANGE);
+        if(val >= BATTLERANGE_MAX)
+        {
+                val = val * BATTLERANGE_PERCENT / 100;
+                SetVidData(iVid, VID_BATTLERANGE, val);
+        }
+}*/
+
+
+//------------------------------------------------------------------------------------------
+InitNewSurvive()
+{
+        giGSCurUpd = -1;
+        SetWpnUpgrade();
+        SetRocketUpgrade();
+        SetFenceUpgrade();
+        CreateRocketIfNeed();
+        //
+        SetPlayerControl(0, PLAYERCONTROL_NO_MOVE);
+        //
+        giSoldPosCnt = 0;
+        giGunPosCnt = 0;
+    int unit;
+        for( unit = FirstUnit( U_UNIT ); unit; unit = NextUnit() )
+    {
+        if(GetVid(unit) >= 3105 && GetVid(unit) <= 3108)
+                Action(unit, ACT_SET_ARMY, 0);
+                //
+                if(GetVid(unit) == 3130)
+                {
+                        if(giSoldPosCnt < MAX_SOLD_POS)
+                        {
+                                gaSoldPosX[giSoldPosCnt] = GetX(unit);
+                                gaSoldPosY[giSoldPosCnt] = GetY(unit);
+                                gaSoldDir[giSoldPosCnt] = GetDirection(unit);
+                                giSoldPosCnt++;
+                        }
+                        Destroy(unit);
+                }
+                //
+                if(GetVid(unit) == 3141)
+                {
+                        if(giGunPosCnt < MAX_GUN_POS)
+                        {
+                                gaGunPosX[giGunPosCnt] = GetX(unit);
+                                gaGunPosY[giGunPosCnt] = GetY(unit);
+                                gaGunPosZ[giGunPosCnt] = GetZ(unit);
+                                gaGunDir[giGunPosCnt] = GetDirection(unit);
+                                giGunPosCnt++;
+                        }
+                        Destroy(unit);
+                }
+        }
+        // wit сделал так т.к. не знаю как вернуть предыдущие зачения после GUN_STAND игры
+    if ( GetVidData(3812, VID_BATTLERANGE) > 350 )//стоит 550
+    {
+        SetVidData(3785, VID_BATTLERANGE, GetVidData(3785, VID_BATTLERANGE)/2);
+        SetVidData(3786, VID_BATTLERANGE, GetVidData(3786, VID_BATTLERANGE)/2);
+        SetVidData(3812, VID_BATTLERANGE, GetVidData(3812, VID_BATTLERANGE)/2);
+        SetVidData(3839, VID_BATTLERANGE, GetVidData(3839, VID_BATTLERANGE)/2);
+        SetVidData(3962, VID_BATTLERANGE, GetVidData(3962, VID_BATTLERANGE)/3);
+    }
+/*      int i;
+        for( i = 0; i < sizeof(MonstersVid)/4; i++ )
+                ProcessMonstVid(MonstersVid[i]);
+        for( i = 0; i < sizeof(MonsterParentsVid)/4; i++ )
+                ProcessMonstVid(MonsterParentsVid[i]);*/
+        //
+        //установить цвета солдату
+        int color = (SOLD_COLOR_R<<16)+(SOLD_COLOR_G<<8)+SOLD_COLOR_B;
+        SetVidData(3131, VID_RECOLORUNIT, color);
+        SetVidData(3132, VID_RECOLORUNIT, color);
+        //
+        //у 1860 убираем 2-ую фазу
+        //SetVidData(1860, VID_CHILD + ANI_DEATH, 1862);
+        //SetVidData(1860, VID_CHILD + ANI_DEATH2, 1862);
+        //SetVidData(1850, VID_CHILD + ANI_DEATH, 1854);
+        //SetVidData(1850, VID_CHILD + ANI_DEATH2, 1854);
+}
+
+
+//------------------------------------------------------------------------------------------
+ShowNSMen(bool bShow)
+{
+        if(bShow == g_bGSShown)
+                return;
+        //
+        g_bGSShown = bShow;
+        if(bShow)
+        {
+                MenuLoad("maps\\gunstand_upgrade.men");
+                Pause(1);
+                SetScrollType(SCROLL_NONE);
+                giGSCurUpd = -1;
+        }
+        else
+        {
+                MenuRelease("maps\\gunstand_upgrade.men");
+                Pause(0);
+                SetScrollType(SCROLL_TO_FLAGMAN_WITH_DIRECTION);
+                //SetScrollType(SCROLL_FROM_BORDER);
+        }
+}
+
+
+//------------------------------------------------------------------------------------------
+ReCreateFence()
+{
+        //заводим массив, т.к. будем создавать/удалять спрайты
+        int arr[200];
+        int n = 0;
+    int unit;
+        for( unit = FirstUnit( U_UNIT | U_AVIA ); unit; unit = NextUnit() )
+    {
+        if(GetVid(unit) >= 3105 && GetVid(unit) <= 3108 || GetVid(unit) == 3142  || GetVid(unit) == 3146)
+        {
+                arr[n] = unit;
+                n++;
+                }
+                //
+                if(GetVid(unit) == 3141)
+                        Action(unit, ACT_SET_HP, GetVidData(3141, VID_MAXHP));
+        }
+        //
+        int i;
+        for(i = 0; i < n; i++)
+        {
+                int x = GetX(arr[i]); int y = GetY(arr[i]); int z = GetZ(arr[i]);
+                int dir = GetDirection(arr[i]);
+                //
+                int newVid = 3105;
+                if(GetVid(arr[i]) == 3142 || GetVid(arr[i]) == 3146)
+                        newVid = 3141;
+                Destroy(arr[i]);
+                //
+                int spr;
+                while((spr = CanPlace(newVid, x, y, z)) && (GetVid(spr) != -1))
+                        Destroy(spr);
+                //
+                spr = CreateSprite(newVid, x, y, z, dir);
+                Action(spr, ACT_SET_ARMY, 0);
+        }
+        //
+        if(aGSSkills[2] == 1 || aGSSkills[2] == 2)
+                CreateGSGun();
+        if(aGSSkills[2] == 3)
+        {
+                CreateGSGun();
+                CreateGSGun();
+        }
+}
+
+
+//------------------------------------------------------------------------------------------
+SetFenceUpgrade()
+{
+        int vid;
+        //увеличиваем maxhp заборам
+        for(vid = 3105; vid < 3108; vid++)
+        {
+        SetVidData(vid, VID_HP_COEFF0, GS_FENCE_HP_COEFF[aGSSkills[2]]);
+        }
+        //
+        SetVidData(3145, VID_DAMAGE_MIN, GS_FENCE_GUNS_DAMAGE[aGSSkills[2]]);
+        SetVidData(3145, VID_DAMAGE_MAX, GS_FENCE_GUNS_DAMAGE[aGSSkills[2]]);
+}
+
+
+//------------------------------------------------------------------------------------------
+FindGSGuns()
+{
+        giGunsCnt = 0;
+    int unit;
+        for( unit = FirstUnit( U_UNIT ); unit; unit = NextUnit() )
+    {
+                if(GetVid(unit) == 3141 || GetVid(unit) == 3142)
+                {
+                        gaGuns[giGunsCnt] = unit;
+                        giGunsCnt++;
+                }
+        }
+}
+
+
+//------------------------------------------------------------------------------------------
+CreateGSGun()
+{
+        int i;
+        //пробуем создать в расставленных точках, 10 попыток
+        int tt = 20;
+        while(tt > 0)
+        {
+                if(giGunPosCnt > 0)
+                {
+                        i = Random2(giGunPosCnt-1);
+                        int x = gaGunPosX[i];
+                        int y = gaGunPosY[i];
+                        int z = gaGunPosZ[i];
+                        //
+                        int buf = 0;
+                        int tt2 = 10;
+                        while( (buf = CanPlace(3141, x, y, z)) && tt2 >= 0)
+                        {
+                                //Log2("CanPlace " + itoa(GetVid(buf)) + ", " + itoa(GetX(buf)) + ", "+ itoa(GetY(buf)));
+                                if(GetVid(buf) == 3141 || GetVid(buf) == -1)    //-1 - Земля
+                                        break;
+                                //
+                                Destroy(buf);
+                                buf = 0;
+                                tt2--;
+                        }
+                        //
+                        if(!buf || GetVid(buf) == -1)
+                        {
+                                int spr = CreateSprite(3141, x, y, z, gaGunDir[i]);
+                                Action(spr, ACT_SET_ARMY, 0);
+                                //
+                                gaGunPosX[i] = gaGunPosX[giGunPosCnt-1];
+                                gaGunPosY[i] = gaGunPosY[giGunPosCnt-1];
+                                giGunPosCnt--;
+                                //
+                                FindGSGuns();
+                                return;
+                        }
+                }
+                tt--;
+        }
+}
+
+
+//------------------------------------------------------------------------------------------
+ControlGSGun(int unit)
+{
+        if(!unit)
+                return;
+
+        int link = Action(unit, ACT_GET_LINK);
+        if(!link)
+                return;
+
+        int dir = DirectionTo(unit, GetInputAction(IA_MOUSE_X), GetInputAction(IA_MOUSE_Y));
+        Action(link, ACT_CHANGE_DIRECTION, dir);
+        //
+        if(GetInputAction(IA_ATTACK_COORD))
+        {
+            int x = GetInputAction(IA_MOUSE_X);
+            int y = GetInputAction(IA_MOUSE_Y);
+                Action(unit, ACT_COOR_ATTACK, x, y, 0);
+        }
+}
+
+
+//------------------------------------------------------------------------------------------
+CreateSoldier(int vid)
+{
+        int i;
+        int z = GetZ(Flagman(0));
+        //пробуем создать в расставленных точках, 20 попыток
+        int tt = 20;
+        while(tt > 0)
+        {
+                if(giSoldPosCnt > 0)
+                {
+                        i = Random2(giSoldPosCnt-1);
+                        int x = gaSoldPosX[i];
+                        int y = gaSoldPosY[i];
+                        if(x > 0 && y > 0 && !CanPlace(vid, x, y, z))
+                        {
+                                int spr = CreateSprite(vid, x, y, z, gaSoldDir[i]);
+                                Action(spr, ACT_SET_ARMY, 0);
+                                gaSoldPosX[i] = 0;
+                                gaSoldPosY[i] = 0;
+                                return;
+                        }
+                }
+                tt--;
+        }
+        //
+        tt = 20;        //20 попыток родить солдата
+        while(tt > 0)
+        {
+                int k = 1;
+                if(Random2(1))
+                        k = -1;
+                int k2 = 1;
+                if(Random2(1))
+                        k2 = -1;
+                //
+                int dmax = 185;
+                int dmin = 50;
+                int x = GetX(Flagman(0)) + (dmin + Random2(dmax-dmin)) * k;
+                int y = GetY(Flagman(0)) + (dmin + Random2(dmax-dmin)) * k2;
+                if( SizeTo(Flagman(0), x, y) <= dmax && !CanPlace(vid, x, y, z))
+                {
+                        int spr = CreateSprite(vid, x, y, z);
+                        Action(spr, ACT_SET_ARMY, 0);
+                        return;
+                }
+                //
+                tt--;
+        }
+}
+
+
+//------------------------------------------------------------------------------------------
+SetSoldierUpgrade()
+{
+        if(!Flagman(0))
+                return;
+        //
+        int val = aGSSkills[3];
+        if(val < 0) val = 0;
+        if(val > 3) val = 3;
+        //
+        int vid = 0;
+        int num = 1;
+        if(val == 1)
+                vid = 3130;
+        if(val == 2)
+        {
+                vid = 3130;
+                num = 3;
+        }
+        if(val == 3)
+        {
+                vid = 3131;
+                num = 0;
+        }
+        //
+        int i;
+        if(vid > 0)
+        {
+                for(i = 0; i < num; i++)
+                        CreateSoldier(vid);
+        }
+        //
+        SetVidData(1402, VID_DAMAGE_MIN, GS_SOLDIER_DAMAGE[val]);
+        SetVidData(1402, VID_DAMAGE_MAX, GS_SOLDIER_DAMAGE[val]);
+        SetVidData(3134, VID_DAMAGE_MIN, GS_SOLDIER2_DAMAGE[val]);
+        SetVidData(3134, VID_DAMAGE_MAX, GS_SOLDIER2_DAMAGE[val]);
+        //
+        int arr[10];
+        int n = 0;
+        //
+    int unit;
+        for( unit = FirstUnit( U_UNIT ); unit; unit = NextUnit() )
+    {
+                if(GetVid(unit) == 3130 || GetVid(unit) == 3131)
+                        Action(unit, ACT_SET_HP, GetVidData(GetVid(unit), VID_MAXHP));
+                //
+                if(val == 3 && GetVid(unit) == 3130)
+                {
+                        arr[n] = unit;
+                        n++;
+                }
+        }
+        //
+        for(i = 0; i < n; i++)
+        {
+                int x = GetX(arr[i]);
+                int y = GetY(arr[i]);
+                int z = GetZ(arr[i]);
+                int dir = GetDirection(arr[i]);
+                Destroy(arr[i]);
+                //
+                int spr;
+                while(spr = CanPlace(3131, x, y, z))
+                        Destroy(spr);
+                //
+                spr = CreateSprite(3131, x, y, z, dir);
+                Action(spr, ACT_SET_ARMY, 0);
+        }
+}
+
+
+//------------------------------------------------------------------------------------------
+UpgradeSkill()
+{
+        if(giGSCurUpd < 0 || giGSCurUpd >= 4)
+                return;
+        //
+        aGSSkills[giGSCurUpd]++;
+        //
+        if(giGSCurUpd == 0)
+                SetWpnUpgrade();
+        if(giGSCurUpd == 1)
+                SetRocketUpgrade();
+        if(giGSCurUpd == 2)
+        {
+                ReCreateFence();
+                SetFenceUpgrade();
+        }
+        if(giGSCurUpd == 3)
+                SetSoldierUpgrade();
+}
+
+
+//------------------------------------------------------------------------------------------
+CanGSClose()
+{
+        return (giGSCurUpd != -1) || (aGSSkills[0] >= 3 && aGSSkills[1] >= 3 && aGSSkills[2] >= 3 && aGSSkills[3] >= 3);
+}
+
+
+//------------------------------------------------------------------------------------------
+ControlNSMen()
+{
+        if(!g_bGSShown)
+                return;
+        //
+        int i;
+        //
+        if(MenuLClick() && GetVid(MenuLClick()) == 718 && CanGSClose())
+        {
+                UpgradeSkill();
+                ShowNSMen(false);
+                RemoveInputAction(IA_ATTACK_COORD);
+        CurExpSprite_GoalDir = -2;
+        SetCursor(CURSOR_ATTACK);
+                return;
+        }
+        //
+        if(MenuLClick() && GetVid(MenuLClick()) == 3110 && aGSSkills[0] < 3)
+                giGSCurUpd = 0;
+        if(MenuLClick() && GetVid(MenuLClick()) == 3111 && aGSSkills[1] < 3)
+                giGSCurUpd = 1;
+        if(MenuLClick() && GetVid(MenuLClick()) == 3112 && aGSSkills[2] < 3)
+                giGSCurUpd = 2;
+        if(MenuLClick() && GetVid(MenuLClick()) == 3113 && aGSSkills[3] < 3)
+                giGSCurUpd = 3;
+        //
+        /*int aa[4];
+        for(i = 0; i < 4; i++)
+                aa[i] = aGSSkills[i];
+        if(giGSCurUpd >= 0 && giGSCurUpd < 4)
+                aa[giGSCurUpd]++;*/
+        //
+        for(i = 0; i < 4; i++)
+        {
+                int spr = FindNearestSprite(GETSPRITE_VID(3110+i), 0, 0, 1000000);
+                if(spr)
+                {
+                        int dir = SendCommand(EXT_GETABSDIR, 3110+i, aGSSkills[i]);
+                        Action(spr, ACT_CHANGE_DIRECTION, dir);
+                        if(aGSSkills[i] >= 3)
+                                Action(spr, 10);
+                        else
+                        if(giGSCurUpd == i)
+                                Action(spr, 6);
+                        else
+                                Action(spr, ANI_MENUSTAND);
+                }
+        }
+}
+
+
+//------------------------------------------------------------------------------------------
+GS_KillAllMonst()
+{
+        g_bGS_KillAllMonst = true;
+        //
+        for(int unit = FirstUnit(U_UNIT, 1); unit; unit = NextUnit())
+        {
+                if ( GetVidData(GetVid(unit), VID_CHILD + ANI_DEATH2) )
+                        Action(unit, ANI_DEATH2);
+                else
+                        Action(unit, ANI_DEATH);
+        }
+}
+
+
+//------------------------------------------------------------------------------------------
+ControlFantomPeriod()
+{
+        if(IsPaused())
+                return;
+
+        static int giFantomPeriodBeginTime = 0;
+        static int iGS_Fantom_State = 0;
+        static int prevGunStandTimeShift = 0;
+        static int giExplodeTime = 0;
+        //
+        //
+        if(!gbFantomPeriod)
+        {
+                bool bLastPeriod = SendCommand( EXT_GETPERIODLENGTH, iGameTimeSec+giGunStandTimeShift, 7);
+                int iPrdNum = SendCommand( EXT_GetPeriodNum, iGameTimeSec+giGunStandTimeShift );
+                bool iPrdNumNext = SendCommand( EXT_GetPeriodNum, iGameTimeSec+giGunStandTimeShift+1 );
+                //
+                if(bLastPeriod && iPrdNumNext != iPrdNum)
+                {
+                        gbFantomPeriod = true;
+                        Log2("gbFantomPeriod = true;");
+                        giFantomPeriodBeginTime = GetTime();
+                        prevGunStandTimeShift = giGunStandTimeShift;
+                        iGS_Fantom_State = 0;
+                }
+        }
+        //
+        if(gbFantomPeriod)
+        {
+                int d = (GetTime()-giFantomPeriodBeginTime)/1000 - 1;
+                if(d < 0)
+                        d = 0;
+                giGunStandTimeShift = prevGunStandTimeShift - d;
+                //
+                if(iGS_Fantom_State == 0)
+                {
+            CreateSprite(3140, GetX(Flagman(0)), GetY(Flagman(0)) + 0, GetZ(Flagman(0)) + 70);
+                iGS_Fantom_State = 1;
+                }
+                if(iGS_Fantom_State == 1 && GetVidData(3140, VID_COUNT) == 0)
+                {
+                // делаем нюк и уничтожаем всех монстров
+            CreateSprite(216, GetX(Flagman(0)), GetY(Flagman(0)) + 50, GetZ(Flagman(0)) + 120);
+                GS_KillAllMonst();
+                iGS_Fantom_State = 2;
+                giExplodeTime = GetTime();
+                }
+                if(iGS_Fantom_State == 2 && GetTime() - giExplodeTime >= GS_MOSTERS_DESTROY_TIME)
+                {
+                        GS_KillAllMonst();
+                iGS_Fantom_State = 3;
+                }
+                if(iGS_Fantom_State == 3 && GetTime() - giExplodeTime >= GS_SHOW_MENU_TIME)
+                {
+                        gbShowGSMenu = true;
+                        gbFantomPeriod = false;
+                iGS_Fantom_State = 4;
+                Log2("gbFantomPeriod = false;");
+                g_bGS_KillAllMonst = false;
+                g_iCurWaveNum++;
+                }
+        }
+}
+
+
+//------------------------------------------------------------------------------------------
+NewSurviveTact()
+{
+        if(gbShowGSMenu)
+        {
+                ShowNSMen(true);
+                gbShowGSMenu = false;
+        }
+        //
+        bool bb = IsPaused();
+        //
+        ControlNSMen();
+        //
+        if(bb)                  //т.к. на паузе тоже время идёт
+                return;
+        //
+        ControlFantomPeriod();
+        //
+        CreateRocketIfNeed();
+        RotateRocket();
+        //
+        int i;
+        for(i = 0; i < giGunsCnt; i++)
+                ControlGSGun(gaGuns[i]);
+        //
+        if(g_Rocket && GetInputAction(IM_RBUTTONDOWN) && Action(g_Rocket, ACT_GET_TIMER) < 5000 )
+        {
+            int x = GetInputAction(IA_MOUSE_X);
+            int y = GetInputAction(IA_MOUSE_Y);
+                Action(g_Rocket, ACT_COOR_ATTACK, x, y, 0);
+                //
+                SetVidData(3867, VID_CHILD_X + ANI_FIGHT, -GetVidData(3867, VID_CHILD_X + ANI_FIGHT));
+        }
+        //
+        if(!g_iCurWaveSpr && StateBar)
+                g_iCurWaveSpr = CreateText(4, ScreenX() - 31, 75, 0, "", BEH_RIGHT );
+        //
+        if(!StateBar && g_iCurWaveSpr)
+                Destroy(g_iCurWaveSpr);
+        else
+        if(g_iCurWaveSpr)
+        {
+                string str;
+                str = GetString("menu", "Wave") + " " + itoa(g_iCurWaveNum+1);
+                Action(g_iCurWaveSpr, ACT_SET_TEXT, &str);
+        }
+}
+
+
+//------------------------------------------------------------------------------------------
+CheatEndInterval()
+{
+        if(gbFantomPeriod)
+                return;
+        //
+    int iCurIntervalTime = SendCommand(EXT_GETPERIODLENGTH, iGameTimeSec+giGunStandTimeShift, 5);
+    int iCurIntervalLen = SendCommand(EXT_GETPERIODLENGTH, iGameTimeSec+giGunStandTimeShift, 6);
+    //
+    iCurIntervalLen -= 3;       //на всякий случай не к концу интервала кидаем, а -3 секунды
+    //
+    if(iCurIntervalTime < iCurIntervalLen)
+        giGunStandTimeShift += (iCurIntervalLen - iCurIntervalTime);
+}
+
+
+//------------------------------------------------------------------------------------------
+F3142_14(int unit)
+{
+        FindGSGuns();
+}
+

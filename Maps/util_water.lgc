@@ -1,0 +1,97 @@
+#define  UTIL_WATER_H aaa
+//----------------------------------------------------------------------------
+//  @brief
+//		
+
+//  @ingroup
+    
+//  2009Feb18 created. Zmanovsky Peter.
+//            скопировано с 4-го уровня AS2
+//  (C) 2009    Sigma-Team
+//-----------------------------------------------------------------------------
+
+#define WATER_GRND_Z					0
+
+static int g_iWaterZ = 0;
+static int WATER_INIT_Z = 0;
+static bool g_bFlushWater = false;
+
+FlushWaterTact();
+
+//------------------------------------------------------------------------------------------
+WaterTact()
+{
+#ifndef USE_WATER
+		return;
+#endif
+	//
+	//делаем раз в 0.25 секунды
+	static int iPrevTime = 0;
+	if(iPrevTime != 0 && GetTime() - iPrevTime < 250)
+		return;
+	iPrevTime = GetTime();
+	//
+	if(g_bFlushWater)
+		FlushWaterTact();
+	//
+    /*if ( WaterZ >= WATER_GRND_Z && Flagman(0) )//если вода еще не слита
+    {
+        if ( GetZ(Flagman(0)) < WaterZ && GetX(Flagman(0)) < 4600 && GetY(Flagman(0)) < 4143)
+        {
+            static int old_time = 0;
+            int wave_period;
+            if ( GetAnimation(Flagman(0)) == ANI_STAND )
+                wave_period = 1500;
+            else
+                wave_period = 200;
+            if ( (GetTime()-old_time) > wave_period || old_time > GetTime() )
+            {
+                old_time = GetTime();
+                CreateSprite(1325, GetX(Flagman(0)), GetY(Flagman(0)) + 1, WaterZ);//GetZ(Flagman(0)) + 1);
+            }
+        }
+    }*/
+}
+
+
+//------------------------------------------------------------------------------------------
+FlushWaterTact()
+{
+	int i;
+	//сначала находим, на какой высоте водичка находится
+	iff(1)
+	{
+		int maxZ = -1;
+		for(i = FirstSprite(); i; i = NextSprite())
+		{
+			if(GetVid(i) == 1133 && GetZ(i) > maxZ)
+				maxZ = GetZ(i);
+		}
+		WATER_INIT_Z = maxZ;
+		g_iWaterZ = maxZ;
+	}
+	//
+	g_iWaterZ--;
+	for(i = FirstSprite(); i; i = NextSprite())
+	{
+		if(GetVid(i) == 1133)
+		{
+			if(GetZ(i) > g_iWaterZ)
+				Action(i, ACT_CHANGE_COOR, GetX(i), GetY(i), g_iWaterZ);
+			int alpha = (g_iWaterZ - WATER_INIT_Z) * 9;
+			Action(i, ACT_SET_GAMMA, GammaEncodeToDword(0, 0, 0, alpha));
+		}
+		/*else
+		if ( GetVid(i) == 1820 && WaterZ < 90 )
+		{
+			Action(i, ANI_DEATH);
+		}*/
+	}
+	if(g_iWaterZ < WATER_GRND_Z)
+	{
+		g_bFlushWater = false;
+		Genocide(1133);
+		//Genocide(99);// убиваем регион с преобразованием снарядов
+	}
+}
+

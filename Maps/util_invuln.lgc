@@ -1,0 +1,152 @@
+#define UTIL_INVULN_H 1
+//------------------------------------------------------------------------------------------
+//  @brief
+//        сюда вынесу функции дл€ работы с неу€звимостью
+//        а то разбросаны по нескольким файлам
+//
+//        p.s. крассна€ арми€ всех сильней! :)
+
+//  @ingroup
+    
+//  2005Sep19 аффтар: Zmanovsky Peter.
+//	2005Oct17 *zm: 2 vid`а неу€звимости - 2-а€ затухающа€
+//  (C) 2005    Sigma-Team
+//------------------------------------------------------------------------------------------
+
+//vid эффекта неу€звимости
+#define NVID_INVULN		225
+#define NVID_INVULN2	226
+
+//врем€ окончани€ действи€ неу€звимости
+static int InvulnerableTime[ MAX_PLAYER ];
+
+//на геро€ может действовать одновременно две разных неу€звимости - обычна€ и невидима€
+//(например телепортационна€ или при стрельбе стационарной пушкой)
+static bool AdditionalInvuln[ MAX_PLAYER ];
+
+
+//------------------------------------------------------------------------------------------
+InitInvulnConst()
+{
+	int i;
+    iff( 1 )
+    {
+        for( i = 0; i < MAX_PLAYER; i++ )
+		{
+            InvulnerableTime[ i ] = 0;
+            AdditionalInvuln[ i ] = false;
+		}
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+//*zm060712 - нова€ функци€, чтобы перед 1—-релизом багов не вносить в основную версию
+AddInvulnNet(int nArmy, int iTimeLen)
+{
+	InitInvulnConst();
+	if( !Flagman(nArmy) )
+		return;
+	//
+    SendCommand( EXT_SETINVULNERABLE, HeroID[nArmy], 1 );
+	InvulnerableTime[nArmy] = GetTime() + iTimeLen;
+	//
+	//удалим старые эффекты
+	DeleteEffectLink( Flagman(nArmy), NVID_INVULN );
+	DeleteEffectLink( Flagman(nArmy), NVID_INVULN2 );
+	//
+	int link = CreateEffectLink( Flagman(nArmy), NVID_INVULN2, 0 );
+	Action(link,ACT_SET_DEATH_TIMER,iTimeLen);
+}
+
+
+//------------------------------------------------------------------------------------------
+//iTimeLen - длительность в msec. - !!не используетс€
+//если iTimeLen == 0 && bCreateEffect, то рожаем NVID_INVULN2, длительность из него берем
+//если iTimeLen == 0, то бесконечно.
+//если iTimeLen == -1, то берем из vid'а NVID_INVULN
+//если bCreateEffect, то рожать спрайт неу€звимости
+
+//*zm2006Mar22 - поддержка одновременного действи€ двух типов неу€звимости
+AddInvuln( int nArmy, int iTimeLen, bool bCreateEffect )
+{
+	InitInvulnConst();
+	if( !Flagman(nArmy) )
+		return;
+	//
+//zm2006Feb03. прикручиваю мерзкий —тарфорс к нашему шутерку
+    SendCommand( EXT_SETINVULNERABLE, HeroID[nArmy], 1 );
+    int EffectVid = NVID_INVULN;
+
+	//установим врем€ окончани€ неу€звимости
+	if(iTimeLen == 0 && bCreateEffect)	//если iTimeLen == 0 && bCreateEffect, то рожаем NVID_INVULN2
+	{
+		InvulnerableTime[nArmy] = GetTime() + GetVidData(NVID_INVULN2, VID_LIFETIME);
+		EffectVid = NVID_INVULN2;
+	}
+	else
+	if(iTimeLen == 0)	//если iTimeLen == 0, то бесконечно.
+	{
+		//InvulnerableTime[nArmy] = 0;
+		AdditionalInvuln[nArmy] = true;
+	}
+	else
+	if(iTimeLen == -1)	//если iTimeLen == -1, то берем из vid'а NVID_INVULN
+	{
+		iTimeLen = GetVidData(NVID_INVULN, VID_LIFETIME) + GetVidData(NVID_INVULN2, VID_LIFETIME);
+		InvulnerableTime[nArmy] = GetTime() + iTimeLen;
+	}
+	else
+		Log2("AddInvuln(..) error!!!!");
+	//
+	Log2( "AddInvuln(..) - " + itoa(iTimeLen) );
+
+	//родим эффект и прилинкуем к герою
+	if(bCreateEffect)
+	{
+		//удалим старые эффекты
+		DeleteEffectLink( Flagman(nArmy), NVID_INVULN );
+		DeleteEffectLink( Flagman(nArmy), NVID_INVULN2 );
+		//
+		//CreateEffectLink( Flagman(nArmy), EffectVid, 20 );
+		int iUnit = Flagman(nArmy);
+		CreateSprite( EffectVid, GetX(iUnit), GetY(iUnit)+20, GetZ(iUnit) + 20, GetDirection(iUnit), iUnit );
+	}
+	//
+    return 0;
+}
+
+
+//------------------------------------------------------------------------------------------
+DelInvuln( int nArmy, bool bDelEffect )
+{
+	InitInvulnConst();
+	//
+	if(bDelEffect)
+	{
+		InvulnerableTime[nArmy] = 0;
+		//DeleteEffectLink( Flagman(nArmy), NVID_INVULN ); 	//сама сдохнет
+	}
+	else
+		AdditionalInvuln[nArmy] = false;
+	//
+	if( AdditionalInvuln[nArmy] == false && InvulnerableTime[nArmy] == 0 )
+		SendCommand( EXT_SETINVULNERABLE, HeroID[ nArmy ], 0 );
+}
+
+
+//------------------------------------------------------------------------------------------
+InvulnTact()
+{
+	InitInvulnConst();
+	int i;
+    for( i = 0; i < MAX_PLAYER; i++ )
+    {
+        if( InvulnerableTime[i] && GetTime() > InvulnerableTime[i] )
+        	DelInvuln( i, true );
+		//
+		//if( InvulnerableTime[i]  )
+		//	LogToConsole( itoa( InvulnerableTime[i] - GetTime() ) );
+    }
+}
+

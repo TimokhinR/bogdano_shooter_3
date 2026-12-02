@@ -1,0 +1,1081 @@
+#define UTIL_CAR_H		111
+//----------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working with car
+//        
+
+//  @ingroup
+    
+//  2004Sep30 created. Zmanovsky Peter.
+//  2005Jun08 *zm. multiple vehicles for multiple players.
+//  (C) 2004    Sigma-Team
+//-----------------------------------------------------------------------------
+
+#ifndef COMMON_LIGHT_H
+	#include "maps\common_light.lgc"
+#endif
+
+
+//------------------------------------------------------------------------------------------
+//максимальное кол-во машин на уровне
+#define MAX_CARS_NUM	20
+
+//максимальный поворот передних колёс в сотых долях движковых "псевдоградусов"
+#define FRONT_WHEELS_DELTA_DIR							2500
+//радиус высадки героя из машины
+#define HERO_FROM_CAR_RADIUS	160
+//угол высадки героя из машины
+#define HERO_FROM_CAR_ANGLE		-64
+//
+#define CAR_SHADOW_Z			5
+
+//#define DIR_DELTA_FRONT			-2
+//#define DIR_DELTA_BACK			-4
+
+static int WheelsZ[] = { 0, 0, 0, 0 };
+//
+static int WheelsX[] =	{ 56, -63, -63, 56 };
+static int WheelsY[] =	{ 51, 51, -51, -51 };
+static int WheelsX_3000[] =	{ 71, -77, -77, 71 };
+static int WheelsY_3000[] =	{ 48, 48, -48, -48 };
+static int WheelsX_3100[] =	{ 96, -72, -72, 96 };
+static int WheelsY_3100[] =	{ 48, 48, -48, -48 };
+static int WheelsX_3629[] =	{ 75, -69, -69, 75 };
+static int WheelsY_3629[] =	{ 54, 50, -50, -54 };
+//
+static int WheelsR[4];
+static int WheelsA[4];
+static int WheelsR_3000[4];
+static int WheelsA_3000[4];
+static int WheelsR_3100[4];
+static int WheelsA_3100[4];
+static int WheelsR_3629[4];
+static int WheelsA_3629[4];
+//static int WheelsRadius[] =	{ 77, 82, 82, 77 };
+//static int WheelsAngle[] =	{	32 + DIR_DELTA_FRONT, 96 - DIR_DELTA_BACK,
+//								160 + DIR_DELTA_BACK, 224 - DIR_DELTA_FRONT };
+
+static bool g_bCanUseCar = true;
+
+//------------------------------------------------------------------------------------------
+static bool gbSpotWasOn[ MAX_PLAYER ];
+static bool gbNVisWasOn[ MAX_PLAYER ];
+
+//array for heroes, which are not currently flagmans, because they are in stationary machine-guns
+static int OldHeroes[ MAX_PLAYER ];
+//was hero - or not, because OldHeroes - is array of "smart pointers"
+static bool bOld_Heroes[ MAX_PLAYER ];
+
+//arrays of sprites with headlights and their rays
+static int Vehicles[ MAX_CARS_NUM ];
+static int HeadLights[ MAX_CARS_NUM * 2 ];
+static int HeadLightRays[ MAX_CARS_NUM * 2 ];
+//
+static int VehBloodInd[ MAX_CARS_NUM ];
+//
+static int VehShadow[ MAX_CARS_NUM ];
+
+//------------------------------------------------------------------------------------------
+InitVarsIfNeed()
+{
+	iff( 1 )
+	{
+		int i;
+		for( i = 0; i < MAX_PLAYER; i++ )
+		{
+			gbSpotWasOn[ i ] = false;
+			gbNVisWasOn[ i ] = false;
+			OldHeroes[ i ] = 0;
+			bOld_Heroes[ i ] = false;
+		}
+		for( i = 0; i < MAX_CARS_NUM * 2; i++ )
+		{
+			HeadLights[ i ] = 0;
+			HeadLightRays[ i ] = 0;
+			Vehicles[ i / 2 ] = 0;
+			VehBloodInd[ i / 2 ] = 0;
+			VehShadow[ i / 2 ] = 0;
+		}
+		//
+		for( i = 0; i < 4; i++ )
+		{
+			WheelsA[i] = SendCommand( EXT_CONVERFROMCARTESIAN, WheelsX[i], WheelsY[i], 1 );
+			WheelsR[i] = SendCommand( EXT_CONVERFROMCARTESIAN, WheelsX[i], WheelsY[i], 2 );
+			WheelsA_3000[i] = SendCommand( EXT_CONVERFROMCARTESIAN, WheelsX_3000[i], WheelsY_3000[i], 1 );
+			WheelsR_3000[i] = SendCommand( EXT_CONVERFROMCARTESIAN, WheelsX_3000[i], WheelsY_3000[i], 2 );
+			WheelsA_3100[i] = SendCommand( EXT_CONVERFROMCARTESIAN, WheelsX_3100[i], WheelsY_3100[i], 1 );
+			WheelsR_3100[i] = SendCommand( EXT_CONVERFROMCARTESIAN, WheelsX_3100[i], WheelsY_3100[i], 2 );
+			WheelsA_3629[i] = SendCommand( EXT_CONVERFROMCARTESIAN, WheelsX_3629[i], WheelsY_3629[i], 1 );
+			WheelsR_3629[i] = SendCommand( EXT_CONVERFROMCARTESIAN, WheelsX_3629[i], WheelsY_3629[i], 2 );
+			//Log2("aaa"+itoa(i) + ". a - " + itoa(WheelsAngle[ i ]) + " r - " + itoa(WheelsRadius[ i ]));	
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+GetCarInd( int pCar )
+{
+	int ret = -1;
+	int i = 0;
+	while( i < MAX_CARS_NUM )
+	{
+		if( Vehicles[ i ] == pCar )
+		{
+			ret = i;
+			break;
+		}
+		i++;
+	}
+	//
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+AddCarToList( int pCar )
+{
+	InitVarsIfNeed();
+	//
+	int ind = GetCarInd( pCar );
+	if( ind >= 0 )
+		return ind;
+
+	//search place for new car
+	int i = 0;
+	while( i < MAX_CARS_NUM && Vehicles[ i ] )
+		i++;
+	if( i >= MAX_CARS_NUM )
+	{
+		LogToConsole( "Error!!!: Too many cars." );
+		return -1;
+	}
+	//
+	Vehicles[i] = pCar;
+	VehBloodInd[i] = 0;
+	return i;
+}
+
+
+//------------------------------------------------------------------------------------------
+BecomeNeutral( int this, bool bNeutral, int nArmy )
+{
+	int iCurVid = GetVid(this);
+	/*static int OldVidMaxHp[ MAX_VID_NUM ];
+	iff( true )
+	{
+		int i;
+		for( i = 0; i < MAX_VID_NUM; i++ )
+		{
+			OldVidMaxHp[ i ] = 0;
+			if( GetVidData( i, VID_EXIST ) )
+				OldVidMaxHp[ i ] = GetVidData( i, VID_MAXHP );
+		}
+	}*/
+	//
+	int OldArmy = Action( this, ACT_GET_ARMY );
+	if( bNeutral )
+		Action( this, ACT_SET_ARMY, 2 );
+	else
+		Action( this, ACT_SET_ARMY, nArmy );
+	//
+#ifndef NET_GAME_RUN
+	//
+	if( !IsCharacter(this) )
+	{
+		/*
+		//change vid's maxhp for cars and stationary weapons
+		if( bNeutral )
+			SetVidData( iCurVid, VID_MAXHP, 0 );
+		else
+			SetVidData( iCurVid, VID_MAXHP, OldVidMaxHp[ iCurVid ] );*/
+	}
+	else
+	{
+		//set/unset invulnerability to hero
+		if( bNeutral )
+			AddInvuln( OldArmy, 0, false );
+		else
+			DelInvuln( nArmy, false );
+	}
+#endif
+}
+
+
+//------------------------------------------------------------------------------------------
+RemoveAttackFromUnit( int iUnit )
+{
+	//zmTODO if need
+}
+
+
+//------------------------------------------------------------------------------------------
+ControlHeadLight( int iUnit )
+{
+	InitVarsIfNeed();
+
+	//arrays with coordinates
+	static int HeadLightsR_[] =	{ 0, 0 };
+	static int HeadLightsA_[] =	{ 0, 0 };
+	static int HeadLightRaysR_[] =	{ 0, 0 };
+	static int HeadLightRaysA_[] =	{ 0, 0 };
+	static int HeadLightsR_3629[] =	{ 0, 0 };
+	static int HeadLightsA_3629[] =	{ 0, 0 };
+	static int HeadLightRaysR_3629[] =	{ 0, 0 };
+	static int HeadLightRaysA_3629[] =	{ 0, 0 };
+
+	iff( 1 )
+	{
+		//get cartesian coordinates from radial
+		int j;
+		for( j = 0; j < 2; j++ )
+		{
+			HeadLightsA_[ j ] = SendCommand( EXT_CONVERFROMCARTESIAN, HeadLightsX[j], HeadLightsY[j], 1 );
+			HeadLightsR_[ j ] = SendCommand( EXT_CONVERFROMCARTESIAN, HeadLightsX[j], HeadLightsY[j], 2 );
+			HeadLightRaysA_[ j ] = SendCommand( EXT_CONVERFROMCARTESIAN, HeadLightRaysX[j], HeadLightRaysY[j], 1 );
+			HeadLightRaysR_[ j ] = SendCommand( EXT_CONVERFROMCARTESIAN, HeadLightRaysX[j], HeadLightRaysY[j], 2 );
+			//
+			HeadLightsA_3629[ j ] = SendCommand( EXT_CONVERFROMCARTESIAN, HeadLightsX_3629[j], HeadLightsY_3629[j], 1 );
+			HeadLightsR_3629[ j ] = SendCommand( EXT_CONVERFROMCARTESIAN, HeadLightsX_3629[j], HeadLightsY_3629[j], 2 );
+			HeadLightRaysA_3629[ j ] = SendCommand( EXT_CONVERFROMCARTESIAN, HeadLightRaysX_3629[j], HeadLightRaysY_3629[j], 1 );
+			HeadLightRaysR_3629[ j ] = SendCommand( EXT_CONVERFROMCARTESIAN, HeadLightRaysX_3629[j], HeadLightRaysY_3629[j], 2 );
+		}
+	}
+	//
+	int ind = GetCarInd( iUnit );
+	if( ind < 0 || !HeadLights[ 2*ind ] )
+		return;
+	//
+	static int HeadLightsR[] =	{ 0, 0 };
+	static int HeadLightsA[] =	{ 0, 0 };
+	static int HeadLightRaysR[] =	{ 0, 0 };
+	static int HeadLightRaysA[] =	{ 0, 0 };
+
+	if(GetVid(iUnit)==3629)
+	{
+		HeadLightsR[0] = HeadLightsR_3629[0];
+		HeadLightsR[1] = HeadLightsR_3629[1];
+		HeadLightsA[0] = HeadLightsA_3629[0];
+		HeadLightsA[1] = HeadLightsA_3629[1];
+		HeadLightRaysR[0] = HeadLightRaysR_3629[0];
+		HeadLightRaysR[1] = HeadLightRaysR_3629[1];
+		HeadLightRaysA[0] = HeadLightRaysA_3629[0];
+		HeadLightRaysA[1] = HeadLightRaysA_3629[1];
+	}
+	else
+	{
+		HeadLightsR[0] = HeadLightsR[0];
+		HeadLightsR[1] = HeadLightsR[1];
+		HeadLightsA[0] = HeadLightsA[0];
+		HeadLightsA[1] = HeadLightsA[1];
+		HeadLightRaysR[0] = HeadLightRaysR[0];
+		HeadLightRaysR[1] = HeadLightRaysR[1];
+		HeadLightRaysA[0] = HeadLightRaysA[0];
+		HeadLightRaysA[1] = HeadLightRaysA[1];
+	}
+
+	//move headlights
+	for( int i = 0; i < 2; i++ )
+	{
+		int dir = GetDirection( iUnit );
+		Action( HeadLights[ 2*ind + i ], ACT_CHANGE_DIRECTION, dir );
+		Action( HeadLightRays[ 2*ind + i ], ACT_CHANGE_DIRECTION, dir );
+
+		//change coordinates
+		dir += HeadLightsA[ i ];
+		if( dir > 256 )
+			dir -= 256;
+		//
+		int x, y, z;
+		x = HeadLightsR[ i ] * Sin( dir ) / 1024;
+		y = -HeadLightsR[ i ] * Cos( dir ) / 1024;
+		z = GetZ( iUnit ) + HEAD_LIGHT_Z;
+
+		Action( HeadLights[ 2*ind + i ], ACT_CHANGE_COOR, GetX(iUnit) + x,
+						GetY(iUnit) + y*ASPECT_RATIO_NUMERATOR/ASPECT_RATIO_DENOMINATOR, z );
+
+		dir = GetDirection( iUnit ) + HeadLightRaysA[ i ];
+		//
+		x = (HeadLightRaysR[ i ]) * Sin( dir ) / 1024;
+		y = -(HeadLightRaysR[ i ]) * Cos( dir ) / 1024*ASPECT_RATIO_NUMERATOR/ASPECT_RATIO_DENOMINATOR;
+		z = GetZ( iUnit ) + HEAD_LIGHT_RAYS_Z;
+
+		Action( HeadLightRays[ 2*ind + i ], ACT_CHANGE_COOR, GetX(iUnit) + x, GetY(iUnit) + y, z );
+
+		//put to SpotLight x and y of displacement (for engine's shadows)
+		//*zm2006Apr25 - wit сказал, что уже не надо
+		//Action( HeadLights[ 2*ind + i ], ACT_DELETE_ALL_ITEM );
+		//Action( HeadLights[ 2*ind + i ], ACT_ADD_ITEM, -x );
+		//Action( HeadLights[ 2*ind + i ], ACT_ADD_ITEM, -y );
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+CanFlagmanBeHere(int iHeroVid, int x, int y, int z)
+{
+	if(CanPlace( iHeroVid, x, y, z ) != 0)
+		return false;
+	if(x <= 0 || y <= 0 || x >= MapSizeX() || y >= MapSizeY() )
+		return false;
+	return true;
+}
+
+
+//------------------------------------------------------------------------------------------
+//bDontBecameNeutral - нужно для умирающей машинки
+TryEscapeFromCar( int nArmy, bool bSearchForPlace, bool bDontBecameNeutral )
+{
+	InitVarsIfNeed();
+	//
+	int CarFlagman = Flagman(nArmy);
+	//
+	bool MustCreateFlagman = true;
+	if( bOld_Heroes[ nArmy ] )	//stationary machine-gun
+		MustCreateFlagman = false;
+	//
+	if( !CarFlagman )
+		return;
+
+    Action(CarFlagman, ACT_STOP);// wit чтобы отменить ACT_MOVE после выхода
+
+	int x = 0, y = 0, z = 0;
+	int HeroVid = GetFlagmanVid( nArmy );
+	//
+	int MinDir = HERO_FROM_CAR_ANGLE;
+	int MaxDir = HERO_FROM_CAR_ANGLE;
+	if( bSearchForPlace )
+		MaxDir = HERO_FROM_CAR_ANGLE + 255;
+	//
+	//try to create hero's sprite
+	if( MustCreateFlagman )
+	{
+		int i;
+		for( i = MinDir; i <= MaxDir; i++ )
+		{
+			int dir = ( GetDirection( CarFlagman ) + i ) % 256;
+			x = GetX( CarFlagman ) + HERO_FROM_CAR_RADIUS * Sin( dir ) / 1024;
+			y = HERO_FROM_CAR_RADIUS * Cos( dir ) * ASPECT_RATIO_NUMERATOR / 1024 / ASPECT_RATIO_DENOMINATOR;
+			y = GetY( CarFlagman ) - y;
+			z = GetZ( CarFlagman );
+			//
+			if( CanFlagmanBeHere( HeroVid, x, y, z ) )
+				break;
+		}
+		//
+		if( !CanFlagmanBeHere( HeroVid, x, y, z ) )
+			return;
+	}
+	//
+	int heroSprite = 0;
+	if( MustCreateFlagman )
+		heroSprite = CreateSprite( HeroVid, x, y, z );
+	else
+		heroSprite = OldHeroes[ nArmy ];
+	//
+	if( !heroSprite )
+		LogToConsole( "Error!!! Can't create/find hero!" );
+	else
+	{
+		BecomeNeutral( heroSprite, false, nArmy );
+		OldHeroes[ nArmy ] = 0;
+		bOld_Heroes[ nArmy ] = false;
+		//remove dialog if excists
+		//SendCommandA( nArmy, EXT_REMOVEFLAGMANDIALOG );	//*zm090121 - закомментил
+		//set hero as flagman
+		SetFlagman( nArmy, heroSprite );
+		//turn on light if needed
+		if( gbSpotWasOn[nArmy] || GetQuestLevNum(giCurLevCmpgn) == 8)
+			SpotLightOn(nArmy);
+		if( gbNVisWasOn[nArmy] )
+			NightVisionTurn(nArmy, true);
+		//set new scrolling
+		if( nArmy == giCurArmy )
+			SetScrollTypeEx( ST_DEFAULT );
+		//
+		int Delay = 1500;
+		//open car's door
+		if( IsCarVid( GetVid( CarFlagman ) ) )
+		{
+			if( !bDontBecameNeutral )
+				Action( CarFlagman, ACT_CHANGE_ANIMATION, ANI_STAND_OPEN );
+			Delay = 500;
+		}
+		if( !bDontBecameNeutral )
+			BecomeNeutral( CarFlagman, true, -1 );
+
+		//delay before next using of car
+		Action( CarFlagman, ACT_SET_TIMER, Delay );
+
+		//устанавливаем нормальный scale экрана
+		Effect(EFF_SHIFT_SCALE, 100, 100, SCREEN_SCALE_TIME);
+
+		//
+		Action51 = 2;
+		if(Flagman(0))
+		{
+			giLastShopX = GetX(Flagman(0));
+			giLastShopY = GetY(Flagman(0));
+		}
+		else
+			Action51 = 3;
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+CarTact_Ex( int nArmy )
+{
+	InitVarsIfNeed();
+	//
+	if( !Flagman(nArmy) )
+	{
+		if( OldHeroes[ nArmy ] )
+		{
+			BecomeNeutral( OldHeroes[ nArmy ], false, nArmy );
+			//set hero as flagman
+			SetFlagman( nArmy, OldHeroes[ nArmy ] );
+			//turn on light if needed
+			if( gbSpotWasOn[nArmy] )
+				SpotLightOn(nArmy);
+			if( gbNVisWasOn[nArmy] )
+				NightVisionTurn(nArmy, true);
+			OldHeroes[ nArmy ] = 0;
+			bOld_Heroes[ nArmy ] = false;
+		}
+		return;
+	}
+	//
+	int HeroVid = GetFlagmanVid(nArmy);
+	//check, if hero's body was killed, while it controls stationary machine-gun
+	if( bOld_Heroes[ nArmy ] && !OldHeroes[ nArmy ] )
+	{
+		bOld_Heroes[ nArmy ] = false;
+		SetFlagman( nArmy, 0 );
+		return;
+	}
+
+	//
+//#ifndef DONT_TURN_FLASH
+    if( GetVid( Flagman(nArmy) ) != HeroVid  && GetInputAction(IA_CAR_ESCAPE) &&
+    	Call_v(EXT_GetCarUtilsState) == 0 && g_bCanEscapeFromCar)
+	{
+		bool t = true;
+	#ifdef Z_SURVIVE
+		//zmNEW2006Jul13 - если в машине, то сначала показываем SurvMen(если mapping`и совпадают), а потом выходим
+		if(GetInputAction(IA_SHOW_INVENTORY) && CanShowSurvMen())
+		{
+			t = false;
+		}
+	#endif
+		//
+		int speed = SendCommandA( nArmy, EXT_GETCARSPEED );
+		//LogToConsole( "spd = " + itoa(speed) );
+		if( t && speed <= 300 )
+		{
+			if( GetVid( Flagman(nArmy) ) == 1203 )
+				TryEscapeFromCar( nArmy, true, false );
+			else
+				TryEscapeFromCar( nArmy, false, false );
+		}
+	}
+//#endif
+
+	//if hero is already dead (but he is in car)
+	if( ( GetVid( Flagman(nArmy) ) != HeroVid ) )
+	{
+		int hp = SendCommand( EXT_GETSKILL, HeroID[nArmy], RPGHERO__HP );
+		if( hp <= 0 )
+			TryEscapeFromCar( nArmy, true, false );
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+CarTact()
+{
+	int i;
+	for( i = 0; i < NetPlCnt; i++ )
+		CarTact_Ex( NetPlArmy[i] );
+}
+
+
+//------------------------------------------------------------------------------------------
+//turn on/off headlights. if bTurnOn == -1, then toggle headlights.
+TurnHeadLights( int bTurnOn, int iUnit )
+{
+	int ind = GetCarInd( iUnit );
+	if( ind < 0 )
+		return;
+	//
+	InitVarsIfNeed();
+	//
+	if( bTurnOn == -1 )
+		bTurnOn = ( HeadLights[ 2*ind + 0 ] == 0 );
+	else
+	if( bTurnOn == 0 && !HeadLights[ 2*ind + 0 ] )
+		bTurnOn = -1;	//nothing to do
+	else
+	if( bTurnOn == 1 && HeadLights[ 2*ind + 0 ] )
+		bTurnOn = -1;	//nothing to do
+
+	//
+	int j;
+	if( bTurnOn == 1 )
+	{
+		//create headlights if needed
+		for( j = 0; j < 2; j++ )
+		{
+			HeadLights[ 2*ind + j ] = CreateSprite( NVID_CAR_SPOT_LIGTH, 0, 0, 0 );
+			Action( HeadLights[ 2*ind + j ], ACT_SET_SCALE, CAR_SPOT_SCALE, CAR_SPOT_SCALE, CAR_SPOT_SCALE );
+			HeadLightRays[ 2*ind + j ] = CreateSprite( NVID_CAR_RAY_LIGTH, 0, 0, 0 );
+			Action( HeadLightRays[ 2*ind + j ], ACT_SET_SCALE, CAR_RAY_SCALE, CAR_RAY_SCALE, CAR_RAY_SCALE );
+		}
+		
+	}
+	else
+	if( bTurnOn == 0 )
+	{
+		for( j = 0; j < 2; j++ )
+		{
+			Destroy( HeadLights[ 2*ind + j ] );
+			Destroy( HeadLightRays[ 2*ind + j ] );
+			HeadLights[ 2*ind + j ] = 0;
+			HeadLightRays[ 2*ind + j ] = 0;
+		}
+	}
+	ControlHeadLight( iUnit );
+}
+
+
+//------------------------------------------------------------------------------------------
+//toggle headlights
+ToggleHeadLights( int nArmy )
+{
+	if( IsCarVid( GetVid( Flagman(nArmy) ) ) )
+		TurnHeadLights( -1, Flagman(nArmy) );
+}
+
+
+static int CarWheels[ MAX_CARS_NUM * 4 ];
+//------------------------------------------------------------------------------------------
+// iSteerAngle - in percents - [ -100, 100 ]
+ControlWheels( int iSteerAngle, bool bMoveFrontWheels, bool bStopping, int iUnit )
+{
+	int i;
+	iff( 1 )
+	{
+		for( i = 0; i < MAX_CARS_NUM * 4; i++ )
+			CarWheels[ i ] = 0;
+	}
+
+	//
+	if( !IsCarVid( GetVid( iUnit ) ) )
+		return;
+	//
+	int ind = GetCarInd( iUnit );
+	if( ind < 0 )
+		return;
+	//
+	//create wheels if needed
+	if( !CarWheels[ 4*ind + 0 ] )
+	{
+		int wheelvid = 1207;
+		if(GetVid(iUnit)==3629)
+			wheelvid = 3633;
+		for( i = 0; i < 4; i++ )
+			CarWheels[ 4*ind + i ] = CreateSprite( wheelvid, 0, 0, 0 );
+	}
+	if( !VehShadow[ind] )
+		VehShadow[ind] = CreateSprite( 3009, 0, 0, 0 );
+
+	//control animations of the wheels
+	int FrontAnim = ANI_STAND;
+	int RearAnim = ANI_STAND;
+	if( bMoveFrontWheels )
+	{
+		FrontAnim = ANI_GO;
+		RearAnim = ANI_GO;
+	}
+
+	//change car animation if needed
+	static int PrevAnimation = -1;
+	int NewAnimation = PrevAnimation;
+	int nArmy = Action( iUnit, ACT_GET_ARMY );
+	//
+	if( iUnit == Flagman(nArmy) )
+	{
+		if( bStopping )
+			NewAnimation = ANI_STOP_MOVE;
+		else
+		if( bMoveFrontWheels )
+		{
+			if( PrevAnimation != ANI_START_MOVE && PrevAnimation != ANI_GO )
+				NewAnimation = ANI_START_MOVE;
+			else
+				NewAnimation = ANI_GO;
+		}
+		else
+			NewAnimation = ANI_STAND;
+		//
+		if(PrevAnimation != NewAnimation || NewAnimation == ANI_GO)
+		{
+			Action( iUnit, ACT_CHANGE_ANIMATION, NewAnimation );
+			//Log2( "Animation was changed" + itoa( NewAnimation )  );
+			PrevAnimation = NewAnimation;
+		}
+
+		if( NewAnimation == ANI_GO )
+			Action( iUnit, ACT_SET_SPEED, 200 );
+		else
+		if( NewAnimation == ANI_STOP_MOVE )
+			Action( iUnit, ACT_SET_SPEED, 50 );
+		else
+			Action( iUnit, ACT_SET_SPEED, 0 );
+	}
+	if( PrevAnimation >=0 && GetAnimation( Flagman(nArmy) ) != PrevAnimation )
+	{
+		//LogToConsole( "Animation Bug 1206!: - " + itoa( GetAnimation(Flagman( 0 ) ) ) + " - " 
+		//															+ itoa( PrevAnimation ));
+	}
+
+	//set animations to sprites
+	Action( CarWheels[ 4*ind + 0 ], ACT_CHANGE_ANIMATION, FrontAnim );
+	Action( CarWheels[ 4*ind + 3 ], ACT_CHANGE_ANIMATION, FrontAnim );
+	Action( CarWheels[ 4*ind + 1 ], ACT_CHANGE_ANIMATION, RearAnim );
+	Action( CarWheels[ 4*ind + 2 ], ACT_CHANGE_ANIMATION, RearAnim );
+	
+	//move wheels as needed
+	for( i = 0; i < 4; i++ )
+	{
+		int dir = GetDirection(iUnit);
+
+		//change wheel's direction
+		int dir2 = dir;
+		if( i == 2 || i == 3 )
+		{
+			//wheels on opposite side must be with opposite direction
+			dir2 += 128;
+			if( dir2 > 256 )
+				dir2 -= 256;
+		}
+		if( i == 0 || i == 3 )
+		{
+			//front wheels may be rotated
+			dir2 += iSteerAngle * FRONT_WHEELS_DELTA_DIR / 100 / 100;
+			if( dir2 > 256 )
+				dir2 -= 256;
+		}
+		Action( CarWheels[ 4*ind + i ], ACT_CHANGE_DIRECTION, dir2 );
+
+		//change wheel's coordinates
+		int angle = WheelsA[ i ];
+		int radius = WheelsR[ i ];
+		if(GetVid(iUnit)==3629)
+		{
+			angle = WheelsA_3629[ i ];
+			radius = WheelsR_3629[ i ];
+		}
+		else
+		if(GetVid(iUnit)==3000)
+		{
+			angle = WheelsA_3000[ i ];
+			radius = WheelsR_3000[ i ];
+		}
+		else
+		if(GetVid(iUnit)==3100)
+		{
+			angle = WheelsA_3100[ i ];
+			radius = WheelsR_3100[ i ];
+		}
+		//
+		dir += angle;
+		if( dir > 256 )
+			dir -= 256;
+
+		int x, y, z;
+		x = GetX( iUnit ) + radius * Sin( dir ) / 1024;
+		y = - radius * Cos( dir ) * ASPECT_RATIO_NUMERATOR / 1024 / ASPECT_RATIO_DENOMINATOR;
+		y = GetY( iUnit ) + y;
+		z = GetZ( iUnit ) + WheelsZ[ i ];
+		//Log2("aaaa - " + itoa(i) + " x - " + itoa(x - GetX(iUnit))  + " y - " + itoa(y - GetY(iUnit)) );
+		//imitate jumping of wheels
+        if( ( bMoveFrontWheels ) && Random2( 10) )//, 1025 ) )
+            z += Random2( 1);//, 1026 );
+		//
+		Action( CarWheels[ 4*ind + i ], ACT_CHANGE_COOR, x, y, z );
+
+	}
+	//
+	if(VehShadow[ind])
+	{
+		Action(VehShadow[ind], ACT_CHANGE_COOR, GetX( iUnit ), GetY(iUnit)+CAR_SHADOW_Z, GetZ(iUnit)+CAR_SHADOW_Z);
+		Action(VehShadow[ind], ACT_CHANGE_DIRECTION, GetDirection(iUnit) );
+	}
+
+	//controlling headlights will create them
+	ControlHeadLight( iUnit );
+}
+
+
+//------------------------------------------------------------------------------------------
+//эта чудесная функция здесь потому, что из кода не вызвать функцию у которой
+//больше трёх параметров и они не int'ы
+ControlWheels_cpp( int iSteerAngle, int iMagicK )
+{
+	bool bMoveFrontWheels = iMagicK % 2;
+	bool bStopping = (iMagicK / 2);
+	//
+	int iUnit = SendCommand(EXT_SomethingStrange);
+	ControlWheels( iSteerAngle, bMoveFrontWheels, bStopping, iUnit );
+}
+
+
+//------------------------------------------------------------------------------------------
+//return true if success
+TryBecomeAFlagman( int this, int iRadius, bool bStationaryGun, int iHeroDir = 0 )
+{
+	InitVarsIfNeed();
+	//
+	if(!g_bCanUseCar)
+		return false;
+	//
+	if( Action( this, ACT_GET_TIMER ) )
+		return false;
+	//
+	//find nearest flagman
+	int NearFlagman = FindNearestFlagman( GetX(this), GetY(this), iRadius );
+	if( !NearFlagman )
+		return false;
+	//
+	int nArmy = Action( NearFlagman, ACT_GET_ARMY );
+	if(NearFlagman == this)
+		return;
+
+	//stop Flagman
+	Action( NearFlagman, ACT_STOP );
+	//remember state of flash and turn it off
+	gbSpotWasOn[nArmy] = SpotLight[nArmy] || RayLight[nArmy];
+	if( !bStationaryGun )
+		gbNVisWasOn[nArmy] = g_bNightVisionOn[nArmy];
+	//
+	if( gbSpotWasOn[nArmy] )
+		SpotLightOff( nArmy );
+	if( gbNVisWasOn[nArmy] )
+		NightVisionTurn(nArmy, false);
+	//
+	if( IsCarVid( GetVid( this ) ) )
+		Action( this, ACT_CHANGE_ANIMATION, ANI_STAND );
+	//
+	BecomeNeutral( this, false, nArmy );
+	SetFlagman( nArmy, this );
+	//
+	if( !bStationaryGun )
+		Destroy( NearFlagman );
+	else
+	{
+		//set needed direction to hero
+		Action( NearFlagman, ACT_CHANGE_DIRECTION, iHeroDir );
+		int BodySprite = Action( NearFlagman, ACT_GET_LINK );
+		if( BodySprite )
+		{
+			Action( BodySprite, ACT_CHANGE_DIRECTION, iHeroDir );
+			int HeadSprite = Action( BodySprite, ACT_GET_LINK );
+			if( HeadSprite )
+				Action( HeadSprite, ACT_CHANGE_DIRECTION, iHeroDir );
+		}
+		BecomeNeutral( NearFlagman, true, -1 );
+		RemoveAttackFromUnit( NearFlagman );
+		OldHeroes[ nArmy ] = NearFlagman;
+		bOld_Heroes[ nArmy ] = true;
+	}
+	//
+	if( IsCarVid( GetVid(this) ) )
+	{
+		if( nArmy == giCurArmy )
+			SetScrollTypeEx( ST_VEHICLE );
+	}
+	//
+	ShowInventory( false );
+
+	//устанавливаем новый scale экрана
+	if(1)//!Z_DEBUG)
+	{
+		if(GetVid(this) == 3040)// - робот
+			;
+		else
+		if( !bStationaryGun )
+			Effect(EFF_SHIFT_SCALE, CAR_SCREEN_SCALE, CAR_SCREEN_SCALE, SCREEN_SCALE_TIME);
+		else
+			Effect(EFF_SHIFT_SCALE, STATGUN_SCREEN_SCALE, STATGUN_SCREEN_SCALE, SCREEN_SCALE_TIME);
+	}
+
+	//*zm060620
+	if(!IsCharacter(Flagman(nArmy)))
+	{
+		HideExpAddSprite();
+	}
+	//
+	return true;
+}
+
+
+//------------------------------------------------------------------------------------------
+OnCarBorn( int this )
+{
+	iff(bDestrCarsOnLoad())
+		DestroyAllCars();
+	if(bDestrCarsOnLoad())
+		return;
+	//
+	AddCarToList( this );
+
+	//controlling wheels will create them if needed
+	ControlWheels( 0, false, false, this );
+	Action( this, ACT_CHANGE_ANIMATION, ANI_STAND_OPEN );
+	TurnHeadLights( 1, this );
+	BecomeNeutral( this, true, -1 );
+}
+
+
+//------------------------------------------------------------------------------------------
+OnCarDeath(int this)
+{
+	if( !IsCarVid( GetVid(this) ) )
+		return;
+	//
+	int ind = GetCarInd(this);
+	if( ind < 0 )
+		return;
+	//
+	//destroy wheels if needed
+	if( CarWheels[ 4*ind + 0 ] )
+	{
+		int i;
+		for( i = 0; i < 4; i++ )
+		{
+			Destroy(CarWheels[ 4*ind + i ]);
+			CarWheels[ 4*ind + i ] = 0;
+		}
+	}
+
+	//destroy headlights
+	if( HeadLights[ 2*ind ] )
+	{
+		for( int i = 0; i < 2; i++ )
+		{
+			Destroy( HeadLights[2*ind + i] ); HeadLights[2*ind + i] = 0;
+			Destroy( HeadLightRays[2*ind + i] ); HeadLights[2*ind + i] = 0;
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+//begin control of stationary machine-gun
+ScriptEvent15( int unit, int iVidGun, int iHeroDir )
+{
+	//zmTEMP
+	//int Gun = FindNearestSprite( GETSPRITE_VID(iVidGun), 0, 0, 100000 );
+	//
+	int x = GetX(Flagman(0));
+	int y = GetY(Flagman(0));
+	//
+	int Gun = 0;
+	int len = 999999;
+   	int i;
+   	//
+   	if(g_iNeededVeh)
+   		Gun = g_iNeededVeh;
+	else
+	for(i = FirstSprite(); i; i = NextSprite() )
+	{
+		if(GetVid(i) == iVidGun)
+		{
+			if(!Gun)
+				Gun = i;
+			else
+			{
+				int l = SizeTo(i, x, y);
+				if(l < len)
+				{
+					len = l;
+					Gun = i;
+				}
+			}
+			
+		}
+	}
+	if( Gun )
+	{
+		TryBecomeAFlagman( Gun, 100000, true, iHeroDir );
+		if(Flagman(0) == Gun)
+			Action51 = 1;
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+//on born function
+F1206_14( int this ) { OnCarBorn( this ); }
+F3000_14( int this ) { OnCarBorn( this ); }
+F3100_14( int this ) { OnCarBorn( this ); }
+F3629_14( int this ) { OnCarBorn( this ); }
+
+
+
+//------------------------------------------------------------------------------------------
+//process ANI_STAND_OPEN animation of car
+F1206_10( int this )
+{
+	TryBecomeAFlagman( this, 100, false );
+}
+
+
+//------------------------------------------------------------------------------------------
+//process ANI_STAND_OPEN animation of car
+F3000_10( int this )
+{
+	TryBecomeAFlagman( this, 100, false );
+}
+
+
+//------------------------------------------------------------------------------------------
+//process ANI_STAND_OPEN animation of car
+F3100_10( int this )
+{
+	TryBecomeAFlagman( this, 100, false );
+}
+
+
+//------------------------------------------------------------------------------------------
+//process ANI_STAND_OPEN animation of car
+F3629_10( int this )
+{
+	TryBecomeAFlagman( this, 100, false );
+}
+
+
+//------------------------------------------------------------------------------------------
+//process ANI_STAND animation of tank
+F1200_0( int this )
+{
+	TryBecomeAFlagman( this, 150, false );
+}
+
+
+//------------------------------------------------------------------------------------------
+//process ANI_STAND animation of tank
+F3630_0( int this )
+{
+	TryBecomeAFlagman( this, 150, false );
+}
+
+
+//------------------------------------------------------------------------------------------
+//process ANI_STAND animation of broken tank
+F1203_0( int this )
+{
+	//if( SendCommandA( ... , EXT_IFHASITEM, ITM_TANKSHELL ) )
+	if( TryBecomeAFlagman( this, 150, false ) )
+		SendCommandA( -1, EXT_REMOVEITEMIFHAS, ITM_TANKSHELL );
+}
+
+
+//------------------------------------------------------------------------------------------
+//process ANI_STAND animation of tank's turret
+F1201_0( int this )
+{
+	static int LastDir = -777;
+	if( LastDir == -777 )
+		LastDir = GetDirection( this );
+
+	//
+	if( LastDir != GetDirection( this ) )
+	{
+		LastDir = GetDirection( this );
+		PlaySFX( 122 );
+	}
+}
+F1201_10( int this ) { F1201_0( this ); }
+
+
+//------------------------------------------------------------------------------------------
+//process ANI_STAND animation of tank's turret
+F3631_0( int this )
+{
+	static int LastDir = -777;
+	if( LastDir == -777 )
+		LastDir = GetDirection( this );
+
+	//
+	if( LastDir != GetDirection( this ) )
+	{
+		LastDir = GetDirection( this );
+		PlaySFX( 122 );
+	}
+}
+F3631_10( int this ) { F3631_0( this ); }
+
+
+//------------------------------------------------------------------------------------------
+CommonCarDeath(int unit)
+{
+	int nArmy = Action( unit, ACT_GET_ARMY );
+	if( unit == Flagman(nArmy) )
+		TryEscapeFromCar( nArmy, true, true );
+	//
+	OnCarDeath( unit );
+}
+
+
+//------------------------------------------------------------------------------------------
+F1206_15(int unit)
+{
+	bool bFail = true;
+	if(g_iSurviveMode)
+		bFail = false;
+	else
+	if(giCurLevCmpgnReal == 3 || Z_DEBUG2)
+		bFail = false;
+	//
+	if(bFail)
+		FailCurQuest();						//zm2006Feb?? - в кампании решили делать fail
+	else
+		CommonCarDeath(unit);
+}
+F3000_15( int unit )
+{ F1206_15(unit); }
+F3100_15( int unit )
+{ F1206_15(unit); }
+F3629_15( int unit )
+{
+	F1206_15(unit);
+	if(GetQuestLevNum(giCurLevCmpgn) == 2)
+		FailCurQuest();
+}
+
+
+//------------------------------------------------------------------------------------------
+F1206_16(int unit) { F1206_15(unit); }
+F3000_16(int unit) { F3000_15(unit); }
+F3100_16(int unit) { F3100_15(unit); }
+F3629_16(int unit) { F3629_15(unit); }
+
+//------------------------------------------------------------------------------------------
+F3630_15(int unit)
+{
+	int nArmy = Action( unit, ACT_GET_ARMY );
+	if(unit == Flagman(nArmy))
+	{
+		//устанавливаем нормальный scale экрана
+		Effect(EFF_SHIFT_SCALE, 100, 100, SCREEN_SCALE_TIME);
+	}
+	OnCarDeath(unit);
+}
+
+F3630_16(int unit) { F3629_15(unit); }
+
+#ifndef UTIL_CAR2_H
+	#include "maps\util_car2.lgc"
+#endif

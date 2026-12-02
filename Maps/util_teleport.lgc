@@ -1,0 +1,415 @@
+#define UTIL_TELEPORT_H aaa
+//----------------------------------------------------------------------------
+//  @brief
+//        в данном файле сделана работа с телепортами и ScrollBox'ами для них.
+
+//  @ingroup
+    
+//  2004Aug13 created. Zmanovsky Peter.
+//  (C) 2004    Sigma-Team
+//-----------------------------------------------------------------------------
+
+#ifndef UTILEQUIP_H
+    #include "maps\util_equip.lgc"
+#endif
+
+//статическая переменная для телепорта на уровнях - указывает номер текущего box'а
+//box'ы прописаны в const.lgc
+static int gCurScrollBox = -1;
+
+
+//-----------------------------------------------------------------
+//set scroll box number <iBoxNum>
+SetScrollBoxEx( int iBoxNum )
+{
+	gCurScrollBox = iBoxNum;
+	if( gCurScrollBox >= 0 )
+	{
+		int left = BoxesLeft[ gCurScrollBox ];
+		int top, right, bottom;
+		if( left != -1 )
+		{
+			top = BoxesTop[ gCurScrollBox ];
+			right = BoxesRight[ gCurScrollBox ];
+			bottom = BoxesBottom[ gCurScrollBox ];
+		}
+		else
+		{
+			left = 0;
+			top = 0;
+			right = MapSizeX();
+			bottom = MapSizeY();
+		}
+
+		SetScrollBox( left, top, right, bottom );
+
+		//currently unneeded - gamma now is stored as teleport item
+		//ChangeLight( GammaForBox[ gCurScrollBox ] );
+
+		//
+		//zmTEMP!
+		if( giCurLevCmpgn == 1 )
+		{
+			if( RainForBox[ gCurScrollBox ] == true )
+				SetEnvironment( ENV_RAIN );
+			else
+				SetEnvironment( ENV_STOP | ENV_RAIN );
+		}
+		else
+			SetEnvironment( ENV_STOP | ENV_RAIN );
+
+		//
+		Log( "SetScrollBox " + itoa( left ) + "-" + itoa( top )
+		                                  + "-" + itoa( right ) + "-" + itoa( bottom ) );
+	}
+}
+
+
+//-----------------------------------------------------------------
+//change current scroll box
+ChangeCurScrollBox()
+{
+	if( gCurScrollBox >= 0 )
+	{
+		if( gCurScrollBox == 0 )
+			SetScrollBoxEx( 1 );
+		else
+		if( gCurScrollBox == 1 )
+			SetScrollBoxEx( 0 );
+	}
+}
+
+
+//-----------------------------------------------------------------
+static int OldTeleportZ = 0;
+
+//текущий телепорт и параметры для него
+static int gCurrentTeleport = 0;
+static int giNextVid = 0;
+static int giHeroAnimZ = 0;
+static int gbMoveTeleport = 0;
+static int giTeleportTime = 0;
+
+//-----------------------------------------------------------------
+BeginTeleporting2(int unit, int iNextVid, int iHeroAnimZ, int bMoveTeleport, int iTeleportTime)
+{
+	gCurrentTeleport = unit;
+	giNextVid = iNextVid;
+	giHeroAnimZ = iHeroAnimZ;
+	gbMoveTeleport = bMoveTeleport;
+	giTeleportTime = iTeleportTime;
+	//
+	Log2("Begin teleporting " + itoa(GetVid(gCurrentTeleport)));
+
+	int goal = Action( unit, ACT_GET_GOAL );
+	if( goal != 0 )
+		Log2("Goal is " + itoa(GetX(goal)) + ", " + itoa(GetY(goal)) + ", " + itoa(GetZ(goal)));
+	//
+	Action( Flagman(0), ACT_STOP );
+	SendCommandA( 0, EXT_DISABLEFLAGMANCONTROL, 1 );
+	AddInvuln( 0, 0, false );
+	Effect( EFF_FADE, 0, 0, iTeleportTime );
+	Action( unit, ACT_SET_TIMER, 2 * iTeleportTime );
+	OldTeleportZ = GetZ( unit );
+	//
+	if( GetVid(unit) == 1143 || GetVid(unit) == 1142 )
+		PlaySFX(149);
+	//
+	return true;
+}
+
+
+//-----------------------------------------------------------------
+BeginTeleportingEx(int unit, int iNextVid, int iHeroAnimZ, int bMoveTeleport, int iTeleportTime)
+{
+	int goal = Action( unit, ACT_GET_GOAL );
+	if( goal == 0 )
+		return false;
+
+	int timer = Action( unit, ACT_GET_TIMER );
+	//if not in teleporting mode - try to find Flagman near teleport
+	if( !timer && !gCurrentTeleport )
+	{
+		if( goal && SizeTo( Flagman(0), GetX(unit), GetY(unit) ) <= TELEPORT_RADIUS )
+			return BeginTeleporting2(unit, iNextVid, iHeroAnimZ, bMoveTeleport, iTeleportTime);
+
+		return false;
+	}
+	//
+	if( timer > 2 * iTeleportTime && timer <= 10 * iTeleportTime )
+	{
+		//process pause after teleporting - типа если 
+		Action( unit, ACT_SET_TIMER, 0 );
+		return false;
+	}
+	//
+	return false;
+}
+
+
+//-----------------------------------------------------------------
+FinishTeleporting( int unit )
+{
+	//set pause to teleport - to prevent bug <2005-Apr-15 18:16>
+	Action( unit, ACT_SET_TIMER, 1000 );
+	//
+	gCurrentTeleport = 0;
+	//
+	SendCommandA( 0, EXT_DISABLEFLAGMANCONTROL, 0 );
+	DelInvuln( 0, false );
+	//
+	Log2("FinishTeleporting");
+}
+
+
+//-----------------------------------------------------------------
+//iHeroAnimZ - смещение героя по z при анимации "заезжания" в телепорт
+//if <bMoveTeleport> - then move teleport with hero (for platforms)
+//<iTeleportTime> - duration of teleporting
+//<iNextVid> - vid of corresponding teleporter, which will be searched in second phase of teleporting
+ProcessTeleport(int unit, int iNextVid, int iHeroAnimZ, int bMoveTeleport, int iTeleportTime)
+{
+	BeginTeleportingEx(unit, iNextVid, iHeroAnimZ, bMoveTeleport, iTeleportTime);
+	//
+	if( !gCurrentTeleport || gCurrentTeleport != unit )
+		return;
+	//
+	//process teleporting of hero
+	static int iNextUnit = 0;
+	//
+	int timer = Action( unit, ACT_GET_TIMER );
+	int goal = Action( unit, ACT_GET_GOAL );
+	if(!goal)
+	{
+		Log2("!!!Error - no goal");
+		FinishTeleporting( unit );
+		return;
+	}
+	//
+	if( timer <= iTeleportTime / 2 )
+	{
+		//4th stage - setting hero's position
+		if( iNextUnit )
+		{
+			//return iNextUnit to old place
+			Action( iNextUnit, ACT_CHANGE_COOR, GetX( iNextUnit ), GetY( iNextUnit ), OldTeleportZ );
+			Action( Flagman(0), ACT_CHANGE_COOR, GetX( iNextUnit ), GetY( iNextUnit ), GetZ( iNextUnit ) );
+			MoveDroneToHero(0);
+			iNextUnit = 0;
+		}
+		else
+		{
+			Action( Flagman(0), ACT_CHANGE_COOR, GetX(goal), GetY(goal), GetZ(goal) );
+			MoveDroneToHero(0);
+		}
+		//
+		FinishTeleporting( unit );
+	}
+	else
+	if( timer <= iTeleportTime )
+	{
+		if( iNextUnit )
+		{
+			//3nd stage - moving hero with iNextUnit
+			int dz, z;
+			dz = iHeroAnimZ * ( iTeleportTime - timer ) * 2 / iTeleportTime;
+			z = OldTeleportZ + iHeroAnimZ - dz;
+
+			//move hero
+			int PrevZ = GetZ( Flagman(0) );
+			Action( Flagman(0), ACT_CHANGE_COOR, GetX( Flagman(0) ), GetY( Flagman(0) ), z );
+
+			//move screen or teleport
+			if( !bMoveTeleport )
+				SetPosition( -ToScreenX(0) + ScreenX()/2, -ToScreenY( 0, 0 ) + ScreenY()/2 + PrevZ - z );
+			else
+				Action( iNextUnit, ACT_CHANGE_COOR, GetX( iNextUnit ), GetY( iNextUnit ), z );
+		}
+	}
+	else
+	if( timer <= iTeleportTime * 3 / 2 )
+	{
+		//2nd stage - moving is finished
+		Action( Flagman(0), ACT_CHANGE_COOR, GetX( goal ), GetY( goal ), GetZ( goal ) + iHeroAnimZ );
+		Action( Flagman(0), ACT_STOP );
+
+		//move screen as needed
+		ChangeCurScrollBox();
+		SetPosition( GetX( goal ), GetY( goal ) - iHeroAnimZ );
+
+		if( bMoveTeleport )
+		{
+			//return platform to old place
+			Action( unit, ACT_CHANGE_COOR, GetX( unit ), GetY( unit ), OldTeleportZ );
+		}
+
+		//
+		//try to find corresponding platfrom
+		if( iNextVid )
+			iNextUnit = FindNearestSprite( GETSPRITE_VID( iNextVid ), GetX( goal ), GetY( goal ), 200 );
+		else
+			iNextUnit = 0;
+		//
+		int UnitForChangeGamma = 0;
+
+		if( iNextUnit )
+		{
+			Action( Flagman(0), ACT_CHANGE_COOR, GetX( iNextUnit ), GetY( iNextUnit ), GetZ( Flagman(0) ) );
+			MoveDroneToHero(0);
+			Action( unit, ACT_SET_TIMER, iTeleportTime );
+			OldTeleportZ = GetZ( iNextUnit );
+			Action( iNextUnit, ACT_CHANGE_COOR, GetX( iNextUnit ), GetY( iNextUnit ), iHeroAnimZ );
+			Action( iNextUnit, ACT_SET_TIMER, 21 * iTeleportTime / 2 + TELEPORT_PAUSE );
+
+			//UnitForChangeGamma = iNextUnit;	//old version 2005Sep08
+			UnitForChangeGamma = unit;
+		}
+		else
+		{
+			Action( Flagman(0), ACT_CHANGE_COOR, GetX( goal ), GetY( goal ), GetZ( goal ) );
+			MoveDroneToHero(0);
+			Action( unit, ACT_SET_TIMER, iTeleportTime );
+			UnitForChangeGamma = unit;
+		}
+		//*zm081007 - убрал нах
+		//change gamma if needed
+		/*if( UnitForChangeGamma && Action( UnitForChangeGamma, ACT_NO_ITEMS ) )
+		{
+			int item = Action( UnitForChangeGamma, ACT_GET_ITEM, 0 );
+			if(item != -666)	//*zm2006Apr05
+				ChangeLight(item);
+			//Log2("ChangeLight.");
+			//Log2("vid = " + itoa(GetVid(UnitForChangeGamma)));
+			//Log2("x = " + itoa(GetX(UnitForChangeGamma)));
+			//Log2("y = " + itoa(GetY(UnitForChangeGamma)));
+			//Log2("z = " + itoa(GetZ(UnitForChangeGamma)));
+			//Log2("item = " + itoa(Action( UnitForChangeGamma, ACT_GET_ITEM, 0 )));
+		}*/
+	}
+	else
+	if( timer <= 2 * iTeleportTime )
+	{
+		//1st stage - hero is moving down
+		int dz, z;
+		dz = iHeroAnimZ * ( 2 * iTeleportTime - timer ) * 2/ iTeleportTime;
+		z = OldTeleportZ - dz;
+
+		//move hero
+		int PrevZ = GetZ( Flagman(0) );
+		Action( Flagman(0), ACT_CHANGE_COOR, GetX( Flagman(0) ), GetY( Flagman(0) ), z );
+
+		//move screen or teleport
+		if( !bMoveTeleport )
+		{
+			SetPosition( -ToScreenX(0) + ScreenX()/2, -ToScreenY( 0, 0 ) + ScreenY()/2 + PrevZ - z );
+			//LogToConsole("zmpopa "+itoa( PrevZ - z ));
+		}
+		else
+			Action( unit, ACT_CHANGE_COOR, GetX( unit ), GetY( unit ), z );
+	}
+}
+
+
+//-----------------------------------------------------------------
+//телепорт обыкновенный
+F1112_0( int unit )
+{
+	if(!gCurrentTeleport)
+		ProcessTeleport( unit, 1113, 90, false, TELEPORT_TIME_HATCH );
+}
+
+
+//-----------------------------------------------------------------
+//телепорт обыкновенный
+F1113_0(int unit)
+{
+	if(!gCurrentTeleport)
+		ProcessTeleport( unit, 1112, -80, false, TELEPORT_TIME_HATCH );
+}
+
+//-----------------------------------------------------------------
+//телепорт - платформа
+F1143_0( int unit )
+{
+	if(!gCurrentTeleport)
+		ProcessTeleport( unit, 1142, 100, true, TELEPORT_TIME_PLATFORM );
+}
+
+
+//-----------------------------------------------------------------
+//телепорт - платформа
+F1142_0(int unit)
+{
+	if(!gCurrentTeleport)
+		ProcessTeleport( unit, 1143, -100, true, TELEPORT_TIME_PLATFORM );
+}
+
+
+//-----------------------------------------------------------------
+//телепорт - обычный
+F1144_0(int unit)
+{
+	if(!gCurrentTeleport)
+	{
+		ProcessTeleport( unit, 0, 0, false, TELEPORT_TIME_USUAL );
+	}
+}
+
+
+//-----------------------------------------------------------------
+TeleportTact()
+{
+	if( gCurrentTeleport )
+	{
+		//int vid = GetVid( gCurrentTeleport );
+		//if( vid != 1112 && vid != 1113 && vid != 1142 && vid != 1143 && vid != 1144 )
+		{
+			ProcessTeleport(gCurrentTeleport, giNextVid, giHeroAnimZ, gbMoveTeleport, giTeleportTime);
+		}
+	}
+}
+
+
+//-----------------------------------------------------------------
+ScriptEventBeginTeleport( int unit, int var2, int var3 )
+{
+	if( gCurrentTeleport || Action( unit, ACT_GET_TIMER ) )
+		return false;
+	//
+	int goal = Action( unit, ACT_GET_GOAL );
+	if( goal == 0 )
+		return false;
+	//
+	BeginTeleporting2( unit, 0, 0, false, TELEPORT_TIME_SCRIPT );
+	return true;
+}
+
+
+//-----------------------------------------------------------------
+//teleporting up
+ScriptEvent11( int unit, int var2, int var3 )
+{
+	if( ScriptEventBeginTeleport( unit, var2, var3 ) )
+		giHeroAnimZ = -100;
+}
+
+
+//-----------------------------------------------------------------
+//teleporting down
+ScriptEvent12( int unit, int var2, int var3 )
+{
+	if( ScriptEventBeginTeleport( unit, var2, var3 ) )
+		giHeroAnimZ = 100;
+}
+
+
+//-----------------------------------------------------------------
+//simple teleporting
+ScriptEvent13( int unit, int var2, int var3 )
+{
+	if( ScriptEventBeginTeleport( unit, var2, var3 ) )
+		giHeroAnimZ = 0;
+}
+
+
+

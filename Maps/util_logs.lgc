@@ -1,0 +1,264 @@
+#define UTIL_LOGS_H 1
+//------------------------------------------------------------------------------------------
+//  @brief
+//        менюшка для вывода логов. скроллинг присутствует.
+//
+
+//  2005Oct24 аффтар-чудак: Zmanovsky Peter.
+//  (C) 2005    Sigma-Team
+//------------------------------------------------------------------------------------------
+
+
+#define LM_MAX_Y			238
+#define LOG_FACE_HGHT		70
+
+
+//номер первого выводимого лога
+static int giCurLog = 0;
+//
+static int giFaceX = 0;
+static int giFaceY = 0;
+static int giFaceZ = 0;
+static int giFaceScale = 0;
+static int giTextX = 0;
+static int giTextY = 0;
+static int giTextZ = 0;
+static int giTextVid = 0;
+
+//показанные на экране спрайты, созданные мною - массив для удаления
+int giLogSpr[200];
+int giLogSprCnt = 0;
+
+//------------------------------------------------------------------------------------------
+RedrawLogs();
+
+//------------------------------------------------------------------------------------------
+GetMaxLogScroll()
+{
+	int num = SendCommand(EXT_GetLogsNum) - 1;
+	int htght = LM_MAX_Y - giFaceY;
+	//
+	while( num >= 0 )
+	{
+		//берем высоту текста
+		string str = SendCommand( EXT_GetLogText, num );
+		//
+		int CurHght = 0;
+		if(giTextVid)
+		{
+			int txt = CreateSprite(giTextVid, 0, 0, 0 );
+			Action( txt, ACT_SET_TEXT, &str );
+			CurHght = SendCommand( EXT_GETTEXTHEIGHT, txt );
+			Destroy(txt);
+		}
+		//
+		int dir = SendCommand( EXT_GetLogFaceDir, num );
+		if(dir != -1)
+			CurHght = LOG_FACE_HGHT;
+		htght -= (CurHght + 10);
+		//
+		num--;
+		if( htght < 0 )
+			break;
+	}
+	//
+	int ret = num+1;
+	if(ret <= 0)
+		ret = 1;
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+GetLogPagesNum()
+{
+	return GetMaxLogScroll() + 1;
+}
+
+
+//------------------------------------------------------------------------------------------
+SetLogScroll(int val)	//0% - 1000%
+{
+	if(val < 0)			val = 0;
+	if(val > 1000)		val = 1000;
+	//
+	int min = 0;
+	int max = GetMaxLogScroll();
+	giCurLog = min + (max-min) * val / 1000;
+	RedrawLogs();
+}
+
+
+//------------------------------------------------------------------------------------------
+IncCurLog(int val)
+{
+	giCurLog += val;
+	//
+	if(giCurLog > GetMaxLogScroll() )
+		giCurLog = GetMaxLogScroll();
+	if(giCurLog < 0)
+		giCurLog = 0;
+}
+
+
+//------------------------------------------------------------------------------------------
+LogsMenuTact()
+{
+	iff(1)
+		SetValI("bLogShowed", true);
+	//
+	int spr = MenuFindNamed( "LM_FACE" );
+	int txt = MenuFindNamed( "LM_TEXT" );
+	if(spr && txt)
+	{
+		giFaceX = ToScreenX( GetX(spr) ) - ScreenX()/2;
+		giFaceY = ToScreenY( GetY(spr), GetZ(spr) ) - ScreenY()/2;
+		giFaceZ = GetZ(spr);
+		giFaceScale = Action( spr, ACT_GET_SCALE );
+		giTextX = ToScreenX( GetX(txt) ) - ScreenX()/2;
+		giTextY = ToScreenY( GetY(txt), GetZ(txt) ) - ScreenY()/2;
+		giTextZ = GetZ(txt);
+		giTextVid = GetVid(txt);
+		Destroy(spr);
+		Destroy(txt);
+	}
+	//
+	if(!giLogSprCnt)
+	{
+		RedrawLogs();
+		FindScrollers(false);
+	}
+	//
+    int up = GetInputAction(IM_MOUSEWHEELUP);
+    int down = GetInputAction(IM_MOUSEWHEELDOWN);
+	//
+	int btn = MenuLClick();
+	if(btn || up || down )
+	{
+		bool t = false;
+		if( btn == MenuFindNamed( "LM_UP" ) || up )
+			{ IncCurLog(-1); t = true; }
+		else		
+		if( btn == MenuFindNamed( "LM_DOWN" ) || down )
+			{ IncCurLog(+1); t = true; };
+		//
+		if( t )
+			RedrawLogs();
+	}
+	//
+	ControlScrollers(false);
+}
+
+
+//------------------------------------------------------------------------------------------
+DestrLogs()
+{
+	int i;
+	for( i = 0; i < giLogSprCnt; i++ )
+		Destroy(giLogSpr[i]);
+	giLogSprCnt = 0;
+}
+
+
+static int bBoolPrevLen = 0;//длина предыдущего лога (все фразы в сумме)
+static int giCurY = 0;
+//------------------------------------------------------------------------------------------
+//возвращает true, если за экран вылезли
+DrawLog(int iNum)
+{
+	int spr = 0;
+	int debugSpr = 0;
+	int dir = SendCommand( EXT_GetLogFaceDir, iNum );
+	string str;
+	//
+	if( dir != -1 )	//если новая рожа
+	{
+		if( bBoolPrevLen > 0 && bBoolPrevLen < LOG_FACE_HGHT)
+			giCurY += ( LOG_FACE_HGHT - bBoolPrevLen );
+	}
+	//
+	if( dir != -1 )
+	{
+		dir = SendCommand(EXT_GETABSDIR, 392, dir);
+		int x = ScreenX()/2+giFaceX;
+		int y = ScreenY()/2+giFaceY+giCurY;
+		spr = CreateSprite(392, x, y + giFaceZ, giFaceZ, dir);
+		Action(spr, ACT_SET_SCALE, giFaceScale, giFaceScale, giFaceScale);
+
+		if(SendCommand(EXT_IsDebugMode) && giTextVid)
+			debugSpr = CreateSprite(giTextVid, x-180, y-15 + giFaceZ+1, giFaceZ+1, dir);
+		//
+		if(debugSpr)
+		{
+			string realLogNum = SendCommand( EXT_GetLogFaceDir, iNum, 1 );
+			Action( debugSpr, ACT_SET_TEXT, &realLogNum );
+			giLogSpr[giLogSprCnt] = debugSpr;
+			giLogSprCnt++;
+		}
+	}
+	//
+	int height = 0;
+	int txt = 0;
+	if(giTextVid)
+	{
+		txt = CreateSprite(giTextVid, ScreenX()/2+giTextX, ScreenY()/2+giTextY+giCurY+giTextZ, giTextZ );
+		str = SendCommand( EXT_GetLogText, iNum );
+		Action( txt, ACT_SET_TEXT, &str );
+		height = SendCommand( EXT_GETTEXTHEIGHT, txt ) + 10;
+	}
+	//
+	int btm = giFaceY+giCurY;
+	if(spr != 0)
+		btm += (LOG_FACE_HGHT-10+3);
+	else
+		btm += height;
+	//
+	if(btm > LM_MAX_Y)
+	{
+		if(txt)
+			Destroy(txt);
+		Destroy(spr);
+		Destroy(debugSpr);
+		return true;
+	}
+	//
+	giCurY += height;
+	//
+	if(spr != 0)
+		bBoolPrevLen = 0;
+	if( bBoolPrevLen >= 0 )
+		bBoolPrevLen += height;
+	//
+	if(spr)
+	{
+		giLogSpr[giLogSprCnt] = spr;
+		giLogSprCnt++;
+	}
+	giLogSpr[giLogSprCnt] = txt;
+	giLogSprCnt++;
+	//
+	return false;
+}
+
+
+//------------------------------------------------------------------------------------------
+RedrawLogs()
+{
+	DestrLogs();
+	//
+	int num = SendCommand(EXT_GetLogsNum);
+	//
+	bBoolPrevLen = -1;//-1 - не было пока рожи еще
+	giCurY = 0;
+	//
+	int i = num - giCurLog - 1;	//выводим в обратном порядке
+	while( i >= 0 )
+	{
+		bool end = DrawLog(i);
+		if(end)
+			break;
+		//
+		i--;
+	}
+}
+

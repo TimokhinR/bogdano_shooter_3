@@ -1,0 +1,63 @@
+#define UTIL_COUNTER_H 1
+//------------------------------------------------------------------------------------------
+//  @brief
+//        обратный отсчет времени для демки
+//        
+
+//  @ingroup
+    
+//  2006Apr20 created. Zmanovsky Peter.
+//  (C) 2006    Sigma-Team
+//------------------------------------------------------------------------------------------
+
+
+#define FAILURE_COUNTER           165 // время
+#define MISSION_FAILURE_COUNTER_Y 80  // высота на которой рисется счетчик времени 
+
+
+//------------------------------------------------------------------------------------------
+static int FailureMissionStartTime = 0;
+static int FailureMissionCounter = 0;
+static int FailureMissionPrevCounterSec = 0;
+
+//------------------------------------------------------------------------------------------
+FailureMissionTact(int iFailureCounter = 0)
+{
+	if(IsPaused() || !Z_DEMO_VER)
+		return;
+	//
+	if(iFailureCounter == 0)
+		iFailureCounter = FAILURE_COUNTER;
+	//
+    if ( FailureMissionStartTime )
+    {
+        int sec = iFailureCounter - (GetTime() - FailureMissionStartTime) / 1000;
+        if ( sec <= 0 )
+        {
+        	iff(1)
+        	{
+				AddCurrentRecord();
+	        	SetGlobValI("GoToMainMenuAfterSlide", 1 );
+    	        LoadNextMap("maps\\nag.map");
+//      	      FailureMissionStartTime = 0;
+            	Destroy(FailureMissionCounter); FailureMissionCounter = 0;
+//            	GameState = GAME_MISSION_FAILED;
+            	Effect( EFF_FADE, 0, 0, 3000 );
+			}
+        }
+        else if ( /*sec < 10 && */sec != FailureMissionPrevCounterSec )
+        {
+            FailureMissionPrevCounterSec = sec;
+            string str = "";// = GetString( "menu", "PlayTime" );
+            str += " " + itoa(sec / 60) + ":";
+            if ( (sec % 60) < 10 )
+                str += "0";
+            str += itoa(sec % 60);
+            if ( !FailureMissionCounter )
+                FailureMissionCounter = CreateText( 14, ScreenX() / 2, MISSION_FAILURE_COUNTER_Y, 0, str, BEH_CENTER );
+            else
+                Action(FailureMissionCounter, ACT_SET_TEXT, &str);
+        }
+    }
+}
+

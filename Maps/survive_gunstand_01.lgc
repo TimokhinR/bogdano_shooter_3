@@ -1,0 +1,74 @@
+#define Z_SURVIVE         111
+#define Z_GUN_STAND       111
+#define DONT_TURN_FLASH   1
+//
+
+//#define GAMMA_MORNING  0xF11148
+//#define GAMMA_DAY      0xEBF40B
+//#define GAMMA_EVENING  0x655F45
+//#define GAMMA_TIME     120000
+//#define RAIN_TIME      180000
+//#define WIND_TIME      40000
+//#define RAIN_ON_BEGIN  1
+
+#include "maps\export.lgc"
+
+#include "maps\common.lgc"
+
+#ifndef UTIL_NEWSURVIVE_H
+    #include "maps\util_newsurvive.lgc"
+#endif
+
+#include "maps\common_survive.lgc"
+
+#ifndef UTIL_COUNTER_H
+    #include "maps\util_counter.lgc"
+#endif
+
+
+main()
+{
+  iff( 1 )
+  {
+	if(SendCommand(EXT_IsDebugMode))
+		SendCommand(EXT_ReloadDB);
+	//
+  	ReloadVid();
+        //
+    SetMapTypeEx( MAP_TYPE_LEVEL, "" );
+    InitGame();
+    //PlayMusic("music\\wind.ogg",1);
+    InitSurviveGame();
+//    g_bDontShowVehMsgSpr = 1;
+    g_bCanEscapeFromCar = 0;
+  }
+  //
+  int menu = GameTact();
+  SurviveGameTact();
+  if( menu )
+    return;
+  //
+  iff(Z_DEMO_VER)
+  {// таймер на провал миссии
+      FailureMissionStartTime = GetTime();
+  }
+  FailureMissionTact(250);
+}
+
+F3105_COLLISION(int unit, int spr)
+{
+    Log("3105 "+itoa(GetVid(spr)));
+}
+F3106_COLLISION(int unit, int spr)
+{
+    Log("3106 "+itoa(GetVid(spr)));
+}
+F3107_COLLISION(int unit, int spr)
+{
+    Log("3107 "+itoa(GetVid(spr)));
+}
+F3108_COLLISION(int unit, int spr)
+{
+    Log("3108 "+itoa(GetVid(spr)));
+}
+

@@ -1,0 +1,173 @@
+//кодирует строку вычитая из каждого ее символа '0'
+EncodeSub0(string str)
+{
+  int length;
+  length = strlen(str);
+  while( --length>=0 )
+    str[length] = charat(str,length) - '0';
+  str += "\320";//добавляем символ 0 в конец строки
+  return str;
+}
+
+//
+CreateScoresHtml(int iHallType)
+{
+  int    file;
+  int    secs,i,n_line;
+  string send_string;
+  int    cnt = 1;//SendCommand(EXT_GetHallRecCnt, iHallType);
+
+  if ( !cnt )
+    return;
+
+  file = FCreate(SaveFolder() + "send\\send.html");
+  FWrite(file,"<html>");
+  FWrite(file,"<head>");
+  FWrite(file,"<title>High Score</title>");
+  FWrite(file,"<meta http-equiv=\"Content-Type\" content=\"text/html; charset=windows-1251\">");
+  FWrite(file,"<link rel=\"stylesheet\" href=\"images/cl.css\" type=\"text/css\">");
+  FWrite(file,"<style type=\"text/css\">");
+  FWrite(file,"<!--");
+  FWrite(file,".Text02 {  color: #FFFFFF}");
+  FWrite(file,"-->");
+  FWrite(file,"</style>");
+  FWrite(file,"</head>");
+  FWrite(file,"");
+  FWrite(file,"<body bgcolor=\"#000000\" text=\"#FFFFFF\" leftmargin=\"0\" topmargin=\"0\" marginwidth=\"0\" marginheight=\"0\" link=\"#FF0033\">");
+  FWrite(file,"<div align=\"center\"><img src=\"images/pic.jpg\"><br>");
+  FWrite(file,"  <table width=\"60%\" border=\"0\" cellspacing=\"3\" cellpadding=\"3\">");
+  FWrite(file,"    <tr> ");
+  FWrite(file,"      <td align=\"center\" class=\"Text02\">Сейчас Вы можете отправить Zombie Shooter 2  лучший результат ");
+  FWrite(file,"        на сервер. Если Ваш счет больше чем у других игроков на сервере");
+  FWrite(file,"        то Ваше имя добавится в список! <font color=\"#FF6666\"><b>Будьте ");
+  FWrite(file,"        уверены что Ваш компьютер подключен к интернету</b></font> и нажмите ");
+  FWrite(file,"        кнопку \"Отправить\".</td>");
+/*  FWrite(file,"      <td align=\"center\" class=\"Text02\">Now you can post your Zombie Shooter 2 high ");
+  FWrite(file,"        scores on our server. If you have scored more points than the majority ");
+  FWrite(file,"        of other players, your name will appear on the winners list! <font color=\"#FF6666\"><b>Make ");
+  FWrite(file,"        sure that your computer is connected to the Internet</b></font> and click ");
+  FWrite(file,"        the \"Send\" button.</td>");*/
+  FWrite(file,"    </tr>");
+  FWrite(file,"  </table>");
+  FWrite(file,"</div>");
+
+  //Для тизера  - iHallType == 0
+  if( iHallType == 0 )
+  {
+    FWrite(file,"<FORM method=\"post\" action=\"http://www.sigma-team.ru/zombieshooter2r/score/hscore1.php\">");
+//    FWrite(file,"<FORM method=\"post\" action=\"http://www.sigma-team.ru/zombieshooter2d/score/hscore1.php\">");
+  }
+  else if( iHallType == 1 )
+    FWrite(file,"<FORM method=\"post\" action=\"http://www.sigma-team.ru/zombieshooter2r/score/hscore2.php\">");
+  else if( iHallType == 3 )
+    FWrite(file,"<FORM method=\"post\" action=\"http://www.sigma-team.ru/zombieshooter2r/score/hscore4.php\">");
+  else
+    FWrite(file,"<FORM method=\"post\" action=\"http://www.sigma-team.ru/zombieshooter2r/score/hscore3.php\">");
+  FWrite(file,"  <div align=\"center\">");
+  send_string = "";
+  n_line = 0;
+
+  i = GetFirstNonCheater(iHallType);
+  if ( i < 0 )
+    return 1;
+//  for( i = 0; i < 1; i++,n_line++ )
+  {
+    send_string += SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_NAME) + "\n";
+    send_string += SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_DATE) + "\n";
+    send_string += itoa(SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_1)) + "\n";
+    send_string += itoa(SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_2)) + "\n";
+//    secs = SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_3);
+//    send_string += Printf("%02d",(secs/60) %60 )+":"+Printf("%02d",secs %60) + "\n";
+    send_string += itoa(SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_3)) + "\n";
+    send_string += SendCommand(EXT_GetHallData, iHallType, i, REC_HASH_NUM) + "\n";
+//    int no_var = SendCommand(EXT_GetHallData, iHallType, i, REC_VARS_CNT);
+    int no_var = SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_WPN_CNT);
+    send_string += itoa(no_var) + "\n";
+    for ( int j = 0; j < no_var; j++ )
+      send_string += itoa(SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_WPN_DATA + j * 2)) + "\n";
+    send_string += itoa(no_var) + "\n";
+    for ( j = 0; j < no_var; j++ )
+      send_string += itoa(SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_WPN_DATA + j * 2 + 1)) + "\n";
+//    if( prefix=="Log" && (i % 2)==1 )
+//      n_line++;
+  }
+//  send_string = EncodeSub0(send_string);
+  send_string = ToBase64(send_string,-'0');
+  FWrite(file,"    <INPUT type=\"hidden\" name=\"Data\" value=\"" + send_string + "\">");
+  FWrite(file,"    <INPUT type=\"hidden\" name=\"Lang\" value=\"steamrus\">");
+  FWrite(file,"      <input type=image src=\"images/send.jpg\" name=\"image\">");
+  FWrite(file,"    <table width=\"33%\" border=\"0\" cellspacing=\"3\" cellpadding=\"3\" class=\"text\">");
+  FWrite(file,"      <tr> ");
+  FWrite(file,"        <th width=\"57%\"> ");
+  FWrite(file,"          <div align=\"left\">NAME:</div>");
+  FWrite(file,"        </th>");
+  FWrite(file,"        <th width=\"26%\"> ");
+  FWrite(file,"          <div align=\"left\">SCORES:</div>");
+  FWrite(file,"        </th>");
+  FWrite(file,"        <th width=\"26%\"> ");
+  FWrite(file,"          <div align=\"left\">MONSTERS:</div>");
+  FWrite(file,"        </th>");
+  FWrite(file,"        <th width=\"17%\"> ");
+  FWrite(file,"          <div align=\"left\">TIME:</div>");
+  FWrite(file,"        </th>");
+  FWrite(file,"      </tr>");
+
+  for( i = 0; i < cnt; i++ )
+  {
+/*    if( prefix=="Log" )
+    {//для гэймплэя на память (level03)
+      if( i==0 )
+      {
+        FWrite(file,"<tr bgcolor=\"#FFCC66\"> ");
+        FWrite(file,"  <td align=\"center\" colspan=\"3\"> ");
+        FWrite(file,"    <div align=\"left\"><b>EASY:</b></div>");
+        FWrite(file,"  </td>");
+        FWrite(file,"</tr>");
+      }
+      else if( i==3 )
+      {
+        FWrite(file,"<tr bgcolor=\"#FFCC66\"> ");
+        FWrite(file,"  <td align=\"center\" colspan=\"3\"> ");
+        FWrite(file,"    <div align=\"left\"><b>MEDIUM:</b></div>");
+        FWrite(file,"  </td>");
+        FWrite(file,"</tr>");
+      }
+      else if( i==6 )
+      {
+        FWrite(file,"<tr bgcolor=\"#FFCC66\"> ");
+        FWrite(file,"  <td align=\"center\" colspan=\"3\"> ");
+        FWrite(file,"    <div align=\"left\"><b>HARD:</b></div>");
+        FWrite(file,"  </td>");
+        FWrite(file,"</tr>");
+      }
+      else if( i==9 )
+        break;
+    }*/
+    FWrite(file,"      <tr> ");
+    FWrite(file,"        <td class=\"text\" align=\"center\" width=\"57%\"> ");
+    FWrite(file,Printf("          <div align=\"left\">%s</div>",SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_NAME)));
+    FWrite(file,"        </td>");
+
+    FWrite(file,"        <td class=\"text\" align=\"center\" width=\"26%\"> ");
+    FWrite(file,Printf("          <div align=\"left\">%s</div>",SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_1)));
+    FWrite(file,"        </td>");
+
+    FWrite(file,"        <td class=\"text\" align=\"center\" width=\"26%\"> ");
+    FWrite(file,Printf("          <div align=\"left\">%s</div>",SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_2)));
+    FWrite(file,"        </td>");
+
+    FWrite(file,"        <td class=\"text\" align=\"center\" width=\"17%\"> ");
+    secs = SendCommand(EXT_GetHallData, iHallType, i, REC_VAR_3);
+    FWrite(file,Printf("          <div align=\"left\">%s</div>",Printf("%02d",(secs/60) %60 )+":"+Printf("%02d",secs %60)));
+    FWrite(file,"        </td>");
+    FWrite(file,"      </tr>");
+  }
+
+  FWrite(file,"    </table>");
+  FWrite(file,"  </div>");
+  FWrite(file,"</FORM>");
+  FWrite(file,"            </body>");
+  FWrite(file,"</html>");
+  FClose(file);
+  return 0;
+}
