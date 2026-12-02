@@ -1,4 +1,5 @@
 ;--------------------------------------------------------------------------
+; Startup requires 18689 bytes in this file
 ;default settings
 <Font=6>
 <DefaultFontForRadio=10>
