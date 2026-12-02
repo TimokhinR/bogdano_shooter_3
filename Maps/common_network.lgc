@@ -1,0 +1,409 @@
+#define COMMON_NETWORK_H        111
+//----------------------------------------------------------------------------
+//  @brief
+//        некоторые общие функции для работы с сеткой
+//        
+
+//  @ingroup
+    
+//  2005NDec20 created. Zmanovsky Peter.
+//  (C) 2005    Sigma-Team
+//	zm20060628. чуваки, fallout рулит (играю щас в лицензию от 1С). надо бы mod сделать к шутеру,
+//  чтобы бесконечный мир был и свобода передвижений..
+//-----------------------------------------------------------------------------
+
+#ifndef UTIL_RESPAWN_H
+    #include "maps\util_respawn.lgc"
+#endif
+
+#ifdef Z_SURVIVE
+    #include "maps\common_survive.lgc"
+#endif
+
+#ifndef UTIL_NET_STAT_H
+    #include "maps\util_net_stat.lgc"
+#endif
+
+
+//------------------------------------------------------------------------------------------
+static int ShowPlayerName;
+static int PlayerNameSprite[8] = {0, 0, 0, 0, 0, 0, 0, 0};
+static int NetRespawnWeapon;
+static int NetTimeLimit;
+static int NetFragLimit;
+static int NetIsHost;
+static int NetStartGameTime;
+
+
+//------------------------------------------------------------------------------------------
+NetItemsRespawnTact();
+ControlNetCamera();
+
+//##########################################################################################################
+F250_15(int unit)
+{
+	NoFrags[Action(unit, ACT_GET_KILLER_ARMY)]++;
+	NoDeaths[Action(unit, ACT_GET_ARMY)]++;
+#ifdef DEATH_MATCH
+	//рожаем BackPack
+	static int BackPackId = 0;
+	iff(1)
+	{
+		BackPackId = SendCommandC( EXT_GetIdByName, "BackPack_NET" );
+	}
+	SendCommandA(Action(unit, ACT_GET_ARMY), EXT_AddItemsToBackPack, BackPackId);
+#endif
+}
+F250_16(int unit) { F250_15(unit); }
+F255_15(int unit) { F250_15(unit); }
+F255_16(int unit) { F250_15(unit); }
+F260_15(int unit) { F250_15(unit); }
+F260_16(int unit) { F250_15(unit); }
+F265_15(int unit) { F250_15(unit); }
+F265_16(int unit) { F250_15(unit); }
+F270_15(int unit) { F250_15(unit); }
+F270_16(int unit) { F250_15(unit); }
+F275_15(int unit) { F250_15(unit); }
+F275_16(int unit) { F250_15(unit); }
+F280_15(int unit) { F250_15(unit); }
+F280_16(int unit) { F250_15(unit); }
+F285_15(int unit) { F250_15(unit); }
+F285_16(int unit) { F250_15(unit); }
+
+
+//------------------------------------------------------------------------------------------
+SwitchHeroToCurMode(int nArmy)
+{
+#ifdef DEATH_MATCH
+	SendCommandA( nArmy, Ext_SwitchToStandFirm, 2 );	//deathmatch
+#else
+	if(!GetSurvStandFirm(giCurLevSurv))
+	{
+		//*zm060711
+		//career - просто для сброса флажка беск. патронов
+		SendCommandA( nArmy, Ext_SwitchToStandFirm, 3 );
+	}
+#endif
+}
+
+//------------------------------------------------------------------------------------------
+NetInit()
+{
+	int pp;
+	gbNetGame = true;
+	//
+    SetMapTypeEx( MAP_TYPE_LEVEL, "" );
+
+//#ifdef DEATH_MATCH
+//	for( pp = 0; pp < NetPlCnt; pp++ )
+//	    SendCommandA(NetPlArmy[pp], EXT_SetDeathMatchMode, 1);
+//#endif
+
+    InitGame();
+    DoorsIsOpen = 0;
+    //
+    FindRespPoints();
+    //
+    SetScrollType(SCROLL_TO_FLAGMAN_WITH_DIRECTION);
+    NetIsHost = NetProperty(NET_IS_HOST);
+//#ifdef DEATH_MATCH
+//    ShowPlayerName = 0;
+//#else
+    ShowPlayerName = GetValI("ShowPlayerName", 1 );
+//#endif
+    NetRespawnWeapon = GetGlobValI( "RespawnWeapon", 1 );
+    NetTimeLimit = GetGlobValS("TimeLimit", "20" ) * 1000 * 60;
+    NetFragLimit = GetGlobValS("FragLimit", "20" );
+    NetStartGameTime = GetTime();
+    //
+	for( pp = 0; pp < NetPlCnt; pp++ )
+		SwitchHeroToCurMode(NetPlArmy[pp]);
+	//на всех deathmatch-картах играем третий трек
+	PlayMusic(3);
+}
+
+
+//------------------------------------------------------------------------------------------
+NetFlagmanSrch()
+{
+    int unit;
+    for( unit=FirstUnit(U_UNIT); unit; unit=NextUnit() )
+    {
+        int vid = GetVid(unit);
+        if( vid==250 || vid==255 || vid==260 || vid==265 || vid==270 || vid==275
+            || vid==280 || vid==285 )
+        {
+            int army = (vid - 250) / 5;
+            Action( unit, ACT_SET_ARMY, army );
+            if( NetPlCnt > 0 || army == 0 )
+                SetFlagman( army, unit );
+        }
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+GoFromSurvive()
+{
+   	PlayerDeadEffect();
+   	if(giStatShownType != STT_NET)	//*zm2006Aug04
+   	{
+	   	//GoToMainMenu();
+		GameState = GAME_STATISTICS;
+		NetProperty(NET_GAME_END);	//*zm2006Jul25
+		LoadNextMap( "statistics" );
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+GoFromDeathMatch()
+{
+   	//GoToMainMenu();
+	GameState = GAME_STATISTICS;
+	LoadNextMap( "statistics" );
+}
+
+
+//------------------------------------------------------------------------------------------
+GoFromNetToStat()
+{
+	Log2("GoFromNetToStat");
+	if(g_iSurviveMode)
+		GoFromSurvive();
+	else
+		GoFromDeathMatch();
+}
+
+
+//------------------------------------------------------------------------------------------
+NetFlagmanRespTact()
+{
+	bool bForceRespawn = false;
+	iff(1)
+		bForceRespawn = true;	//для перерождения в начале карты
+	//
+	static int bDeathPrd[MAX_PLAYER] = {-7, -7, -7, -7, -7, -7, -7, -7};
+	//
+	int cnt = 0;	//кол-во флагманов
+    int i;
+    for( i = 0; i < NetPlCnt; i++ )
+    {
+		bool bMustResp = false;
+		int army = NetPlArmy[i];
+		//
+        if( !bForceRespawn && !Flagman(army) )
+        {
+        	if(!g_iSurviveMode)
+	        	bMustResp = true;					//в detahmatch сразу перерождаем
+			else
+			{
+				if(!GetSurvStandFirm(giCurLevSurv))	//в standfirm вообще не перерождаем
+				{
+					//в карьере перерождаем только тогда, когда сменился период
+					int CurPrd = SendCommand( EXT_GetPeriodNum, iGameTimeSec+giGunStandTimeShift );
+					if(bDeathPrd[army] == -7)
+					{
+						bDeathPrd[army] = CurPrd;
+					}
+					else
+					if(bDeathPrd[army] != CurPrd)	//перерождаем на след. периоде
+					{
+						bDeathPrd[army] = -7;
+						bMustResp = true;
+					}
+				}
+			}
+        }
+        //
+        if(bMustResp || bForceRespawn && !Flagman(army))
+        {
+            RespawnFlagman(army);
+			#ifdef DEATH_MATCH
+            if( Flagman(army) )		//в deathmatch`е сбрасываем инвентарь
+				SwitchHeroToCurMode(army);
+			AddInvulnNet(army, 1000);
+			#endif
+		}
+		if( Flagman(army) )
+			cnt++;
+    }
+    //если в survive флагманов совсем не осталось, то gameover
+    iff( cnt == 0 && g_iSurviveMode )
+    {
+    	GoFromSurvive();
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+NetGameTact()
+{
+//#ifndef Z_SURVIVE
+    //AfterRespawnTact();
+  int menu = GameTact();
+  NetStatTact();
+//#endif
+#ifdef Z_SURVIVE
+  SurviveGameTact();
+#endif
+    int i;
+    for( i = 0; i < NetPlCnt; i++ )
+    {
+        int flagman = Flagman( NetPlArmy[i] );
+        if ( flagman && ShowPlayerName )
+        {
+            if ( PlayerNameSprite[NetPlArmy[i]] )
+            {
+                Action(PlayerNameSprite[NetPlArmy[i]], ACT_CHANGE_COOR, GetX(flagman), GetY(flagman), GetZ(flagman) + 85);
+            }
+            else
+            {
+                int    color = Clr2Color(SendCommand(EXT_GetHeroPDClr, NetPlArmy[i]));
+                string name  = "<Color=" + itoa(color) + ">" + NetPlayersNames[NetPlArmy[i]];
+//                string name  = NetPlayersNames[NetPlArmy[i]];
+                PlayerNameSprite[NetPlArmy[i]] = CreateText(6, GetX(flagman), GetY(flagman), GetZ(flagman) + 85, name, BEH_CENTER);
+            }
+        }
+        else if ( PlayerNameSprite[NetPlArmy[i]] )
+        {
+            Destroy(PlayerNameSprite[NetPlArmy[i]]);
+        }
+        //
+        if(flagman)
+        	LastTimeWasAlive[NetPlArmy[i]] = GetTime();
+    }
+    if ( NetRespawnWeapon )
+        NetItemsRespawnTact();
+#ifdef DEATH_MATCH
+//  if ( NetIsHost )
+    {
+        iff ( (GetTime() - NetStartGameTime) > NetTimeLimit )
+        	GoFromDeathMatch();
+        for( i = 0; i < NetPlCnt; i++ )
+        {
+            iff ( NoFrags[NetPlArmy[i]] >= NetFragLimit )
+		    	GoFromDeathMatch();
+        }
+    }
+#endif
+	ControlNetCamera();
+}
+
+
+
+#define MAX_RESP_ITEMS	500			//прописано также в коде
+//*zm2006Apr03 - по ходу в массивах не всегда правильно очищаются ссылки на спрайт
+//int giNetItems    [MAX_RESP_ITEMS];
+int giNetItemsX   [MAX_RESP_ITEMS];
+int giNetItemsY   [MAX_RESP_ITEMS];
+int giNetItemsZ   [MAX_RESP_ITEMS];
+int giNetItemsVid [MAX_RESP_ITEMS];
+int giNetItemsDir [MAX_RESP_ITEMS];
+int giNetItemsId [MAX_RESP_ITEMS];
+int giNetItemsDeathTime    [MAX_RESP_ITEMS];
+int giNetItemsNum = 0;
+//------------------------------------------------------------------------------------------
+NetItemsRespawnTact()
+{
+	int i;
+	iff(1)
+	{
+		for( i=FirstSprite(); i; i=NextSprite() )
+		{
+			int id = SendCommand(Ext_GetObjectId, i);
+			if(id != -1 && giNetItemsNum < MAX_RESP_ITEMS-1)
+			{
+				//giNetItems    [giNetItemsNum] = i;
+				SendCommand(EXT_SetNetRespItem, giNetItemsNum, i);
+				giNetItemsX   [giNetItemsNum] = GetX(i);
+				giNetItemsY   [giNetItemsNum] = GetY(i);
+				giNetItemsZ   [giNetItemsNum] = GetZ(i);
+				giNetItemsVid [giNetItemsNum] = GetVid(i);
+				giNetItemsDir [giNetItemsNum] = GetDirection(i);
+				giNetItemsId  [giNetItemsNum] = id;
+				giNetItemsDeathTime[giNetItemsNum] = 0;
+				giNetItemsNum++;
+			}
+		}
+		Log2("giNetItemsNum - " + itoa(giNetItemsNum));
+	}
+	//
+	for( i = 0; i < giNetItemsNum; i++ )
+	{
+		int item = SendCommand(EXT_GetNetRespItem, i);
+		//
+		if(item == 0 && giNetItemsDeathTime[i] == 0)
+		{
+			giNetItemsDeathTime[i] = GetTime();
+			Log2("giNetItemsDeathTime = " + itoa(giNetItemsDeathTime[i]) + ". " + itoa(giNetItemsVid[i]));
+		}
+		//
+		if(item == 0 && GetTime() - giNetItemsDeathTime[i] > NET_ITEMRESPAWNTIME)
+		{
+			Log2("giNetItems create. vid = " + itoa(giNetItemsVid[i]) + " - "  + itoa(GetTime()));
+			int spr = CreateSprite(giNetItemsVid[i], giNetItemsX[i], giNetItemsY[i], giNetItemsZ[i],
+													giNetItemsDir[i]);
+			Action( spr, ACT_SET_OBJECT_ID, giNetItemsId[i] );
+			SendCommand(EXT_SetNetRespItem, i, spr);
+			giNetItemsDeathTime[i] = 0;
+		}
+	}
+}
+
+
+static int giSpectateArmy = -1;
+//------------------------------------------------------------------------------------------
+ControlNetCamera()
+{
+#ifdef DEATH_MATCH
+	return;
+#endif
+
+	if(Flagman(giCurArmy))
+		return;
+	//
+	if(giSpectateArmy == -1)
+		giSpectateArmy = 0;
+	//
+	int k = 1;
+	if(GetInputAction(IM_LBUTTONCLICK))
+	{
+		k = 1;
+		giSpectateArmy++;
+		if(giSpectateArmy >= MAX_PLAYER)
+			giSpectateArmy = 0;
+	}
+	else
+	if(GetInputAction(IM_RBUTTONCLICK))
+	{
+		k = -1;
+		giSpectateArmy--;
+		if(giSpectateArmy < 0)
+			giSpectateArmy = MAX_PLAYER-1;
+	}
+	//
+	int d = MAX_PLAYER;
+	while(!Flagman(giSpectateArmy))
+	{
+		giSpectateArmy += k;
+		if(giSpectateArmy >= MAX_PLAYER)
+			giSpectateArmy = 0;
+		else
+		if(giSpectateArmy < 0)
+			giSpectateArmy = MAX_PLAYER-1;
+		//
+		d--;
+		if(d==0)	//вдруг совсем флагманов нет
+			break;
+	}
+	//
+	int fl = Flagman(giSpectateArmy);
+	if(!fl)
+		return;
+	//
+	int x = GetX(fl);
+	int y = GetY(fl);
+	SetPosition(x, y);
+}
+

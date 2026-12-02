@@ -1,0 +1,77 @@
+!!!!!!!!not used any more
+
+#define MAX_RECORD 10 //максимальное количество результатов в таблице рекордов
+
+static int CAMPAIGN_BEG_X= 30;
+static int SURVIVE_BEG_X = 350;
+static int FAME_BEG_Y    = 110;
+
+DrawFame()
+{
+  int i;
+  MenuLoad("maps\\highscores.men");
+//  CreateText(3,20,10,0,GetString("menu","Campaign"));
+//  CreateText(3,340,10,0,GetString("menu","Survive"));
+  CAMPAIGN_BEG_X = ScreenX()/2 - 290;
+  SURVIVE_BEG_X  = ScreenX()/2 + 30;
+  FAME_BEG_Y     = ScreenY()/2 - 130;
+  for( i = 0; i < MAX_RECORD; i++ )
+  {
+    if( GetGlobValI("NewRecord",999 )==i )
+    {
+      CreateText(3,CAMPAIGN_BEG_X,FAME_BEG_Y-3+i*30,0,GetRe(GetDefaultRegPat(),"CampaignName"+itoa(i),GetString("menu","DefaultName")));
+      CreateText(3,CAMPAIGN_BEG_X+155,FAME_BEG_Y-3+i*30,0,GetRe(GetDefaultRegPat(),"CampaignScores"+itoa(i),0));
+    }
+    else
+    {
+      CreateText(4,CAMPAIGN_BEG_X,FAME_BEG_Y+i*30,0,GetRe(GetDefaultRegPat(),"CampaignName"+itoa(i),GetString("menu","DefaultName")));
+      CreateText(4,CAMPAIGN_BEG_X+155,FAME_BEG_Y+i*30,0,GetRe(GetDefaultRegPat(),"CampaignScores"+itoa(i),0));
+    }
+    if( GetGlobValI("NewRecord",999 )==i+100 )
+    {
+      CreateText(3,SURVIVE_BEG_X,FAME_BEG_Y-3+i*30,0,GetRe(GetDefaultRegPat(),"SurviveName"+itoa(i),GetString("menu","DefaultName")));
+      CreateText(3,SURVIVE_BEG_X+155,FAME_BEG_Y-3+i*30,0,GetRe(GetDefaultRegPat(),"SurviveScores"+itoa(i),0));
+    }
+    else
+    {
+      CreateText(4,SURVIVE_BEG_X,FAME_BEG_Y+i*30,0,GetRe(GetDefaultRegPat(),"SurviveName"+itoa(i),GetString("menu","DefaultName")));
+      CreateText(4,SURVIVE_BEG_X+155,FAME_BEG_Y+i*30,0,GetRe(GetDefaultRegPat(),"SurviveScores"+itoa(i),0));
+    }
+  }
+  // если игрок только что сыграл но его результат не попал в таблицу рекордов
+  i = MAX_RECORD+1;
+  if( GetGlobValI("NewRecord",999 )==MAX_RECORD )
+  {
+    CreateText(3,CAMPAIGN_BEG_X,FAME_BEG_Y+i*30,0,GetRe(GetDefaultRegPat(),"CampaignName"+itoa(MAX_RECORD),GetString("menu","DefaultName")));
+    CreateText(3,CAMPAIGN_BEG_X+155,FAME_BEG_Y+i*30,0,GetRe(GetDefaultRegPat(),"CampaignScores"+itoa(MAX_RECORD),0));
+  }
+  else if( GetGlobValI("NewRecord",999 )==MAX_RECORD+100 )
+  {
+    CreateText(3,SURVIVE_BEG_X,FAME_BEG_Y+i*30,0,GetRe(GetDefaultRegPat(),"SurviveName"+itoa(MAX_RECORD),GetString("menu","DefaultName")));
+    CreateText(3,SURVIVE_BEG_X+155,FAME_BEG_Y+i*30,0,GetRe(GetDefaultRegPat(),"SurviveScores"+itoa(MAX_RECORD),0));
+  }
+  SetGlobValI("NewRecord",999 );
+}
+
+SaveFame()
+{
+  int    i,save;
+  string type;
+  if( GetRe(GetDefaultRegPat(),"GameTypeSurvive",0) )
+    type = "Survive";// для survive
+  else
+    type = "Campaign";
+  for( save = 0; save < MAX_RECORD; save++ )
+    if( GetRe(GetDefaultRegPat(),type+"Scores"+itoa(save),0) < GetRe(GetDefaultRegPat(),"PlayerScores",0) )
+      break;
+  for( i = MAX_RECORD; i > save ; i-- )
+  { // сдвигаем таблицу рекордов
+    SetRe( GetDefaultRegPat(),type+"Scores"+itoa(i),GetRe(GetDefaultRegPat(),type+"Scores"+itoa(i-1),0) );
+    SetRe( GetDefaultRegPat(),type+"Name"+itoa(i),GetRe(GetDefaultRegPat(),type+"Name"+itoa(i-1),GetString("menu","DefaultName")) );
+  }
+  SetRe( GetDefaultRegPat(),type+"Scores"+itoa(save),GetRe(GetDefaultRegPat(),"PlayerScores",0) );
+  SetRe( GetDefaultRegPat(),type+"Name"+itoa(save),GetRe(GetDefaultRegPat(),"PlayerName",GetString("menu","DefaultName")) );
+  if( GetRe(GetDefaultRegPat(),"GameTypeSurvive",0) )
+    save += 100;
+  SetGlobValI("NewRecord",save );
+}

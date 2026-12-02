@@ -1,0 +1,1386 @@
+#define COMMON_MENU_H   aaa
+//----------------------------------------------------------------------------
+//  @brief
+
+//  @ingroup
+    
+//  2003 created. wit.
+//          * 2005Feb09 vitally modified. Zmanovsky Peter.
+//          * 2005Sep28 *zm. переделана система менюшек. слегка.. вот уже в который раз..
+//  (C) 2004-2005    Sigma-Team
+//-----------------------------------------------------------------------------
+
+#ifndef COMMON_STATEBAR_H
+    #include "maps\common_statebar.lgc"
+#endif
+
+#ifndef COMMON_INVENTORY_H
+    #include "maps\common_inventory.lgc"
+#endif
+
+#ifndef COMMON_CHARSCREEN_H
+    #include "maps\common_charscreen.lgc"
+#endif
+
+#ifndef UTIL_QUESTS_H
+    #include "maps\util_quests.lgc"
+#endif
+
+#ifndef UTIL_BRIEFING_H
+    #include "maps\util_briefing.lgc"
+#endif
+
+#ifndef UTIL_REDEFINEKEYS_H
+    #include "maps\util_redefinekeys.lgc"
+#endif
+
+#ifndef UTIL_LOGS_H
+    #include "maps\util_logs.lgc"
+#endif
+
+
+//------------------------------------------------------------------------------------------
+
+//
+#define SND_STEPS_CNT       15
+#define MUS_STEPS_CNT       15
+#define SPEECH_STEPS_CNT       15
+#define DELAY_STEPS_CNT     15
+#define GRAPH_MODES_CNT     3
+
+#define DFLT_SND_VOL	85
+#define DFLT_MUS_VOL	85
+#define DFLT_SPEECH_VOL	100
+
+//
+static int SoundVolume = 0; // 0 - 100
+static int MusicVolume = 0; // 0 - 100
+static int SpeechVolume = 0; // 0 - 100
+static int CurGraphDetail = 0;
+static int CurViolenceMode = 0; // 0 - 1
+static int CurResolution = 0;
+static int CurInputType = 0;// 0 - 1
+static int CurShowPlayerName = 1;// 0 - 1
+static int CurShowDialogsSub = 0;// 0 - 1
+static bool CurShadows = false;
+static int g_iCurFilmEffect = false;
+static int g_iCurVSync = false;
+static int g_iCurBlackWhite = true;
+static int CurTextDelay = 0;        //TEXT_DELAY_MIN - TEXT_DELAY_MAX
+
+static int PrevSoundVolume = 0;
+static int PrevMusicVolume = 0;
+static int PrevSpeechVolume = 0;
+static int PrevCurGraphDetail = 0;
+static int PrevCurViolenceMode = 0;
+static int PrevCurResolution = 0;
+static int PrevCurInputType = 0;
+static int PrevCurShowPlayerName = 0;
+static int PrevCurShowDialogsSub = 0;
+static bool PrevCurShadows = false;
+static bool PrevCurFilmEffect = false;
+static bool PrevCurVSync = false;
+static bool PrevCurBlackWhite = true;
+static int PrevCurTextDelay = 0;
+
+
+//------------------------------------------------------------------------------------------
+static bool gbHideOptionsMenu = false;
+
+//------------------------------------------------------------------------------------------
+static int m_iPrevStateBar = -1;    //-1 - типа неизвестно
+//static int m_iPrevCharScrCurType = 0;
+//static int m_iPrevInventoryIsShown = 0;
+
+//------------------------------------------------------------------------------------------
+PushMenuState()
+{
+    //hide statebar, inventory and charscreen if needed
+    if( m_iPrevStateBar == -1 )
+    {
+        m_iPrevStateBar = StateBar;
+        if( StateBar )
+            ToggleStateBar();
+    }
+    //m_iPrevCharScrCurType = g_iCharScrCurType;
+    //m_iPrevInventoryIsShown = g_bInventoryIsShown;
+//  if( g_iCharScrCurType )
+//      HideCharScreen();
+//  if( g_bInventoryIsShown )
+//      ToggleInventory();
+}
+
+
+//------------------------------------------------------------------------------------------
+PopMenuState()
+{
+    //show statebar, inventory, quests and charscreen if needed
+    if( m_iPrevStateBar != -1 && m_iPrevStateBar != StateBar )
+        ToggleStateBar();
+    m_iPrevStateBar = -1;
+//  if( m_iPrevCharScrCurType != CS_NONE )
+//  {
+//      Log2("ShowCharScreen from PopMenuState()");
+//      ShowCharScreen( m_iPrevCharScrCurType, true );
+//  }
+//  ShowInventory( m_iPrevInventoryIsShown );
+    g_bQuestsMustRedraw = true;
+    ResetFilmEffectIfNeeded();
+}
+
+
+//------------------------------------------------------------------------------------------
+SetNewTextDelay( int delay )
+{
+    //Log2("SetNewTextDelay = " + itoa(delay));
+    if( delay < TEXT_DELAY_MIN )
+        delay = TEXT_DELAY_MIN;
+    if( delay > TEXT_DELAY_MAX )
+        delay = TEXT_DELAY_MAX;
+    //
+    CurTextDelay = delay;
+    SetValI("TextDelay", CurTextDelay );
+    SendCommand( EXT_SET_TEXT_DELAY, CurTextDelay );
+    //
+    SendCommand( EXT_SET_TEXT_DELAY_STRS13, TEXT_DELAY_STR1, TEXT_DELAY_STR2, TEXT_DELAY_STR3 );
+    SendCommand( EXT_SET_TEXT_DELAY_STRS45, TEXT_DELAY_STR4, TEXT_DELAY_STR5 );
+    //
+    int Bar = MenuFindNamed( "BAR_DELAY" );
+    if( Bar )
+    {
+        int NewDir = (CurTextDelay-TEXT_DELAY_MIN) * 256 / (TEXT_DELAY_MAX-TEXT_DELAY_MIN);
+        if( NewDir > 251 )      //standard hack
+            NewDir = 251;
+        Action( Bar, ACT_CHANGE_DIRECTION, NewDir );
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+GetDfltSndVol()
+{
+	int ret = GetGlobValI("iLastSoundVolume", DFLT_SND_VOL);
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+GetDfltMusVol()
+{
+	int ret = GetGlobValI("iLastMusicVolume", DFLT_MUS_VOL);
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+GetDfltSpeechVol()
+{
+	int ret = GetGlobValI( "iLastSpeechVolume", DFLT_SPEECH_VOL );
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+//установка нового значения громкости звука 0-SND_STEPS_CNT
+SetNewSoundVolume( int volume )
+{
+    if( volume < 0 )
+        volume = 0;
+    if( volume > 100 )
+        volume = 100;
+    //
+    SoundVolume = volume;
+    SetValI( "SoundVolume", SoundVolume );
+    SetGlobValI("iLastSoundVolume", SoundVolume);//zmNEW2006Mar28
+    SetSoundVolume( SoundVolume );
+    //
+    int Bar = MenuFindNamed( "SND_BAR" );
+    if( Bar )
+    {
+        int NewDir = SoundVolume * 256 / 100;
+        if( NewDir > 251 )      //standard hack
+            NewDir = 251;
+        Action( Bar, ACT_CHANGE_DIRECTION, NewDir );
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+//установка нового значения громкости музыки 0-MUS_STEPS_CNT
+SetNewMusicVolume( int volume )
+{
+    if( volume < 0 )
+        volume = 0;
+    if( volume > 100 )
+        volume = 100;
+    //
+    MusicVolume = volume;
+    SetValI( "MusicVolume", MusicVolume );
+    SetGlobValI("iLastMusicVolume", MusicVolume);//zmNEW2006Mar28
+    SetMusicVolume( MusicVolume );
+    //
+    int Bar = MenuFindNamed( "MUS_BAR" );
+    if( Bar )
+    {
+        int NewDir = MusicVolume * 256 / 100;
+        if( NewDir > 251 )      //standard hack
+            NewDir = 251;
+        Action( Bar, ACT_CHANGE_DIRECTION, NewDir );
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+//установка нового значения громкости музыки 0-SPEECH_STEPS_CNT
+SetNewSpeechVolume( int volume )
+{
+    if( volume < 0 )
+        volume = 0;
+    if( volume > 100 )
+        volume = 100;
+    //
+    SpeechVolume = volume;
+    SetValI( "SpeechVolume", SpeechVolume );
+    SetGlobValI( "iLastSpeechVolume", SpeechVolume );
+    SetSpeechVolume( SpeechVolume );
+    Log2("SetSpeechVolume - " + itoa(SpeechVolume));
+    //
+    int Bar = MenuFindNamed( "VOICE_BAR" );
+    if( Bar )
+    {
+        int NewDir = SpeechVolume * 256 / 100;
+        if( NewDir > 251 )      //standard hack
+            NewDir = 251;
+        Action( Bar, ACT_CHANGE_DIRECTION, NewDir );
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+SetNewDifficulty( int iVal )
+{
+    SetGameDifficulty( iVal, false );
+    SetDifficultyText();
+}
+
+
+//------------------------------------------------------------------------------------------
+SetNewViolenceMode( int iVal )
+{
+    if( iVal < 0 )
+        iVal = VM_COUNT - 1;    //для зацикленности
+    if( iVal >= VM_COUNT )
+        iVal = 0;               //для зацикленности
+    //
+    CurViolenceMode = iVal;
+    SetValI( "ViolenceMode", CurViolenceMode );
+    //установка текста
+    int text = MenuFindNamed("VM_TEXT");
+    if(text)
+    {
+        string buf = GetString( "menu", VM_TEXTS[ CurViolenceMode ] );
+        Action( text, ACT_SET_TEXT, &buf );
+    }
+}
+
+//------------------------------------------------------------------------------------------
+SetNewInputType( int iVal )
+{
+    if( iVal < 0 )
+        iVal = 0;
+    if( iVal >= 2 )
+        iVal = 0;
+    //
+    CurInputType = iVal;
+    SetValI( "InputType", CurInputType );
+    //установка текста
+    int text = MenuFindNamed("INPUT_TYPE_TEXT");
+    string buf;
+    if      ( CurInputType == 0 ) buf = GetString( "menu", "KeybAndMouse" );
+    else if ( CurInputType == 1 ) buf = GetString( "menu", "KeybAndGamepad" );
+    Action( text, ACT_SET_TEXT, &buf );
+}
+
+//------------------------------------------------------------------------------------------
+SetNewShowPlayerName( int iVal )
+{
+    if ( iVal )
+        CurShowPlayerName = 1;
+    else
+        CurShowPlayerName = 0;
+    SetValI("ShowPlayerName", CurShowPlayerName );
+    if ( CurShowPlayerName )
+        Action(MenuFindNamed("SHOW_PLAYER_NAME_CHK"),ANI_MENUSTANDUP);
+    else
+        Action(MenuFindNamed("SHOW_PLAYER_NAME_CHK"),ANI_MENUSTANDDOWN);
+}
+
+
+//------------------------------------------------------------------------------------------
+SetNewShowDialogsSub(int iVal)
+{
+	CurShowDialogsSub = iVal;
+    SetValI( "ShowDialogsSub", CurShowDialogsSub );
+    SendCommand(Ext_ShowDialogsSub, CurShowDialogsSub);
+    //
+    if(CurShowDialogsSub)
+        Action(MenuFindNamed("DIOLOGS_SUB"),ANI_MENUSTANDUP);
+    else
+        Action(MenuFindNamed("DIOLOGS_SUB"),ANI_MENUSTANDDOWN);
+}
+
+
+//------------------------------------------------------------------------------------------
+SetNewResolution( int iVal )
+{
+    if( iVal < 0 )
+        iVal = 0;
+    if( iVal >= RT_COUNT )
+        iVal = RT_COUNT - 1;
+
+    while ( !GetGraphScreenAvailable(RT_SCREEN_X[iVal], RT_SCREEN_Y[iVal]) )
+    {
+        if ( iVal > CurResolution )
+            if ( iVal < (RT_COUNT - 1) )
+                iVal++;
+            else
+                iVal = 0;
+        else if ( iVal < CurResolution )
+            if ( iVal > 0 )
+                iVal--;
+            else
+                iVal = 0;
+        else
+            iVal = 0;
+        if ( iVal == 0 )
+            break;
+    }
+    //
+    CurResolution = iVal;
+    SetValI( "Resolution", CurResolution );
+    //установка текста
+    int text = MenuFindNamed("RES_TEXT");
+    if(text)
+    {
+        string buf = GetString( "menu", RT_TEXTS[ CurResolution ] );
+        Action( text, ACT_SET_TEXT, &buf );
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+SetChecShadowState()
+{
+    int btn = MenuFindNamed("SHD_CHECK");
+    if(CurGraphDetail == 0)
+        Action(btn,ACT_CHANGE_ANIMATION,ANI_MENUDISABLE);
+}
+
+
+//------------------------------------------------------------------------------------------
+//должна идти всегда посде GraphDetail
+SetNewShadows( bool bVal, bool bSetBtn )
+{
+    int btn = MenuFindNamed("SHD_CHECK");
+    if( !bSetBtn )//если пришло после нажатия, то берем значение с кнопки
+    {
+        int anim = GetAnimation(btn);
+        bVal = (anim==ANI_MENUSTANDUP || anim==ANI_MENUSELECTUP);
+    }
+    //
+    CurShadows = bVal;
+    //
+    //if(CurGraphDetail == 0)
+    //  CurShadows = false;
+    //
+    SetValI("Shadows", CurShadows );
+    LogToConsole("CurShadows - " + itoa(CurShadows));
+    //
+    if(bSetBtn)//если пришло с реестра, то устанавливаем анимацию кнопке
+    {
+        int anim = ANI_MENUSTANDDOWN;
+        if(CurShadows)
+            anim = ANI_MENUSTANDUP;
+        Action(btn,ACT_CHANGE_ANIMATION,anim);
+    }
+    //
+    SetChecShadowState();
+}
+
+
+//------------------------------------------------------------------------------------------
+SetNewFilmEffect(bool bVal, bool bSetBtn)
+{
+    int btn = MenuFindNamed("FILM_CHECK");
+    //если пришло после нажатия, то берем значение с кнопки
+	if( !bSetBtn )//если пришло после нажатия, то берем значение с кнопки
+	{
+        int anim = GetAnimation(btn);
+        bVal = (anim==ANI_MENUSTANDUP || anim==ANI_MENUSELECTUP);
+	}
+	//
+	g_iCurFilmEffect = bVal;
+    //
+    SetValI("FilmEffect", g_iCurFilmEffect);
+    LogToConsole("CurFilmEffect - " + itoa(g_iCurFilmEffect));
+    //
+    if(bSetBtn)//если пришло с реестра, то устанавливаем анимацию кнопке
+    {
+        int anim = ANI_MENUSTANDDOWN;
+        if(g_iCurFilmEffect)
+            anim = ANI_MENUSTANDUP;
+        Action(btn,ACT_CHANGE_ANIMATION,anim);
+    }
+}
+
+//------------------------------------------------------------------------------------------
+SetNewVSync(bool bVal, bool bSetBtn)
+{
+    int btn = MenuFindNamed("VSYNC");
+    //если пришло после нажатия, то берем значение с кнопки
+	if( !bSetBtn )//если пришло после нажатия, то берем значение с кнопки
+	{
+        int anim = GetAnimation(btn);
+        bVal = (anim==ANI_MENUSTANDUP || anim==ANI_MENUSELECTUP);
+	}
+	//
+	g_iCurVSync = bVal;
+    //
+    SetGlobValI("VSync", g_iCurVSync);
+    LogToConsole("CurVSync - " + itoa(g_iCurVSync));
+    //
+    if(bSetBtn)//если пришло с реестра, то устанавливаем анимацию кнопке
+    {
+        int anim = ANI_MENUSTANDDOWN;
+        if(g_iCurVSync)
+            anim = ANI_MENUSTANDUP;
+        Action(btn,ACT_CHANGE_ANIMATION,anim);
+    }
+}
+
+//------------------------------------------------------------------------------------------
+SetNewBlackWhite(bool bVal, bool bSetBtn)
+{
+    int btn = MenuFindNamed("BLACK_WHITE");
+    //если пришло после нажатия, то берем значение с кнопки
+	if( !bSetBtn )//если пришло после нажатия, то берем значение с кнопки
+	{
+        int anim = GetAnimation(btn);
+        bVal = (anim==ANI_MENUSTANDUP || anim==ANI_MENUSELECTUP);
+	}
+	//
+	g_iCurBlackWhite = bVal;
+    //
+    SetGlobValI("BlackWhite", g_iCurBlackWhite);
+    LogToConsole("CurBlackWhite - " + itoa(g_iCurBlackWhite));
+    //
+    if(bSetBtn)//если пришло с реестра, то устанавливаем анимацию кнопке
+    {
+        int anim = ANI_MENUSTANDDOWN;
+        if(g_iCurBlackWhite)
+            anim = ANI_MENUSTANDUP;
+        Action(btn,ACT_CHANGE_ANIMATION,anim);
+    }
+}
+
+//------------------------------------------------------------------------------------------
+GetCurResolution()
+{
+    int ret = RT_DEFAULT;
+    //
+    int x = ScreenX();
+    int y = ScreenY();
+    //
+    int i;
+    for( i = 0; i < RT_COUNT; i++ )
+    {
+        if( RT_SCREEN_X[i] == x && RT_SCREEN_Y[i] == y )
+        {
+            ret = i;
+            break;
+        }
+    }
+    //
+    return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+AssignResolution()
+{
+    CurResolution = GetValI( "Resolution", GetCurResolution() );
+    if ( !GetGraphScreenAvailable( RT_SCREEN_X[CurResolution], RT_SCREEN_Y[CurResolution] ) )
+        CurResolution = 0;
+    SetGraphScreen( RT_SCREEN_X[CurResolution], RT_SCREEN_Y[CurResolution] );
+    //на всякий случай пересоздаем DamageFrame, т.к. для разных разрешений разные
+    CreateHpFrameSprite();
+}
+
+//------------------------------------------------------------------------------------------
+AssignInputType()
+{
+    CurInputType = GetValI( "InputType", INPUT_TYPE_DEFAULT );
+    SetInputType(CurInputType);
+}
+
+//------------------------------------------------------------------------------------------
+AssignShadows()
+{
+    CurShadows = GetValI("Shadows", true );
+    SendCommand( EXT_SETDRAWSHADOW, CurShadows );
+}
+
+
+//------------------------------------------------------------------------------------------
+AssignFilmEffect()
+{
+	g_iCurFilmEffect = GetValI("FilmEffect", true );
+	ResetFilmEffectIfNeeded();
+}
+//------------------------------------------------------------------------------------------
+AssignVSync()
+{
+	g_iCurVSync = GetGlobValI("VSync", true );
+}
+//------------------------------------------------------------------------------------------
+AssignBlackWhite()
+{
+	g_iCurBlackWhite = GetGlobValI("BlackWhite", true );
+}
+
+
+//------------------------------------------------------------------------------------------
+//AVV_GRAPHMODE         1
+//AVV_VIOLENCEMODE      2
+//AVV_ALL               3
+AssignVidsVisibility(int iType)
+{
+    if( iType == AVV_GRAPHMODE || iType == AVV_ALL )
+    {
+        int detail = GetValI("GraphDetail", 2);
+        TurnOffVidArray( LowDetailVids, sizeof( LowDetailVids ) / sizeof(int), detail <= 0 );
+        TurnOffVidArray( MediumDetailVids, sizeof( MediumDetailVids ) / sizeof(int), detail <= 1 );
+    }
+    //
+    if( iType == AVV_VIOLENCEMODE || iType == AVV_ALL )
+    {
+        CurViolenceMode = GetValI( "ViolenceMode", VM_DEFAULT );
+        //
+        //
+        int NewGamma = GammaEncodeToDword( VM_BLOODGAMMA_RED[GetRealViolenceMode()],
+                        VM_BLOODGAMMA_GREEN[GetRealViolenceMode()],VM_BLOODGAMMA_BLUE[GetRealViolenceMode()] );
+
+        //выключаем, если надо и красим гаммой
+        int size = sizeof( ViolentVids ) / sizeof(int);
+        if( VM_TURNOFF_VIDS[GetRealViolenceMode()] )
+            TurnOffVidArray( ViolentVids, size, true );
+		//
+        int size2 = sizeof( ViolentVids2 ) / sizeof(int);
+        if( VM_TURNOFF_VIDS2[GetRealViolenceMode()] )
+            TurnOffVidArray( ViolentVids2, size2, true );
+        //
+        SetGammaVidArray( ViolentVids, size, NewGamma );
+        SetGammaVidArray( ViolentVids2, size2, NewGamma );
+        //
+        SetVidColorBlood(VM_RED_BLOOD[GetRealViolenceMode()]);
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+AssignGraphDetail()
+{
+    //change current graph detail
+    int detail = GetValI("GraphDetail", 2);
+    int realDetail = 0;
+    //
+    if( detail == 0 )
+        realDetail = GRAPHDETAIL_LOW;
+    else
+    if( detail == 1 )
+        realDetail = GRAPHDETAIL_MEDIUM;
+    else
+    if( detail == 2 )
+        realDetail = GRAPHDETAIL_MEDIUM;//GRAPHDETAIL_HIGHEST;  //zmNEW2005Dec19
+    //
+    AssignVidsVisibility(AVV_GRAPHMODE);
+    //
+    LogToConsole( "Set graph detail " + itoa( realDetail ) );
+    SetGraphDetail( realDetail );
+    //
+    UntiBug_HaHaHaHaHaHaHaHaHaHaHaHa_Durdom();
+}
+
+
+//------------------------------------------------------------------------------------------
+LocalFromAbs( int iGraphDetail )
+{
+    int ret = 0;
+    if( iGraphDetail == GRAPHDETAIL_LOW )
+        ret = 0;
+    else
+    if( iGraphDetail == GRAPHDETAIL_MEDIUM )
+        ret = 1;
+    else
+    if( iGraphDetail == GRAPHDETAIL_HIGHEST )
+        ret = 2;
+    //
+    return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+//установка нового значения уровня детализации графики
+SetNewGraphDetail(int detail, bool bChangeShadows)
+{
+	LogToConsole("SetNewGraphDetail");
+    if( detail < 0 )
+        detail = 0;
+    if( detail > GRAPH_MODES_CNT-1 )
+        detail = GRAPH_MODES_CNT-1;
+    //
+    CurGraphDetail = detail;
+    //
+    bool bShadows = false;
+    string str;
+    if( detail == 0 )
+        str = GetString( "menu", "Low" );
+    else
+    if( detail == 1 )
+        str = GetString( "menu", "Medium" );
+    else
+    if( detail == 2 )
+    {
+        str = GetString( "menu", "High" );
+        bShadows = true;
+    }
+    //
+    if(bChangeShadows)
+        SetNewShadows( bShadows, true );
+    //
+    static int text = 0;
+    if( !text )
+        text = MenuFindNamed( "GRAPHMODE_NAME" );
+    if( text )
+        Action( text, ACT_SET_TEXT, &str );
+}
+
+
+//------------------------------------------------------------------------------------------
+static int pCLicked = 0;
+#define BT_SOUND    0
+#define BT_MUSIC    1
+#define BT_DELAY    2
+#define BT_DIFF     3
+#define BT_SPEECH   4
+
+//------------------------------------------------------------------------------------------
+ControlSndScroll( int pBtn, int iBarType )
+{
+    if( pCLicked && pCLicked != pBtn || !pBtn)
+        return;
+    //
+    int len = 120;
+    int height = 30;
+    //
+    int x = GetInputAction(IA_SCREEN_MOUSE_X) - ToScreenX(GetX(pBtn)) + len / 2;
+    int y = ToScreenY( GetY(pBtn), GetZ(pBtn) );
+    //
+    if( x < 0 )
+    {
+        if( x < -30 || pCLicked != pBtn )
+            return;
+        x = 0;
+    }
+    if( x > len )
+    {
+        if( x > len + 30 || pCLicked != pBtn )
+            return;
+        x = len;
+    }
+    if( GetInputAction(IA_SCREEN_MOUSE_Y) < y - height/2 )
+    {
+        if( GetInputAction(IA_SCREEN_MOUSE_Y) < y - height/2 - 30 || pCLicked != pBtn )
+            return;
+    }
+    if( GetInputAction(IA_SCREEN_MOUSE_Y) > y + height/2 )
+    {
+        if( GetInputAction(IA_SCREEN_MOUSE_Y) > y + height/2 + 30 || pCLicked != pBtn )
+            return;
+    }
+    //
+    pCLicked = pBtn;
+    //
+    int val = x * 100 / len;
+    if( iBarType == BT_DELAY )
+        val = x * (TEXT_DELAY_MAX-TEXT_DELAY_MIN) / len + TEXT_DELAY_MIN;
+    else
+    if( iBarType == BT_DIFF )
+        val = (x * (GT_COUNT-1) + len/2) / len;
+    //
+    if( iBarType == BT_MUSIC )
+        SetNewMusicVolume(val);
+    else
+    if( iBarType == BT_SOUND )
+        SetNewSoundVolume(val);
+    else
+    if( iBarType == BT_SPEECH )
+        SetNewSpeechVolume(val);
+    else
+    if( iBarType == BT_DELAY )
+        SetNewTextDelay(val);
+    else
+    if( iBarType == BT_DIFF )
+        SetNewDifficulty(val);
+}
+
+
+//------------------------------------------------------------------------------------------
+AssignNeededValues(bool bShowAll)
+{
+    Log2("AssignNeededValues - " + itoa(bShowAll));
+    if( bShowAll )
+    {
+        int i;
+        for ( i = 1; i < MAX_VID_NUM; i++ )
+        {
+            if( GetVidData( i, VID_EXIST ) )
+            {
+                if ( GetVidData( i, VID_SPRITETYPE ) != U_MENU )
+                {
+                    SetVidData( i, VID_HIDE, false );
+                    SetVidData( i, VID_NOT_CREATE_AS_CHILD, false );
+                }
+            }
+        }
+    }
+    //
+    //не надо это уже давно.. zm2005Oct31
+    //SaveOptToDisk();
+    //
+    GetUserName();
+    //
+    //zm2005Oct31
+    //на самом деле коряво тут всё..
+    //bShowAll==false только один раз - из HideAllSprites, SaveOptToDisk() оттуда нафиг не нужно
+    if(bShowAll)
+    {
+        //
+        AssignGameDifficulty();
+        //
+        if( giMenuState != MT_NOMENU )
+            SetValI("GraphDetail", CurGraphDetail);
+        AssignGraphDetail();
+        //
+        SetNewSoundVolume( GetValI("SoundVolume",GetDfltSndVol()) );
+        SetNewMusicVolume( GetValI("MusicVolume",GetDfltMusVol()) );
+        SetNewSpeechVolume( GetValI("SpeechVolume",GetDfltSpeechVol()) );
+        AssignVidsVisibility(AVV_VIOLENCEMODE);
+        AssignResolution();
+        AssignShadows();
+        AssignFilmEffect();
+        AssignVSync();
+        AssignBlackWhite();
+        AssignInputType();
+        SetNewTextDelay( GetValI("TextDelay", TEXT_DELAY_DEFAULT ) );
+        //
+        SaveOptToDisk();
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+SetDefaultValues()
+{
+    if( giMenuState == MT_SOUNDMENU || giMenuState == MT_PAUSEMENU )
+    {
+        SetNewSoundVolume( DFLT_SND_VOL );
+        SetNewMusicVolume( DFLT_MUS_VOL );
+        SetNewSpeechVolume( DFLT_SPEECH_VOL );
+    }
+    else
+    if( giMenuState == MT_PAUSEMENU )
+    {
+        SetNewGraphDetail( 2, false );
+    }
+    else
+    if( giMenuState == MT_GRAPHMENU )
+    {
+    	LogToConsole("SetDefaultValues");
+        SetNewGraphDetail( 2, false );
+        SetNewResolution( RT_RES0 );
+        SetNewShadows( true/*CurShadows*/, true );
+        SetNewFilmEffect( true, true );
+        SetNewVSync( true, true );
+        SetNewBlackWhite( true, true );
+        SetNewViolenceMode( VM_DEFAULT );
+    }
+    else
+    if( giMenuState == MT_CONTROLSMENU )
+    {
+        SetNewInputType( INPUT_TYPE_DEFAULT );
+    }
+    else
+    if( giMenuState == MT_GAMEMENU )
+    {
+        SetNewDifficulty( GT_DEFAULT );
+        SetNewTextDelay( TEXT_DELAY_DEFAULT );
+        SetNewShowPlayerName(1);
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+PushValues()
+{
+    PrevSoundVolume = SoundVolume;
+    PrevMusicVolume = MusicVolume;
+    PrevSpeechVolume = SpeechVolume;
+    PrevCurGraphDetail = CurGraphDetail;
+    PrevCurViolenceMode = CurViolenceMode;
+    PrevCurResolution = CurResolution;
+    PrevCurInputType = CurInputType;
+    PrevCurShowPlayerName = CurShowPlayerName;
+    PrevCurShowDialogsSub = CurShowDialogsSub;
+    PrevCurShadows = CurShadows;
+    PrevCurFilmEffect = g_iCurFilmEffect;
+    PrevCurVSync = g_iCurVSync;
+    PrevCurBlackWhite = g_iCurBlackWhite;
+    PrevCurTextDelay = CurTextDelay;
+    PrevGameDifficulty = CurGameDifficulty;
+}
+
+
+//------------------------------------------------------------------------------------------
+PopValues()
+{
+	LogToConsole("PopValues");
+    SetNewSoundVolume( PrevSoundVolume );
+    SetNewMusicVolume( PrevMusicVolume );
+    SetNewSpeechVolume( PrevSpeechVolume );
+    SetNewDifficulty( PrevGameDifficulty );
+    SetNewGraphDetail( PrevCurGraphDetail, false );
+    SetNewResolution( PrevCurResolution );
+    SetNewInputType( PrevCurInputType );
+    SetNewShowPlayerName(PrevCurShowPlayerName);
+    SetNewShowDialogsSub(PrevCurShowDialogsSub);
+    SetNewViolenceMode( PrevCurViolenceMode );
+    SetNewShadows( PrevCurShadows, true );
+    SetNewFilmEffect( PrevCurFilmEffect, true );
+    SetNewVSync( PrevCurVSync, true );
+    SetNewBlackWhite( PrevCurBlackWhite, true );
+    SetNewTextDelay( PrevCurTextDelay );
+}
+
+
+//------------------------------------------------------------------------------------------
+CreateOptionsMenu(int iMenuType)
+{
+	//
+	if(!Flagman(giCurArmy) || !IsCharacter(Flagman(giCurArmy)) || gbNetGame)
+	{
+		if(iMenuType == MT_INVMENU && !bCheatInvShow)
+			iMenuType = MT_PAUSEMENU;
+		bLegalInv = false;
+		bCheatInvShow = false;
+	}
+	else
+		bLegalInv = true;
+	//
+    if( giMenuState == MT_SURVMENU || giMenuState == MT_NOMENU ||   //эти проверки вроде для того чтобы
+        giMenuState == MT_PAUSEMENU || giMenuState == MT_INVMENU || //не затереть MT_SURVMENU при вызове
+        giMenuState == MT_LOGSMENU || giMenuState == MT_SHOPMENU    //опций из MT_SURVMENU. и не только
+        || giMenuState == MT_STATMENU )
+    {
+        giPrevMenuState = giMenuState;
+    }
+    //
+    if( iMenuType == MT_LASTMENU )
+    {
+        //выбираем последнее загруженное меню
+        iMenuType = GetValI( "LastMenu", itoa( MT_NOMENU ) );
+
+        //если не запоминали пока
+        if( iMenuType == MT_NOMENU )
+            iMenuType = MT_SOUNDMENU;
+    }
+    //
+    if( giMenuState == iMenuType )
+        return;
+    //
+    LogToConsole( "Load new menu - " + itoa(iMenuType) + " - " +MenuFileNames[ iMenuType ] );
+    //
+    if( iMenuType == MT_SOUNDMENU || iMenuType == MT_GRAPHMENU || iMenuType == MT_CONTROLSMENU || iMenuType == MT_GAMEMENU )
+        SetValI( "LastMenu", itoa( iMenuType ) );
+    //
+    //delete old menu
+    if( giMenuState == MT_SHOPMENU )
+        CloseShop();
+    else
+    if( giMenuState == MT_INVMENU )
+    {
+        ShowInventory( 0 );
+        ToggleCharScreenEx();
+    }
+    else
+    {
+        MenuRelease();
+	    if( giMenuState == MT_STATMENU )
+    	    ToggleStatScr(STT_LEVEL);
+        if( giMenuState == MT_SURVMENU )
+            ToggleCharScreenEx();
+        if( giMenuState == MT_LOGSMENU )
+            DestrLogs();
+    }
+    //create new
+    if( iMenuType == MT_SHOPMENU )
+    {
+    	DestrLev10Texts();
+        CreateShop();
+	}
+    else
+    if( iMenuType == MT_INVMENU )
+    {
+    	DestrLev10Texts();
+        ShowInventory( 1 );
+        ToggleCharScreenEx();
+    }
+    else
+    {
+        if( MenuFileNames[ iMenuType ] != "" )
+            MenuLoad( MenuFileNames[ iMenuType ] );
+	    if( iMenuType == MT_STATMENU )
+    	    ToggleStatScr(STT_LEVEL);
+        if( iMenuType == MT_RKEYSMENU )
+            LoadRKMenu();
+        if( iMenuType == MT_SURVMENU )
+        {
+            ToggleCharScreenEx();
+            RefreshSurvMenu();
+        }
+        if( iMenuType == MT_LOGSMENU )
+            LogsMenuTact();
+    }
+    //zmTEMP- делаем disable некоторые пока ненужные галки
+    if( iMenuType == MT_SOUNDMENU || iMenuType == MT_GAMEMENU )
+    {
+        MenuAction(2203, 999999, ANI_MENUDISABLE) ;
+    }
+
+    //
+    gpDiffText = MenuFindNamed( "MT_DIFFTEXT" );
+    gpDiffBar = MenuFindNamed( "MT_DIFFBAR" );
+    //
+    if( giMenuState == MT_NOMENU )
+    {
+    	//zm2006Mar28
+    	//здесь устанавливаются дефолтовые значения
+    	//уже не помню, почему именно тут
+    	//
+        SoundVolume = GetValI( "SoundVolume", GetDfltSndVol() );
+        MusicVolume = GetValI("MusicVolume", GetDfltMusVol() );
+        SpeechVolume = GetValI("SpeechVolume", GetDfltSpeechVol() );
+        CurGameDifficulty = GetValI("Difficulty", GT_DEFAULT );
+        //zmNEW2005Dec20 - из-за того, что high-графику убрали, вылез глюк
+        //
+        //CurGraphDetail = LocalFromAbs( GetGraphDetail() );  //??
+        //if(CurGraphDetail == 1)
+        //{
+        //  int buf = GetValI("GraphDetail", 2);
+        //    if( buf == 2 )  //вдруг на самом деле high - графика выставлена
+        //        CurGraphDetail = 2;
+        //}
+        //
+        //*zm2006Mar28
+        CurGraphDetail = GetValI("GraphDetail", 2);
+        //
+        CurResolution = GetCurResolution();                 //??
+        CurInputType = GetValI("InputType", INPUT_TYPE_DEFAULT );
+        CurShowPlayerName = GetValI("ShowPlayerName", 1 );
+        CurShowDialogsSub = GetValI( "ShowDialogsSub", 1 );
+        CurViolenceMode = GetValI( "ViolenceMode", VM_DEFAULT );
+
+        //CurShadows = SendCommand(EXT_GETDRAWSHADOW);        //??
+        //*zm2006Mar28
+        CurShadows = GetValI("Shadows", true );
+        g_iCurFilmEffect = GetValI("FilmEffect", true );
+        g_iCurVSync = GetGlobValI("VSync", true );
+        g_iCurBlackWhite = GetGlobValI("BlackWhite", true );
+        //
+        CurTextDelay = GetValI("TextDelay", TEXT_DELAY_DEFAULT );
+        PushValues();
+    }
+    //
+    SetNewSoundVolume( SoundVolume );
+    SetNewMusicVolume( MusicVolume );
+    SetNewSpeechVolume( SpeechVolume );
+    SetNewDifficulty( CurGameDifficulty );
+    SetNewGraphDetail( CurGraphDetail, false );
+    SetNewResolution( CurResolution );
+    SetNewInputType( CurInputType );
+    SetNewShowPlayerName( CurShowPlayerName );
+    SetNewShowDialogsSub( CurShowDialogsSub );
+
+    SetNewViolenceMode( CurViolenceMode );
+    LogToConsole("CreateOptionsMenu " + itoa(iMenuType));
+    SetNewShadows( CurShadows, true );
+    SetNewFilmEffect( g_iCurFilmEffect, true );
+    SetNewVSync( g_iCurVSync, true );
+    SetNewBlackWhite( g_iCurBlackWhite, true );
+    SetNewTextDelay( CurTextDelay );
+
+    //
+    if( giMenuState == MT_NOMENU )
+        PushMenuState();
+    //pause again, cause it was unpause while hiding menus
+    Pause( 1 );
+    //
+    if( iMenuType == MT_NOMENU )
+    {
+        SetScrollTypeEx( ST_DEFAULT );
+        bLegalShop = false;     //затираем, когда все менюшки закрылись
+        bLegalInv = false;
+    }
+    else
+        SetScrollTypeEx( ST_INVENTORY );
+    //
+	int spr = MenuFindNamed( "MT_SHOPMENU" );
+	if( spr && (g_iSurviveMode || gbNetGame))
+	{
+		Destroy(spr);
+        Destroy(MenuFind(816));// wit теперь эти надписи сделаны видами
+	}
+	else
+	if(spr && !bLegalShop)// && !Z_DEBUG)
+	{
+		//Destroy(spr);
+		string buf = "StatM";
+		Action( spr, ACT_SET_TEXT, &buf );
+    	Action( MenuFind(816, 999999), ACT_CHANGE_DIRECTION, 15 + 256/6 * 0);
+    }
+    //
+    spr = MenuFindNamed( "MT_INVMENU" );
+    if(g_iSurviveMode || !bLegalInv || gbNetGame)
+	{
+		if(spr)
+			Destroy(spr);
+        Destroy(MenuFind(819, 0));// wit теперь эти надписи сделаны видами
+    }
+    //
+    spr = MenuFindNamed( "MT_LOGSMENU" );
+    if(g_iSurviveMode || gbNetGame)
+    {
+		if(spr)
+			Destroy(spr);
+        Destroy(MenuFind(819, 1));// wit теперь эти надписи сделаны видами
+    }
+    //
+#ifdef NET_GAME_RUN
+	if(iMenuType == MT_PAUSEMENU)
+	{
+		spr = MenuFindNamed( "MT_RESTART" );
+		Destroy(spr);
+		spr = MenuFindNamed( "MT_RESTART_TEXT" );
+		Destroy(spr);
+	}
+#endif
+    //
+    giMenuState = iMenuType;
+    //
+    Log2( "End of new menu creating. CurTime = " + itoa(GetTime()) );
+}
+
+
+//------------------------------------------------------------------------------------------
+MustHideOptionsMenu()
+{
+    bool ret = gbHideOptionsMenu;
+    gbHideOptionsMenu = false;
+    return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+HideOptionsMenu()
+{
+    if( giMenuState != MT_NOMENU )
+        CreateOptionsMenu( MT_NOMENU );
+    if(WinTextCreated && (!WinText1 || !WinText2))
+		CreateWinText();
+	//
+	//*zmNEW2006Mar27
+	int pp;
+	for( pp = 0; pp < NetPlCnt; pp++ )
+	{
+		EquipsTact( NetPlArmy[pp] );
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+CloseMenuWndAndAssign()
+{
+    Log2("CloseMenuWndAndAssign() - " + itoa(giPrevMenuState) + " - " + itoa(giMenuState));
+
+    //не применяем установки для менюшек, где точно ничего не менялось
+    if(giMenuState !=MT_INVMENU && giMenuState !=MT_LOGSMENU && giMenuState !=MT_SHOPMENU
+        && giMenuState !=MT_SURVMENU && giMenuState !=MT_STATMENU)
+    {
+        AssignNeededValues(true);
+    }
+    //
+    if( giPrevMenuState == MT_SURVMENU && giMenuState != MT_SURVMENU )
+        CreateOptionsMenu(MT_SURVMENU);
+    else
+    if(     ( giMenuState == MT_SOUNDMENU || giMenuState == MT_GRAPHMENU
+                    || giMenuState == MT_CONTROLSMENU || giMenuState == MT_GAMEMENU )
+            &&  ( giPrevMenuState != MT_NOMENU )
+        )
+    {
+        //это мы так выходим из меню опций во время игры
+        CreateOptionsMenu(giPrevMenuState);
+    }
+    else
+        gbHideOptionsMenu = true;
+}
+
+
+//------------------------------------------------------------------------------------------
+TactOptionsMenu()
+{
+    if(gbMsgDlg)
+    {
+        MessageDlgTact();
+        return;
+    }
+
+    int btn = MenuLClick();
+    if( btn && btn == MenuFindNamed( "GOTO_CANCEL" ) ||
+         GetKey()==VK_ESCAPE && giMenuState != MT_RKEYSMENU && giMenuState != MT_SURVMENU )
+    {
+        if( giMenuState != MT_PAUSEMENU )
+            PopValues();
+        CloseMenuWndAndAssign();
+    }
+//
+    int b1 = GetInputAction(IM_LBUTTONCLICK);
+    int b2 = MenuLClick();
+    if( giMenuState == MT_RKEYSMENU )
+    {
+        if( RKMenuTact() )
+            gbHideOptionsMenu = false;
+    }
+    else
+    if( b1 || b2 )
+    {
+    	//Log2("b1b2 = " + itoa(b1) + "-"+ itoa(b2));
+        int Buttons[ MT_COUNT ];
+        int i;
+        for(i = 0; i < MT_COUNT; i++)
+        	Buttons[i] = 0;
+		//
+        Buttons[ MT_NOMENU ] = 0;
+        Buttons[ MT_PAUSEMENU ] = MenuFindNamed( "MT_PAUSEMENU" );
+        Buttons[ MT_SOUNDMENU ] = MenuFindNamed( "MT_SOUNDMENU" );
+        Buttons[ MT_GRAPHMENU ] = MenuFindNamed( "MT_GRAPHMENU" );
+        Buttons[ MT_CONTROLSMENU ] = MenuFindNamed( "MT_CONTROLSMENU" );
+        Buttons[ MT_GAMEMENU ] = MenuFindNamed( "MT_GAMEMENU" );
+        Buttons[ MT_RKEYSMENU ] = MenuFindNamed( "MT_RKEYSMENU" );
+        Buttons[ MT_LASTMENU ] = MenuFindNamed( "MT_LASTMENU" );
+        if( !Buttons[ MT_LASTMENU ] )
+            Buttons[ MT_LASTMENU ] = MenuFindNamed( "MT_MAINMENU" );
+        Buttons[ MT_INVMENU ] = MenuFindNamed( "MT_INVMENU" );
+        Buttons[ MT_LOGSMENU ] = MenuFindNamed( "MT_LOGSMENU" );
+        //
+        Buttons[ MT_SHOPMENU ] = MenuFindNamed( "MT_SHOPMENU" );
+        if(!bLegalShop)
+        {
+        	Buttons[ MT_STATMENU ] = Buttons[ MT_SHOPMENU ];
+        	Buttons[ MT_SHOPMENU ] = 0;
+        }
+        //
+        if( giMenuState == MT_SURVMENU )
+            Buttons[ MT_PAUSEMENU ] = MenuFindNamed( "BUTT_Cancel" );
+        Buttons[ MT_SURVMENU ] = 0;
+        //
+        //get screen coordinates of mouse
+        int x = GetInputAction(IA_SCREEN_MOUSE_X);
+        int y = GetInputAction(IA_SCREEN_MOUSE_Y);
+
+        //change menu if needed
+        for( i = MT_PAUSEMENU; i < MT_COUNT; i++ )
+        if( Buttons[ i ] && GetVidData(3740, VID_COUNT) == 0)	//3740 - затычка при показанном info
+        {
+            int bX = ToScreenX( GetX( Buttons[ i ] ) );
+            int bY = ToScreenY( GetY( Buttons[ i ] ), GetZ( Buttons[ i ] ) );
+            //
+            //Log2("aaa - " + itoa(x) + "-" + itoa(y) + "-" + itoa(bX) + "-" + itoa(bY) );
+            //
+            if( x >= bX - 70 && x <= bX + 70 && y >= bY - 15 && y <= bY + 15 )
+            {
+                Log2("menu load from click - " + itoa(i) );
+                CreateOptionsMenu( i );
+
+                if(i != MT_PAUSEMENU && i != MT_INVMENU && i != MT_LOGSMENU && i != MT_SHOPMENU
+                            && i != MT_LASTMENU && i != MT_STATMENU)
+                {
+                    PlaySFX( 47 );
+                }
+                else
+                    PlaySFX( 78 );
+                return;
+            }
+        }
+    }
+    //
+    if( GetInputAction(IM_LBUTTONDOWN) )
+    {
+        ControlSndScroll( MenuFindNamed( "SND_BAR" ), BT_SOUND );
+        ControlSndScroll( MenuFindNamed( "MUS_BAR" ), BT_MUSIC );
+        ControlSndScroll( MenuFindNamed( "VOICE_BAR" ), BT_SPEECH );
+        ControlSndScroll( MenuFindNamed( "BAR_DELAY" ), BT_DELAY );
+        ControlSndScroll( MenuFindNamed( "MT_DIFFBAR" ), BT_DIFF );
+    }
+    else
+        pCLicked = 0;
+
+    //
+    if( btn )
+    {
+        if( btn == MenuFindNamed( "PREV_DELAY" ) )
+            SetNewTextDelay(CurTextDelay-(TEXT_DELAY_MAX-TEXT_DELAY_MIN)/DELAY_STEPS_CNT);
+        else
+        if( btn == MenuFindNamed( "NEXT_DELAY" ) )
+            SetNewTextDelay(CurTextDelay+(TEXT_DELAY_MAX-TEXT_DELAY_MIN)/DELAY_STEPS_CNT);
+        else
+        if( btn == MenuFindNamed( "SND_PREV" ) )
+            SetNewSoundVolume( SoundVolume - 100 / SND_STEPS_CNT );
+        else
+        if( btn == MenuFindNamed( "SND_NEXT" ) )
+            SetNewSoundVolume( SoundVolume + 100 / SND_STEPS_CNT );
+        else
+        if( btn == MenuFindNamed( "MUS_PREV" ) )
+            SetNewMusicVolume( MusicVolume - 100 / MUS_STEPS_CNT );
+        else
+        if( btn == MenuFindNamed( "MUS_NEXT" ) )
+            SetNewMusicVolume( MusicVolume + 100 / MUS_STEPS_CNT );
+        else
+        if( btn == MenuFindNamed( "VOICE_PREV" ) )
+            SetNewSpeechVolume( SpeechVolume - 100 / SPEECH_STEPS_CNT );
+        else
+        if( btn == MenuFindNamed( "VOICE_NEXT" ) )
+            SetNewSpeechVolume( SpeechVolume + 100 / SPEECH_STEPS_CNT );
+        else
+        if( btn == MenuFindNamed( "GRAPH_PREV" ) )
+            SetNewGraphDetail( CurGraphDetail - 1, true );
+        else
+        if( btn == MenuFindNamed( "GRAPH_NEXT" ) )
+            SetNewGraphDetail( CurGraphDetail + 1, true );
+        else
+        if( btn == MenuFindNamed( "GAMEDIF_PREV" ) )
+            SetNewDifficulty( CurGameDifficulty - 1 );
+        else
+        if( btn == MenuFindNamed( "GAMEDIF_NEXT" ) )
+            SetNewDifficulty( CurGameDifficulty + 1 );
+        else
+        if( btn == MenuFindNamed( "VM_PREV" ) )
+            SetNewViolenceMode( CurViolenceMode - 1 );
+        else
+        if( btn == MenuFindNamed( "VM_NEXT" ) )
+            SetNewViolenceMode( CurViolenceMode + 1 );
+        else
+        if( btn == MenuFindNamed( "RES_PREV" ) )
+            SetNewResolution( CurResolution - 1 );
+        else
+        if( btn == MenuFindNamed( "RES_NEXT" ) )
+            SetNewResolution( CurResolution + 1 );
+        else
+        if( btn == MenuFindNamed( "INPUT_TYPE_NEXT" ) )
+            SetNewInputType( CurInputType + 1 );
+        else
+        if( btn == MenuFindNamed( "SHOW_PLAYER_NAME_CHK" ) )
+            SetNewShowPlayerName( CurShowPlayerName ^ 1 );
+        else
+        if( btn == MenuFindNamed( "DIOLOGS_SUB" ) )
+            SetNewShowDialogsSub( CurShowDialogsSub ^ 1 );
+        else
+        if( GetVid(btn) == 2203 && btn == MenuFindNamed( "SHD_CHECK" ) )
+        {
+            SetNewShadows( !CurShadows, false );
+        }
+        else
+        if( GetVid(btn) == 2203 && btn == MenuFindNamed( "FILM_CHECK" ) )
+        {
+            SetNewFilmEffect( !g_iCurFilmEffect, false );
+        }
+        else
+        if( GetVid(btn) == 2203 && btn == MenuFindNamed( "VSYNC" ) )
+        {
+            SetNewVSync( !g_iCurVSync, false );
+        }
+        else
+        if( GetVid(btn) == 2203 && btn == MenuFindNamed( "BLACK_WHITE" ) )
+        {
+            SetNewBlackWhite( !g_iCurBlackWhite, false );
+        }
+        else
+        if( btn == MenuFindNamed( "GOTO_DEFAULT" ) )
+            SetDefaultValues();
+        else
+        if( btn == MenuFindNamed( "GOTO_OK" ) )
+        {
+            CloseMenuWndAndAssign();
+        }
+        else
+        if( btn == MenuFindNamed( "GOTO_GAME" ) )
+        {
+            CloseMenuWndAndAssign();
+        }
+    }
+    else
+    if( GetInputAction(IM_LBUTTONUP) )
+    {
+        //обходим баг с галкой для теней
+        SetNewShadows( CurShadows, true );
+        SetNewFilmEffect( g_iCurFilmEffect, true );
+        SetNewVSync( g_iCurVSync, true );
+        SetNewBlackWhite( g_iCurBlackWhite, true );
+    }
+
+    //
+    if( giMenuState == MT_LOGSMENU )
+        LogsMenuTact();
+}
+
+
+//------------------------------------------------------------------------------------------
+GetRealViolenceMode()
+{
+#ifdef NET_GAME_RUN
+	return VM_DEFAULT;
+#endif
+	return CurViolenceMode;
+}
+
+
+//------------------------------------------------------------------------------------------
+//временно включение белого шума(фильм эффекта)
+ResetFilmEffectIfNeeded()
+{
+	Genocide(794);
+	//
+#ifdef MAINMENU_H
+	return;
+#endif
+	//
+	if(!g_iCurFilmEffect)
+		return;
+	//
+	int x, y;
+	for( y = 128; (y - 127) < ScreenY(); y += 256)
+	for( x = 128; (x - 127) < ScreenX(); x += 256)
+	{
+		CreateSprite(794, x, y, 0);
+	}
+}
+

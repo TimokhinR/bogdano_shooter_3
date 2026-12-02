@@ -1,0 +1,61 @@
+/*#define GAMMA_MORNING  0x2b3a45
+#define GAMMA_DAY      0
+#define GAMMA_EVENING  0x655F45
+#define GAMMA_TIME     80000
+#define RAIN_TIME      140000
+#define WIND_TIME      40000
+#define RAIN_ON_BEGIN  1*/
+
+#include "maps\common.lgc"
+#include "maps\common_compaign.lgc"
+
+
+main()
+{
+  iff(1)
+  {
+    SetMapTypeEx( MAP_TYPE_LEVEL, "Level_01" );
+    SetScrollBoxEx( 0 );
+    InitGame();
+//  if( Z_DEBUG )
+//      SetGamma( 0 );
+  }
+  if( GameTact() )
+    return;
+
+  QuestsTact();
+  CompaignGameTact();
+
+    if ( Flagman(0) )//если игрок в воде
+    {
+        if ( GetX(Flagman(0)) > 2600 && GetY(Flagman(0)) > 6596 && GetX(Flagman(0)) < 4599 && GetY(Flagman(0)) < 8625)
+        {
+            static int old_time = 0;
+            int wave_period;
+            if ( GetAnimation(Flagman(0)) == ANI_STAND )
+                wave_period = 1500;
+            else
+                wave_period = 200;// 50
+            if ( (GetTime()-old_time) > wave_period || old_time > GetTime() )
+            {
+                old_time = GetTime();
+                CreateSprite(1325, GetX(Flagman(0)), GetY(Flagman(0)) + 1, GetZ(Flagman(0)) + 20);
+            }
+        }
+    }
+
+  //iff( SizeTo(Flagman(0),2301,362) < 70 )
+  //{                               
+    //Win();
+  //}
+}
+
+
+F1516_DAMAGE( int iUnit, int iBeatingUnit, int iDamage )
+{
+    bool ret = false;
+    if( GetVid( iBeatingUnit ) == 1406 )    //1406 - tank shell
+        Action( iUnit, ACT_CHANGE_ANIMATION, ANI_DEATH );
+    return ret;
+}
+

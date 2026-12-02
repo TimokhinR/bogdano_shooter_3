@@ -1,0 +1,69 @@
+//
+
+#define TELEZHKA_X                      -116
+#define TELEZHKA_Y                      +29
+
+//-------
+//константы для режма бензопилы
+//-------
+//демка-тизер. 1 - с бензопилой, 2 - с ружьем
+#define Z_TIZER_DEMO_TYPE            1
+
+#define SAW_ZOMBIES_CNT_1       7
+#define SAW_ZOMBIES_CNT         8
+static int SAW_ZOMBIES[SAW_ZOMBIES_CNT] =      {3800, 3805, 3950, 3954, 3972, 3980, 3988, 3984};
+static int SAW_ZOMBIE_SCORE[SAW_ZOMBIES_CNT] = { 200,  270,  200,  100,  300,  600,  400, 1000};
+
+//----------
+#define SAW_MODE_HERO_HP            50
+
+//----------
+//случайный разброс при рождении зомби
+#define SAW_ZOMB_BORN_RADIUS		50
+//изначальная пауза, через которую рожаются монстры
+#define SAW_BORN_PAUSE				10000
+//окончательная пауза
+#define SAW_BORN_PAUSE_MIN			3000
+//время в секундах, через которое пауза между рождениями становится SAW_BORN_PAUSE_MIN
+#define SAW_BORN_PAUSE_MIN_TIME		60
+//----------
+//через столько секунд после закрытия ворот врубается убийственный режим
+#define SAW_BORN_DEATH_TIME         60
+#define SAW_BORN_DEATH_TIME_END     180
+//----------аналогичные параметры для крутого зомбака
+#define SAW_KILLER_PAUSE				10000
+#define SAW_KILLER_PAUSE_MIN			3000
+//через сколько секунд начинают рожаться динамитчики
+#define SAW_KILLER_BEGIN_BORN           75
+//за сколько секунд частота рождения становится минимальной (SAW_KILLER_PAUSE_MIN)
+#define SAW_KILLER_PAUSE_MIN_TIME       30
+//----------
+#define MAX_HERO_SAW_SPEED			100
+//
+#define MAX_HERO_SPEED_NORMAL		220
+//отступ за границы экрана, в котором также не рожаются зомби
+#define SAW_LIM_X					50
+#define SAW_LIM_Y					50
+
+//-------
+//во сколько раз визуально уменьшаем скиллы
+//!!! прописано также в exe-шнике
+#define VIS_SKILLS_DEC              5
+
+//-------
+//сколько процентов от damage наносим герою, если его повреждают объекты 2-ой армии
+#define HERO_DMG_BY_ARMY2           25
+
+//------------------------------------------------------------------------------------------
+//константы для фонарика робота
+//смещение по x и y для первой и второй фары
+static int RoboLightsX[]    =   { 20,  20 };	//{ 110,  110 };
+static int RoboLightsY[]    =   { 20, -20 };	//{ 50, -50 }
+//смещение по x и y для первого и второго луча
+static int RoboLightRaysX[] =   { 20,  20 };	//{ 100,  100 }
+static int RoboLightRaysY[] =   { 20, -20 };	//{ 50, -50 }
+#define ROBO_LIGHT_Z                    30
+
+//-------
+//ненужная скриптовая переменная. без неё не работает.
+static int UnnededVardsfdhrsdswh;

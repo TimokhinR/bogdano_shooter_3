@@ -1,0 +1,1423 @@
+#define COMMON_STATEBAR_H aaa
+
+#define ARMORHIDE_SCROLL -94
+
+//------------------------------------------------------------------------------------------
+#ifndef COMMON_RADAR_H
+	#include "maps\common_radar.lgc"
+#endif
+
+#ifndef HERO_H
+	#include "maps\hero.lgc"
+#endif
+
+#ifndef COMMON_LIGHT_H
+	#include "maps\common_light.lgc"
+#endif
+
+#ifndef CONST_SURVBONUS_H
+    #include "maps\const_survbonus.lgc"
+#endif
+
+
+//------------------------------------------------------------------------------------------
+int ScoresTextSprite = 0;
+static int ArmorSprite=0;
+static int HPArmorBack=0;
+static int WeaponSprite=0;
+static int HeroHpSprite=0;
+static int ArmorHpSprite=0;
+static int CurExpSprite=0;
+static int g_pArmorBack=0;
+
+static int HeroHpSprite_GoalDir=-2;
+static int ArmorHpSprite_GoalDir=-2;
+
+
+static int CurExpSprite_GoalDir=-2;
+//напоминаю: CurExpSprite_GoalDir == 256 - это флаг, для того, чтобы полоска "направлялась" к
+//меньшему GoalDir при пом. увеличения направления, а не уменьшения
+
+
+static int ExpAddText=0;
+static int ExpAddTextX=0;
+static int ExpAddSprite=0;
+static int ExpAddSpriteX=0;
+static int ExpAddSpriteDeltaX=0;
+static int ExpAddSpriteDeltaXGoal=0;
+static int ExpAddSpriteAnimTime=0;
+
+static int EquipItem1=0;
+static int EquipItem2=0;
+static int EquipItem3=0;
+static int EquipItem4=0;
+static int EquipItemText1=0;
+static int EquipItemText2=0;
+static int EquipItemText3=0;
+static int EquipItemText4=0;
+
+static int QuestItem1=0;
+static int QuestItem2=0;
+static int QuestItem3=0;
+static int QuestItem4=0;
+static int QuestItem1BckGrnd=0;
+static int QuestItem2BckGrnd=0;
+static int QuestItem3BckGrnd=0;
+static int QuestItem4BckGrnd=0;
+static int QuestItemText1=0;
+static int QuestItemText2=0;
+static int QuestItemText3=0;
+static int QuestItemText4=0;
+
+static int LifeSprite=0;
+
+static int WeaponIcon1=0;
+static int WeaponIcon2=0;
+static int WeaponIcon3=0;
+static int WeaponIcon4=0;
+static int WeaponIcon5=0;
+
+static int AmmoBarMain=0;
+static int AmmoBarReload=0;
+static int AmmoBar1=0;
+static int AmmoBar2=0;
+static int AmmoBar3=0;
+static int AmmoBar4=0;
+static int AmmoBar5=0;
+
+static int g_iScroll = 0;			//скроллирование текущее HPArmorBack
+static int g_iOldWeaponVid = 0;		//изначальный vid у WeaponSprite
+static int g_sbPrevTime = 0;		//предыдущее время
+
+static int TextHP = 0;
+static int TextARMOR = 0;
+static int TextAMMO = 0;
+static int TextDAMAGE = 0;
+static int TextEXP = 0;
+
+//variables for radar
+static bool RadarIsOn = true;
+
+static int RadarRingSprite = 0;
+static int RadarRingVid = 0;
+static int RadarRingX = 0;
+static int RadarRingY = 0;
+static int RadarRingZ = 0;
+static int RadarRingDir = 0;
+
+static int RadarBackSprite = 0;
+static int RadarBackVid = 0;
+static int RadarBackX = 0;
+static int RadarBackY = 0;
+static int RadarBackZ = 0;
+static int RadarBackDir = 0;
+
+static int FlashEnergyBar = 0;
+//
+static int HpBlinkTime = 0;
+//
+static int SawSprite = 0;
+//
+#define GB_NEW_SPR_CNT   5
+static int g_iaWpnSpr[GB_NEW_SPR_CNT] = {0, 0, 0, 0, 0};
+static bool g_baWpnSprShow[GB_NEW_SPR_CNT] = {false, false, false, false, false};
+
+//------------------------------------------------------------------------------------------
+//forward definitions
+ProcessRadar();
+NewGBTact();
+
+
+//------------------------------------------------------------------------------------------
+RealShowExpAddSprite(bool bIfNeed = false)	//чтобы тока для survive, а то хз, как подействует
+{
+	if(!bIfNeed || ExpAddSpriteDeltaXGoal != 0 && ExpAddSpriteDeltaX != 0)
+	{
+		ExpAddSpriteDeltaXGoal = 0;
+		ExpAddSpriteAnimTime = GetTime();
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+//переместить ExpAddSprite и ExpAddText в соответствии с ExpAddSpriteDeltaX и g_iScroll
+MoveExpAddSprite()
+{
+	if( ExpAddSprite )
+	{
+		int x = ExpAddSpriteX + ExpAddSpriteDeltaX + g_iScroll;
+		x = x - ToScreenX( 0 );
+		Action( ExpAddSprite, ACT_CHANGE_COOR, x, GetY( ExpAddSprite ), GetZ( ExpAddSprite ) );
+	}
+	if( ExpAddText )
+	{
+		int x = ExpAddTextX + ExpAddSpriteDeltaX + g_iScroll;
+		x = x - ToScreenX( 0 );
+		Action( ExpAddText, ACT_CHANGE_COOR, x, GetY( ExpAddText ), GetZ( ExpAddText ) );
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+ScrollHpArmor( int iScroll )
+{
+	return;
+#ifdef Z_GUN_STAND
+	return;
+#endif
+
+	//LogToConsole( "ScrollHpArmor" + itoa( iScroll ) );
+	int x, y, z;
+
+	g_iScroll += iScroll;
+	//
+	if( ArmorSprite )
+	{
+		x = GetX( ArmorSprite ) + iScroll;
+		Action( ArmorSprite, ACT_CHANGE_COOR, x, GetY( ArmorSprite ), GetZ( ArmorSprite ) );
+	}
+	//
+	if( HPArmorBack )
+	{
+		x = GetX( HPArmorBack ) + iScroll;
+		Action( HPArmorBack, ACT_CHANGE_COOR, x, GetY( HPArmorBack ), GetZ( HPArmorBack ) );
+	}
+	//
+	if( TextARMOR )
+	{
+		x = GetX( TextARMOR ) + iScroll;
+		Action( TextARMOR, ACT_CHANGE_COOR, x, GetY( TextARMOR ), GetZ( TextARMOR ) );
+	}
+	//
+	if( TextHP )
+	{
+		x = GetX( TextHP ) + iScroll;
+		Action( TextHP, ACT_CHANGE_COOR, x, GetY( TextHP ), GetZ( TextHP ) );
+	}
+	//
+	if( HeroHpSprite )
+	{
+		x = GetX( HeroHpSprite ) + iScroll;
+		Action( HeroHpSprite, ACT_CHANGE_COOR, x, GetY( HeroHpSprite ), GetZ( HeroHpSprite ) );
+	}
+	//
+	if( ArmorHpSprite )
+	{
+		x = GetX( ArmorHpSprite ) + iScroll;
+		Action( ArmorHpSprite, ACT_CHANGE_COOR, x, GetY( ArmorHpSprite ), GetZ( ArmorHpSprite ) );
+	}
+	//
+	if( CurExpSprite )
+	{
+		x = GetX( CurExpSprite ) + iScroll;
+		Action( CurExpSprite, ACT_CHANGE_COOR, x, GetY( CurExpSprite ), GetZ( CurExpSprite ) );
+	}
+	//
+	MoveExpAddSprite();
+}
+
+
+//------------------------------------------------------------------------------------------
+DisableItemIfNeeded( int iSpriteId, int iInv )
+{
+	int disabled;
+	disabled = SendCommandA( -1, EXT_GETITEMDISABLED, iInv );
+	//
+	int gamma;
+	if( disabled )
+		gamma = GammaEncodeToDword( GMA_DSBLD_R, GMA_DSBLD_G, GMA_DSBLD_B );
+	else
+		gamma = GammaEncodeToDword( 0, 0, 0 );
+
+	Action( iSpriteId, ACT_SET_GAMMA, gamma );
+	return disabled;
+}
+
+
+//------------------------------------------------------------------------------------------
+RecalcItem( int iSpriteId, int iVidCommand, int iDirCommand, int iInv, int type = 0 )
+{
+	bool ret = true;
+	if( iSpriteId )
+	{
+		int dir, vid;
+		if( iVidCommand >= 0 )
+			vid = SendCommandA( -1, iVidCommand, iInv );
+		if( iDirCommand >= 0 )
+			dir = SendCommandA( -1, iDirCommand, iInv );
+		//
+		if(iSpriteId == WeaponSprite && Flagman(giCurArmy) )
+		{
+			int flVid = GetVid(Flagman(giCurArmy));
+    		if(flVid == 3000 || flVid == 3010)	//машина с пулеметом и стац.пушка
+			{	vid = 2234;	dir = SendCommand(EXT_GETABSDIR, vid, 0); }
+    		else if(flVid == 3629)	//машина с пулеметом
+			{	vid = 2234;	dir = SendCommand(EXT_GETABSDIR, vid, 3); }
+			else if(flVid == 3040)	// - робот
+			{	vid = 2234;	dir = SendCommand(EXT_GETABSDIR, vid, 2); }
+			else if(flVid == 1200 || flVid == 3630)	// - танк
+			{	vid = 2234;	dir = SendCommand(EXT_GETABSDIR, vid, 1); }
+		}
+		//
+	    if( type == 0 )
+	    {
+			if( vid >= 0 )
+			{
+				Action( iSpriteId, ACT_CHANGE_VID, vid );
+				Action( iSpriteId, ACT_CHANGE_DIRECTION, dir );
+				Action( iSpriteId, ACT_SET_INVISIBLE, 0 );
+				ret = false;
+			}
+			else
+				Action( iSpriteId, ACT_SET_INVISIBLE, 1 );
+		}
+		else
+		{
+			if( vid >= 0 )
+			{
+				if( type == iInv )	//selected weapon
+					Action( iSpriteId, ACT_CHANGE_ANIMATION, ANI_MENUSTANDUP );
+				else
+					Action( iSpriteId, ACT_CHANGE_ANIMATION, ANI_MENUSTAND );
+			}
+			else
+				Action( iSpriteId, ACT_CHANGE_ANIMATION, ANI_MENUDISABLE );
+		}
+
+		if( g_iCharScrCurType != CS_CHARSELECT )
+			DisableItemIfNeeded( iSpriteId, iInv );
+	}
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+SetAmmoBar( int iSprite, int iAmmoPercent, int MaxDir = 240, int MinDir = 4 )	//MaxDir = HACK
+{
+	int dir = 0;
+	if( iSprite )
+	{
+		int iVid = GetVid(iSprite);
+		if( iAmmoPercent < 0 )
+			Action( iSprite, ACT_SET_INVISIBLE, 1 );
+		else
+		{
+			if(iVid != 733)	//zm080424 - 733-ий сделаю по-нормальному, а остальные оставлю как было
+			{
+				dir = iAmmoPercent * 255 / RPG_BASE_HP;
+				if( iAmmoPercent > 0 && dir == 0 )
+					dir = 1;
+				if( dir > MaxDir )								//HACK
+					dir = MaxDir;
+				if( dir != 0 && dir < MinDir )					//HACK
+					dir = MinDir;
+			}
+			else
+			{
+   				dir = (GetVidData(iVid, VID_NO_DIR)-1) * iAmmoPercent / 1000;
+   				if(dir == 0 && iAmmoPercent > 0)
+   					dir = 1;
+				dir = Call_ii(EXT_GETABSDIR, iVid, dir);
+			}
+			//
+			Action( iSprite, ACT_CHANGE_DIRECTION, dir );
+			Action( iSprite, ACT_SET_INVISIBLE, 0 );
+			//if( AmmoBar5 == iSprite )
+			//	LogToConsole("ssss - " + itoa(dir) );
+		}
+	}
+
+	return iAmmoPercent;
+}
+
+
+//------------------------------------------------------------------------------------------
+SetTextToItem( int iItemText, int iNum )
+{
+	string text = "";
+	if(iItemText == EquipItemText3)
+	{
+		int id = SendCommandA(-1, EXT_GetCurDroneId);
+		int hp = SendCommand(EXT_GETSKILL, id, RPGEQUIP_DroneHp);
+		int maxhp = SendCommand(EXT_GETSKILL, id, RPGEQUIP_DroneMaxHp);
+		int val = 0;
+		//
+		if(maxhp != 0)
+			val = (hp * 100 + maxhp - 1) / maxhp;
+		else
+		if(id != 0)
+			val = 100;
+		//
+		if(val != 0 )
+			text=itoa( val ) + "%";
+	}
+	else
+	{
+		bool bMedKits = (iItemText == EquipItemText4);
+		//
+	    text=itoa( SendCommandA( -1, EXT_GETITEMS_CNT, 1, iNum, bMedKits ) );
+	    if(text=="0")text = "";
+    	if(text=="1" && !bMedKits )text = "";
+	}
+	//
+	Action( iItemText, ACT_SET_TEXT, &text );
+}
+
+
+//------------------------------------------------------------------------------------------
+AssignSpriteDir( int sprite, int dir )
+{
+	if(sprite == ArmorHpSprite)
+	{
+		Action(sprite, ACT_SET_INVISIBLE, (dir == 0));
+		Action(g_pArmorBack, ACT_SET_INVISIBLE, (dir == 0));
+		Action(TextARMOR, ACT_SET_INVISIBLE, (dir == 0));
+	}
+
+	if( dir < 0 )		//на всякий случай
+		dir = 0;
+	if( dir > 250 )		//traditional hack
+		dir = 250;
+	Action( sprite, ACT_CHANGE_DIRECTION, dir );
+}
+
+
+//------------------------------------------------------------------------------------------
+//if dir < 0 - then hide sprite
+AssignHeroHpSpriteDir( int dir )
+{
+	//Log2( "AssignHeroHpSpriteDir " + itoa( dir ) );
+	if( dir < 0 )
+		Action(HeroHpSprite, ACT_SET_INVISIBLE, 1);
+	else
+	{
+		dir = 255-dir;
+		if( dir > 250 )		//traditional hack
+			dir = 250;
+		Action(HeroHpSprite, ACT_CHANGE_DIRECTION, dir);
+		Action(HeroHpSprite, ACT_SET_INVISIBLE, 0);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+static int PrevArmorDir = -2;
+//------------------------------------------------------------------------------------------
+RecalcArmorAndHp()
+{
+	//Log2("RecalcArmorAndHp");
+	//set armor	
+	int dir = SendCommandA( -1, EXT_GETARMORDIR );
+	//don't show armor, if hero uses stationary weapons or cars
+	if( !IsCharacter( Flagman(giCurArmy) ) /*&& !IsCar( Flagman(giCurArmy) )*/ )
+	{
+		dir = -1;		//прячем
+	}
+	if( PrevArmorDir == -2 || PrevArmorDir != dir )
+	{
+		if( dir >= 0 )
+		{
+			if( ArmorSprite )
+				Action( ArmorSprite, ACT_CHANGE_DIRECTION, dir );
+			if( g_iScroll != 0 )
+				ScrollHpArmor( -g_iScroll );
+		}
+		else
+			ScrollHpArmor( ARMORHIDE_SCROLL );
+		PrevArmorDir = dir;
+	}
+	//
+	bool ArmorDisabled = false;
+	if( ArmorSprite )
+		ArmorDisabled = DisableItemIfNeeded( ArmorSprite, INV_ARMOR );
+    if( !IsCharacter( Flagman(giCurArmy) ) /*&& !IsCar( Flagman(giCurArmy) )*/ )
+    {// wit
+        ArmorDisabled = true;
+    	Action( ArmorSprite, ACT_SET_GAMMA, GammaEncodeToDword( GMA_DSBLD_R, GMA_DSBLD_G, GMA_DSBLD_B ) );
+	}
+
+	//set texts
+	int WeaponClass, Inv;
+	WeaponClass = SendCommand( EXT_GETSKILL, CurWeapon[giCurArmy], RPGWEAPON_CLASSS );
+	Inv = -1;
+	if( WeaponClass == 0 )
+		Inv = INV_WEAPON_HAND;
+	if( WeaponClass == 1 )
+		Inv = INV_WEAPON_1;
+	if( WeaponClass == 2 )
+		Inv = INV_WEAPON_2;
+	if( WeaponClass == 3 )
+		Inv = INV_WEAPON_3;
+	if( WeaponClass == 4 )
+		Inv = INV_WEAPON_4;
+	if( WeaponClass == 5 )
+		Inv = INV_WEAPON_5;
+
+	//
+	RecalcItem( WeaponSprite, EXT_GETITEMVID, EXT_GETITEMDIR, Inv );
+
+	RecalcItem( WeaponIcon1,  EXT_GETITEMVID,   EXT_GETITEMDIR,   INV_WEAPON_1, Inv );
+	RecalcItem( WeaponIcon2,  EXT_GETITEMVID,   EXT_GETITEMDIR,   INV_WEAPON_2, Inv );
+	RecalcItem( WeaponIcon3,  EXT_GETITEMVID,   EXT_GETITEMDIR,   INV_WEAPON_3, Inv );
+	RecalcItem( WeaponIcon4,  EXT_GETITEMVID,   EXT_GETITEMDIR,   INV_WEAPON_4, Inv );
+	RecalcItem( WeaponIcon5,  EXT_GETITEMVID,   EXT_GETITEMDIR,   INV_WEAPON_5, Inv );
+
+	RecalcItem( EquipItem1,  EXT_GETITEMVID,   EXT_GETITEMDIR,   INV_ITEM_3 );
+	RecalcItem( EquipItem2,  EXT_GETITEMVID,   EXT_GETITEMDIR,   INV_ITEM_4 );
+	RecalcItem( EquipItem3,  EXT_GETITEMVID,   EXT_GETITEMDIR,   INV_ITEM_5 );
+	RecalcItem( EquipItem4,  EXT_GETITEMVID,   EXT_GETITEMDIR,   INV_ITEM_6 );
+	//
+	bool buff1, buff2, buff3, buff4;
+	buff1 = RecalcItem( QuestItem1,  EXT_GETITEMVID,   EXT_GETITEMDIR,   INV_OBJECTS1 );
+	buff2 = RecalcItem( QuestItem2,  EXT_GETITEMVID,   EXT_GETITEMDIR,   INV_OBJECTS2 );
+	buff3 = RecalcItem( QuestItem3,  EXT_GETITEMVID,   EXT_GETITEMDIR,   INV_OBJECTS3 );
+	buff4 = RecalcItem( QuestItem4,  EXT_GETITEMVID,   EXT_GETITEMDIR,   INV_OBJECTS4 );
+	//
+	if(QuestItem1BckGrnd) Action( QuestItem1BckGrnd, ACT_SET_INVISIBLE, buff1 );
+	if(QuestItem2BckGrnd) Action( QuestItem2BckGrnd, ACT_SET_INVISIBLE, buff2 );
+	if(QuestItem3BckGrnd) Action( QuestItem3BckGrnd, ACT_SET_INVISIBLE, buff3 );
+	if(QuestItem4BckGrnd) Action( QuestItem4BckGrnd, ACT_SET_INVISIBLE, buff4 );
+	//
+	if(LifeSprite)
+		ControlLives(LifeSprite);
+	
+	//
+	if( HeroHpSprite )
+	{
+		int hp = 0;
+		if( IsCharacter( Flagman(giCurArmy) ) /*|| IsCar( Flagman(giCurArmy) )*/ )
+		{
+			hp = SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO_HPPERCENT );	//0%-1000%
+
+			/*int MaxHp = 500;//SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_MAXHP);
+			hp = SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO__HP);
+			if(hp > MaxHp)
+				hp = MaxHp;
+			hp = hp * 1000 / MaxHp;*/
+		}
+		else
+		{
+			int MaxHp = GetVidData( GetVid(Flagman(giCurArmy) ), VID_MAXHP );
+			if(g_iSurviveMode && GetVid(Flagman(giCurArmy)) == SURVIVE_JEEP_VID)
+			{
+				MaxHp = SURVIVE_JEEP_HP;
+			}
+			#ifdef Z_GUN_STAND
+				MaxHp = GetVidData( GetVid(Flagman(giCurArmy) ), VID_MAXHP0 );
+			#endif
+
+			if(MaxHp)
+			{
+				hp = Action( Flagman(giCurArmy), ACT_GET_HP );
+				if(hp > MaxHp)
+					hp = MaxHp;
+				int hpbuf = hp * 1000 / MaxHp;
+				//
+				//Log2("sb1 -- " + itoa(hp) + " -- " + itoa(MaxHp) + " -- " + itoa(hpbuf));
+				//
+				hp = hpbuf;
+			}
+		}
+		//
+		int dirbuf = 0;
+		if(!IsCharacter(Flagman(0)))
+			dirbuf = 255 - hp * 255 / 1000;
+		else
+		{
+			int maxDir = 255;
+			dirbuf = maxDir - hp * maxDir / 1000;
+		}
+		if( hp <= 0 )
+			dirbuf = -1;
+		//if( dirbuf > 250 )		//traditional hack
+		//	dirbuf = 250;
+		//
+		//first assign after statebar show
+		if( HeroHpSprite_GoalDir == -2 )
+			AssignHeroHpSpriteDir( dirbuf );
+		HeroHpSprite_GoalDir = dirbuf;
+	}
+	//
+	int armor = SendCommandA( -1, EXT_GETARMORID );
+	int iArmorHp = SendCommand( EXT_GETSKILL, armor, RPGARMOR_HP );
+	iArmorHp = ( iArmorHp + 999 ) / 1000;
+	//
+	if( ArmorHpSprite )
+	{
+		int dirbuf = iArmorHp * 255 / 100;
+		if( ArmorDisabled )
+			dirbuf = 0;
+		if( dirbuf > 250 )		//traditional hack
+			dirbuf = 250;
+		//
+		//first assign after statebar show
+		if( ArmorHpSprite_GoalDir == -2 )
+			AssignSpriteDir( ArmorHpSprite, dirbuf );
+		ArmorHpSprite_GoalDir = dirbuf;
+		//Log2("ArmorHpSprite_GoalDir = " + itoa(ArmorHpSprite_GoalDir));
+	}
+	//
+	if( CurExpSprite && !IsPaused())
+	{
+		//
+		int buf1 = 0;
+		int buf2 = 0;
+		int buf3 = 1;
+		if( !g_iSurviveMode )
+		{
+			buf1 = GetSkillValue( CurHeroID, RPGHERO_LEVEL );
+			buf1 = GetExpToGetLevel( buf1 );
+			buf2 = GetSkillValue( CurHeroID, RPGHERO_EXP );
+			buf3 = GetSkillValue( CurHeroID, RPGHERO_NEXTLEVELEXP );
+		}
+		else
+		{
+			buf1 = 0;
+			#ifdef Z_SURVIVE
+				buf2 = Surv_GetCurPerTime();
+				buf3 = Surv_GetCurPerLength();
+			#endif
+		}
+		//
+		//
+		int dirbuf = 0;
+		if(CurExpSprite)
+		{
+			int dirmax = (GetVidData(GetVid(CurExpSprite), VID_NO_DIR)-1);
+			if(gbFantomPeriod)
+				dirbuf = dirmax;
+			else
+			{
+				dirbuf = dirmax * ( buf2 - buf1 ) / ( buf3 - buf1 );
+				if(dirbuf > dirmax)
+					dirbuf = dirmax;
+				if(dirbuf < 0)
+					dirbuf = 0;
+			}
+			dirbuf = Call_ii(EXT_GETABSDIR, GetVid(CurExpSprite), dirbuf);
+		}
+		//
+		//first assign after statebar show
+		if( CurExpSprite_GoalDir == -2 )
+			Action(CurExpSprite, ACT_CHANGE_DIRECTION, dirbuf);
+		if( CurExpSprite_GoalDir != 256 )
+			CurExpSprite_GoalDir = dirbuf;
+	}
+
+	//
+	SetAmmoBar( AmmoBar1, SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO_GETAMMO1DIR ) );
+	SetAmmoBar( AmmoBar2, SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO_GETAMMO2DIR ) );
+	SetAmmoBar( AmmoBar3, SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO_GETAMMO3DIR ) );
+	//SetAmmoBar( AmmoBar4, SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO_GETAMMO4DIR ) );
+	//SetAmmoBar( AmmoBar5, SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO_GETAMMO5DIR ) );
+
+	//SetAmmoBar( AmmoBarMain, SendCommandA( -1, EXT_GETCURAMMOBARDIR, 0 ) );
+
+	//set texts
+    string text;
+	//
+	int hp = 0;
+	if( IsCharacter( Flagman(giCurArmy) ) /*|| IsCar( Flagman(giCurArmy) )*/ )
+		hp = SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO__HP );
+	else
+		hp = Action( Flagman(giCurArmy), ACT_GET_HP );
+	//
+	text = itoa(hp);
+	int MaxHp = SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_MAXHP, 1);
+	if(Flagman(0) && IsCharacter(Flagman(0)) && hp <= MaxHp * 30 / 100)
+		text = "<Font=07/>" + text;
+	if(Z_SAW_DEMO_VER)
+		text="";
+	Action( TextHP, ACT_SET_TEXT, &text );
+	//
+	text = itoa(iArmorHp);// + "%";
+	if(iArmorHp <= 20)
+		text = "<Font=07/>" + text;
+	Action( TextARMOR, ACT_SET_TEXT, &text );
+	//
+	text = itoa( SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO_CURAMMOCNT ) );
+	if( text == "999999")
+		text = "";
+	//
+	bool bDontShowWpnPrm = false;
+	int fvid = GetVid(Flagman(giCurArmy));
+	if(Flagman(giCurArmy))
+	{
+		if(fvid==3000 || fvid==3010 || fvid==3040 || fvid==1200 || fvid == 3630 || fvid == 3629)
+			bDontShowWpnPrm = true;
+	}
+	if(GetSurvStandFirm(giCurLevSurv))	//*zm2006Mar27
+		bDontShowWpnPrm = true;
+	if(bDontShowWpnPrm)
+		text = "";
+	Action( TextAMMO, ACT_SET_TEXT, &text );
+	//
+	if(bDontShowWpnPrm)
+	{
+		text = "";
+		int BulletVid = 0;
+		if(fvid==3000)
+			BulletVid = 3006;
+		if(fvid==3629)
+			BulletVid = 3636;
+		if(fvid==3010)
+			BulletVid = 3006;
+		if(fvid==3040)
+			BulletVid = 3047;
+		if(fvid==1200)
+			BulletVid = 1406;
+		if(fvid==3630)
+			BulletVid = 238;
+		//
+		if( BulletVid && GetVidData(BulletVid, VID_EXIST) )
+		{
+			text = itoa(GetVidData(BulletVid, VID_DAMAGE_MIN)) + "-" + itoa(GetVidData(BulletVid, VID_DAMAGE_MAX));
+		}
+	}
+	else
+	{
+		text = itoa( SendCommand( EXT_GETSKILL, CurWeapon[ giCurArmy ], RPGWEAPON_DAMAGEMIN ) ) + "-" +
+    	       itoa( SendCommand( EXT_GETSKILL, CurWeapon[ giCurArmy ], RPGWEAPON_DAMAGEMAX ) );
+	}
+	Action( TextDAMAGE, ACT_SET_TEXT, &text );
+	//
+	text = itoa( SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO_EXP ) ) + "/"
+		 + itoa( SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO_NEXTLEVELEXP ) );
+	Action( TextEXP, ACT_SET_TEXT, &text );
+
+
+	SetTextToItem( EquipItemText1, INV_ITEM_3 );
+	SetTextToItem( EquipItemText2, INV_ITEM_4 );
+	SetTextToItem( EquipItemText3, INV_ITEM_5 );
+	SetTextToItem( EquipItemText4, INV_ITEM_6 );
+	SetTextToItem( QuestItemText1, INV_OBJECTS1 );
+	SetTextToItem( QuestItemText2, INV_OBJECTS2 );
+	SetTextToItem( QuestItemText3, INV_OBJECTS3 );
+	SetTextToItem( QuestItemText4, INV_OBJECTS4 );
+
+	//
+	ProcessRadar();
+	//
+	if(SawSprite)
+		Action(SawSprite, ACT_SET_INVISIBLE, !g_bSawMode);
+}
+
+
+//------------------------------------------------------------------------------------------
+RecalcFlashEnergyBar()
+{
+	if( FlashEnergyBar )
+	{
+		bool bHaveFlash = SpotLight[giCurArmy] || RayLight[giCurArmy];
+		//
+		if( !bHaveFlash )
+			Action( FlashEnergyBar, ACT_SET_INVISIBLE, 1 );
+		else
+		{
+			Action( FlashEnergyBar, ACT_SET_INVISIBLE, 0 );
+			if( CurFlashEnergy[giCurArmy] )
+			{
+				int dirr = 255 - CurFlashEnergy[giCurArmy] * 255 / 100000;
+				if( dirr > 251 )		//traditional hack
+					dirr = 251;
+				Action( FlashEnergyBar, ACT_CHANGE_DIRECTION, dirr );
+			}
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+//удалить или создать спрайты радара
+ProcessRadar()
+{
+	int HasRadar;
+	HasRadar = SendCommandA( -1, EXT_IFHASITEM, ITM_RADAR ) && RadarIsOn;
+
+	//*zm2006Aug01 - затычка - чтобы именно после статистики в карьере не промаргивал радар
+	if(HasRadar && IsSurvWin())
+		HasRadar = false;
+
+	//
+	if( HasRadar && !RadarBackSprite )
+	{
+		RadarBackSprite = CreateSprite( RadarBackVid, RadarBackX, RadarBackY + RadarBackZ,
+												 RadarBackZ, RadarBackDir );
+		RadarRingSprite = CreateSprite( RadarRingVid, RadarRingX, RadarRingY + RadarRingZ,
+												 RadarRingZ, RadarRingDir );
+	}
+
+	if( !HasRadar && RadarBackSprite )
+	{
+		Destroy( RadarBackSprite );
+		RadarBackSprite = 0;
+	}
+
+	if( !HasRadar && RadarRingSprite )
+	{
+		Destroy( RadarRingSprite );
+		Genocide( RADAR_POINT_VID );
+		RadarRingSprite = 0;
+	}
+
+}
+
+
+//------------------------------------------------------------------------------------------
+//приводит меню в первоначальное состояние, иначе не будет работать MenuRelease
+MakeInitialMenuState()
+{
+	//LogToConsole("Make initial state of statebar");
+	ScrollHpArmor( -g_iScroll );
+	if( WeaponSprite )
+		Action( WeaponSprite, ACT_CHANGE_VID, g_iOldWeaponVid );
+	ExpAddSpriteDeltaX = 0;
+	MoveExpAddSprite();
+	//
+	PrevArmorDir = -2;
+	HeroHpSprite_GoalDir = -2;
+	ArmorHpSprite_GoalDir = -2;
+	CurExpSprite_GoalDir = -2;
+}
+
+
+//------------------------------------------------------------------------------------------
+GetCurGBName(bool bFirst)
+{
+#ifdef Z_GUN_STAND
+	//if(1)//!Z_DEBUG)
+	//	return "maps\\gamebar_gun"+itoa(ScreenX())+".men";
+	return "maps\\gamebar_gun1024.men";
+#endif
+
+	/*if(bFirst)
+		return "maps\\gamebar"+itoa(ScreenX())+".men";
+	else
+		return "maps\\gamebar_net"+itoa(ScreenX())+".men";*/
+	return "maps\\gamebar1024.men";
+}
+
+//------------------------------------------------------------------------------------------
+CreateStateBar()
+{
+	int i,menu;
+	string text;
+
+	g_bQuestsMustRedraw = true;
+	//
+	if( !StateBar )
+	{
+		MakeInitialMenuState();
+		/*if(Z_DEBUG)
+		{
+			Log2("rel - GetX(ExpAddSprite) = " + itoa(GetX(ExpAddSprite)));
+			Log2("rel - GetY(ExpAddSprite) = " + itoa(GetY(ExpAddSprite)));
+			Log2("rel - GetZ(ExpAddSprite) = " + itoa(GetZ(ExpAddSprite)));
+		}*/
+
+		MenuRelease(GetCurGBName(true), 1024);
+	#ifdef NET_GAME_RUN
+		MenuRelease(GetCurGBName(false), 1024);
+	#endif
+		Genocide( RADAR_POINT_VID );
+//        Destroy(ScoresTextSprite);ScoresTextSprite = 0;
+	}
+
+	if( StateBar )
+	{
+		//LogToConsole("Searching sprites on statebar");
+
+		MenuLoad(GetCurGBName(true), 1024);
+		//
+    #ifndef Z_SURVIVE
+    	Destroy(MenuFindNamed("Surv_Scores_Bar"));
+		Destroy(MenuFindNamed("SurvScores"));
+		Destroy(MenuFindNamed("Surv_Txt"));
+	#endif
+    #ifdef NET_GAME_RUN
+    	Destroy(MenuFindNamed("Surv_Scores_Bar"));
+		Destroy(MenuFindNamed("SurvScores"));
+		Destroy(MenuFindNamed("Surv_Txt"));
+    	MenuLoad(GetCurGBName(false), 1024);
+	#endif
+		//
+		//ArmorSprite = MenuFind( 1625, 5, 0, 0 );//armor
+		HPArmorBack = MenuFind( 730 , 999999 );	//hp and armor background
+
+		WeaponSprite = MenuFind( 1601 , 3, 0, ScreenY() );	//weapon
+		HeroHpSprite = MenuFind(2271, 999999);	//health
+		ArmorHpSprite = MenuFind(2272, 999999);				//armor hp
+		g_pArmorBack = MenuFind(2270, 2);
+		//
+		CurExpSprite = MenuFind( 2216, 999999 );
+		ExpAddSprite = MenuFind( 2217, 999999 );			//exp add info
+		ExpAddText = MenuFindNamed("GB_Level_UP");//MenuFind( 13, 0 );						//exp add text
+		if( ExpAddSprite )
+			ExpAddSpriteX = ToScreenX( GetX( ExpAddSprite ) );
+		if( ExpAddText )
+		{
+			ExpAddTextX = ToScreenX( GetX( ExpAddText ) );
+			//
+			string HotKeyStr = SendCommand( EXT_GETHOTKEY, IA_SHOW_INVENTORY, 2 );
+			if( HotKeyStr == "" ) HotKeyStr = SendCommand( EXT_GETHOTKEY, IA_SHOW_INVENTORY, 1 );
+			if( HotKeyStr == "" ) HotKeyStr = SendCommand( EXT_GETHOTKEY, IA_SHOW_INVENTORY, 0 );
+			//
+			text = GetString( "menu", "NewLevelPart1" );
+			if( HotKeyStr != "" )
+			{
+				text += GetString( "menu", "NewLevelPart2" ) + " <Font=03/>";
+				text += HotKeyStr + "<Font="+itoa(GetVid(ExpAddText))+"/>";
+			}
+			Action( ExpAddText, ACT_SET_TEXT, &text );
+		}
+		/*if(Z_DEBUG)
+		{
+			Log2("GetX(ExpAddSprite) = " + itoa(GetX(ExpAddSprite)));
+			Log2("GetY(ExpAddSprite) = " + itoa(GetY(ExpAddSprite)));
+			Log2("GetZ(ExpAddSprite) = " + itoa(GetZ(ExpAddSprite)));
+		}*/
+		ExpAddSpriteDeltaX = MIN_EXPADD_DELTA_X;
+		MoveExpAddSprite();
+		//
+		if( WeaponSprite )
+			g_iOldWeaponVid = GetVid( WeaponSprite );
+
+		WeaponIcon1    = MenuFind( 732 , 0, 0, ScreenY() );		//weapon icon 1
+		WeaponIcon2    = MenuFind( 732 , 1, 0, ScreenY() );		//weapon icon 2
+		WeaponIcon3    = MenuFind( 732 , 2, 0, ScreenY() );		//weapon icon 3
+		WeaponIcon4    = MenuFind( 732 , 3, 0, ScreenY() );		//weapon icon 4
+		WeaponIcon5    = MenuFind( 732 , 4, 0, ScreenY() );		//weapon icon 5
+
+		EquipItem1 = MenuFind( 1621 , 0, ScreenX(), 0 );	//equip1
+		EquipItem2 = MenuFind( 1621 , 4, ScreenX(), 0 );	//equip2
+		EquipItem3 = MenuFind( 1621 , 8, ScreenX(), 0 );	//equip3
+		EquipItem4 = MenuFind( 1621 , 11, ScreenX(), 0 );	//equip4
+		//EquipItemText1 = MenuFind( 3, 1, ScreenX(), 0 );
+		//EquipItemText2 = MenuFind( 3, 2, ScreenX(), 0 );
+		EquipItemText3 = MenuFindNamed("DRONE_HP");
+		EquipItemText4 = MenuFindNamed("MED_NUM");
+
+		QuestItem1 = MenuFind( 1637, 0, 0, 0 );	//quest item 1
+		QuestItem2 = MenuFind( 1637, 1, 0, 0 );	//quest item 2
+		QuestItem3 = MenuFind( 1637, 2, 0, 0 );	//quest item 3
+		QuestItem4 = MenuFind( 1637, 3, 0, 0 );	//quest item 4
+		QuestItemText1 = MenuFind( 8, 10, 0, 0 );
+		QuestItemText2 = MenuFind( 8, 11, 0, 0 );
+		QuestItemText3 = MenuFind( 8, 12, 0, 0 );
+		QuestItemText4 = MenuFind( 8, 13, 0, 0 );
+		QuestItem1BckGrnd = MenuFindNamed( "GB_QItem1" );
+		QuestItem2BckGrnd = MenuFindNamed( "GB_QItem2" );
+		QuestItem3BckGrnd = MenuFindNamed( "GB_QItem3" );
+		QuestItem4BckGrnd = MenuFindNamed( "GB_QItem4" );
+		if(!Z_SAW_DEMO_VER)
+			LifeSprite = MenuFind( 2223 , 999999 );
+		//
+
+		AmmoBarMain = MenuFind( 734 , 999999 );		//ammo bar main
+		AmmoBarReload = MenuFind( 735 , 999999 );	//ammo bar main
+		AmmoBar1    = MenuFind( 733 , 35 );			//ammo bar 1
+		AmmoBar2    = MenuFind( 733 , 17 );			//ammo bar 2
+		AmmoBar3    = MenuFind( 733 , 38 );			//ammo bar 3
+		//AmmoBar4    = MenuFind( 733 , 4 );			//ammo bar 4
+		//AmmoBar5    = MenuFind( 733 , 5 );			//ammo bar 5
+
+		TextHP    	= MenuFindNamed("GameBar_HealP");			//hp text
+		TextARMOR   = MenuFindNamed("GameBar_Armor");			//armor text
+		TextAMMO    = MenuFind( 3 , 22 );			//ammo text
+		TextDAMAGE  = MenuFind( 3 , 23 );			//damage text
+		TextEXP     = MenuFind( 3 , 24 );			//exp text
+
+		RadarIsOn = true;
+
+		RadarRingSprite = MenuFind( 1350 );
+		RadarRingVid = GetVid( RadarRingSprite );
+		RadarRingX = ToScreenX( GetX( RadarRingSprite ) );
+		RadarRingY = GetY( RadarRingSprite );
+		RadarRingZ = GetZ( RadarRingSprite );
+		RadarRingY = ToScreenY( RadarRingY, RadarRingZ );
+		RadarRingDir = GetDirection( RadarRingSprite );
+
+		RadarBackSprite = MenuFind( 729 );
+		RadarBackVid = GetVid( RadarBackSprite );
+		RadarBackX = ToScreenX( GetX( RadarBackSprite ) );
+		RadarBackY = GetY( RadarBackSprite );
+		RadarBackZ = GetZ( RadarBackSprite );
+		RadarBackY = ToScreenY( RadarBackY, RadarBackZ );
+		RadarBackDir = GetDirection( RadarBackSprite );
+
+		FlashEnergyBar = MenuFind( 737, 999999 );	//Flash Energy Bar
+		//
+		if(Z_DEMO_VER)
+			SawSprite = MenuFind( 794, 999999 );
+
+		RecalcArmorAndHp();
+		RecalcFlashEnergyBar();
+		//
+		g_iaWpnSpr[0] = MenuFindNamed("NGB_Wpn_01");
+		g_iaWpnSpr[1] = MenuFindNamed("NGB_Wpn_02");
+		g_iaWpnSpr[2] = MenuFindNamed("NGB_Wpn_03");
+		g_iaWpnSpr[3] = MenuFind(2275);
+		g_iaWpnSpr[4] = MenuFind(2276);
+		for(i = 0; i < GB_NEW_SPR_CNT; i++)
+			Action(g_iaWpnSpr[i], ACT_SET_INVISIBLE, 1);
+  }
+}
+
+
+//------------------------------------------------------------------------------------------
+ControlSpriteDir( int pSprite, int iGoalDir, int iDirSpeed, bool bHeroSprite )
+{
+	int CurDir = 0;
+	//change direction of pSprite
+	if( pSprite )
+	{
+		//zm2005Oct20 - добавил 2-е условие - чё-то непонятное тут..
+		if( iGoalDir >= 0 && pSprite == HeroHpSprite )
+			Action( HeroHpSprite, ACT_SET_INVISIBLE, 0 );
+		//
+		CurDir = GetDirection( pSprite );
+		if(pSprite == HeroHpSprite)
+			CurDir = 255-CurDir;
+		if( CurDir != iGoalDir )
+		{
+			int d = iDirSpeed;
+			if( iGoalDir - CurDir < 0 )
+				d = -iDirSpeed;
+			CurDir += d * ( GetTime() - g_sbPrevTime ) / 1000;
+			//
+			if( CurDir > iGoalDir && d > 0 )
+				CurDir = iGoalDir;
+			if( CurDir < iGoalDir && d < 0 )
+				CurDir = iGoalDir;
+			//
+			if( !bHeroSprite )
+			{
+				AssignSpriteDir( pSprite, CurDir );
+			}
+			else
+			{
+				AssignHeroHpSpriteDir( CurDir );
+				//Log2( "bbb - AssignHeroHpSpriteDir " + itoa(CurDir) + "  --  " + itoa(iGoalDir) );
+			}
+		}
+	}
+	return CurDir;
+}
+
+
+//------------------------------------------------------------------------------------------
+DrawStateBar( int iHeroIsDirty )
+{
+	if( !g_sbPrevTime )
+		g_sbPrevTime = GetTime();
+	//
+	if( !StateBar )
+		return;
+
+	int MustRecalc;
+	MustRecalc = 0;
+
+	//включение/выключение радара
+	int RadarDirtyState = SendCommandA( -1, EXT_GETITEMDIRTY, CurHeroID, ITM_RADAR );
+	if( RadarDirtyState == DS_CHANGESTATE )
+		RadarIsOn^=1;
+
+	//
+	if( iHeroIsDirty || RadarDirtyState )
+		MustRecalc = 1;
+	//
+	if( AmmoBarReload )
+	{
+		int AmmoPercent;
+		AmmoPercent = SetAmmoBar( AmmoBarReload, SendCommandA( -1, EXT_GETRELOADBARDIR ), 255, 0 );
+
+		if( AmmoPercent >= RPG_BASE_HP )
+		{
+			SetAmmoBar( AmmoBarMain, SendCommandA( -1, EXT_GETCURAMMOBARDIR, 1 ) );
+			SetAmmoBar( AmmoBarReload, 0 );
+		}
+	}
+	//zmNEWFeb20 - мигание полоски hp
+	/*if(!HpBlinkTime && SendCommand(EXT_GetBlinkStatebar) )
+	{
+		HpBlinkTime = GetTime();
+		Action( HeroHpSprite, ACT_CHANGE_VID, 2232 );
+	}
+	else
+	if(HpBlinkTime && !SendCommand(EXT_GetBlinkStatebar))
+	{
+		HpBlinkTime = 0;
+		Action( HeroHpSprite, ACT_CHANGE_VID, 2271 );
+	}*/
+	//
+	/*if(HpBlinkTime)
+	{
+		int DefAplha = 0x7F;
+		int BlinkAplha = 0;
+		int DeltaTime = (GetTime() - HpBlinkTime) % 1000;
+		int iGamma = 0;
+		if( DeltaTime <= 500 )
+			iGamma = CountAlpha( DefAplha, BlinkAplha, (DeltaTime * 255 / 500) );
+		else
+		if( DeltaTime < 1000 )
+			iGamma = CountAlpha( BlinkAplha, DefAplha, ((DeltaTime-500) * 255 / 500) );
+		else
+			iGamma = 0;
+		//
+		Action( HeroHpSprite, ACT_SET_GAMMA, iGamma << 24 );
+	}
+	else
+		Action( HeroHpSprite, ACT_SET_GAMMA, 0 << 24 );*/
+
+	//
+	RecalcFlashEnergyBar();
+
+	//анимация выезжающей полоски "новый уровень" ExpAddSprite
+	if( ExpAddSpriteAnimTime )
+	{
+		int d = NEXTLEVEL_SLIDE_SPEED;
+		if( ExpAddSpriteDeltaXGoal - ExpAddSpriteDeltaX < 0 )
+			d = -NEXTLEVEL_SLIDE_SPEED;
+		ExpAddSpriteDeltaX += ( GetTime() - ExpAddSpriteAnimTime ) * d / 1000;
+		//
+		if( ExpAddSpriteDeltaX < MIN_EXPADD_DELTA_X || ExpAddSpriteDeltaX > 0 )
+			ExpAddSpriteAnimTime = 0;
+		if( ExpAddSpriteDeltaX > 0 )
+			ExpAddSpriteDeltaX = 0;
+		if( ExpAddSpriteDeltaX < MIN_EXPADD_DELTA_X )
+			ExpAddSpriteDeltaX = MIN_EXPADD_DELTA_X;
+		//
+		MoveExpAddSprite();
+	}
+
+	//
+	ControlSpriteDir( HeroHpSprite, HeroHpSprite_GoalDir, HPSPRITE_DIR_SPEED, true );
+	ControlSpriteDir( ArmorHpSprite, ArmorHpSprite_GoalDir, ARMORSPRITE_DIR_SPEED, false );
+	int buf = ControlSpriteDir( CurExpSprite, CurExpSprite_GoalDir, CUREXPSPRITE_DIR_SPEED, false );
+	//LogToConsole( itoa(CurExpSprite_GoalDir) );
+	if( CurExpSprite_GoalDir == 256 && buf >= 250 )
+	{
+		CurExpSprite_GoalDir = -2;
+		MustRecalc = true;
+		RealShowExpAddSprite();
+	}
+
+	//check change of hp for non-character flagmans
+	if( !IsCharacter( Flagman(giCurArmy) ) /*&& !IsCar( Flagman(giCurArmy) )*/ )
+	{
+		static int PrevHp = -123456;
+		int CurHp = Action( Flagman(giCurArmy), ACT_GET_HP );
+		if( PrevHp != CurHp )
+			MustRecalc = true;
+		//
+		PrevHp = CurHp;
+	}
+	//
+	NewGBTact();
+
+	//затычка: обновляем statebar раз в секунду
+	static int PrevTime = 0;
+	if(!PrevTime)
+		PrevTime = GetTime();
+	//
+	if( GetTime() - PrevTime >= 1000 )
+	{
+		MustRecalc = true;
+		PrevTime = GetTime();
+	}
+
+	//recalc all if needed
+	if( MustRecalc )
+	{
+		RecalcArmorAndHp();
+		//Log2("Recalc Armor And Hp on statebar");
+	}
+
+	//
+	g_sbPrevTime = GetTime();
+}
+
+
+//------------------------------------------------------------------------------------------
+ShowExpAddSprite()
+{
+//по идее, надпись про добавленные очки опыта надо показать тут, но
+//хочется, чтобы она вылезла после того, как полоска exp доползет до конца
+	CurExpSprite_GoalDir = 256;
+	LogToConsole("ShowExpAddSprite()");
+	//2009Jan06 - но теперь полоски опыта нет
+	ExpAddSpriteDeltaXGoal = 0;
+	ExpAddSpriteAnimTime = GetTime();
+}
+
+
+//------------------------------------------------------------------------------------------
+HideExpAddSprite()
+{
+	ExpAddSpriteDeltaXGoal = MIN_EXPADD_DELTA_X;
+	ExpAddSpriteAnimTime = GetTime();
+	//
+	if(!StateBar)
+	{
+		ExpAddSpriteDeltaX = MIN_EXPADD_DELTA_X;
+		ExpAddSpriteAnimTime = 0;
+		MoveExpAddSprite();
+		CurExpSprite_GoalDir = -2;
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+ToggleStateBar()
+{
+	StateBar^=1;
+	CreateStateBar();
+}
+
+
+//максимальная скорость прохождения полного пути картинкой оружия в промилле в секунду
+#define GB_MAX_ANIM_SPEED  30000
+//аналогичное ускорение в промилле в секунду^2
+#define GB_ANIM_ACC       20000
+
+//
+#define GB_ANIMS_CNT   2
+//время угасания/появления оружия
+#define GB_SHOW_TIME   200
+#define GB_HIDE_TIME   999999
+//
+static int g_iCurProgr = 0;	//промилле пройденного анимационнго пути 0..1000
+static int g_iCurProgrSpeed = 0; //скорость;	
+//
+static int g_aGBAnimSpr1[GB_ANIMS_CNT];
+static int g_aGBAnimSpr2[GB_ANIMS_CNT];
+static int g_aGBAnimSpr[GB_ANIMS_CNT] = {0, 0};
+static int g_aGBAnimTime[GB_ANIMS_CNT] = {0, 0};
+//
+static bool g_bNewGBShown = false;
+static int g_iNewGBShowTime = 0;
+//
+NewGBMakeAnim(int num, int spr1Num, int spr2Num);
+NewGBShowHide(bool bShow);
+NewGBSetAlpha(int spr, int alpha3, bool bUseOld);
+NewGBSetWpnVid(int iNum, int iInv);
+//------------------------------------------------------------------------------------------
+NewGBTact()
+{
+	/*if(GetKey()=='v')
+	{
+		NewGBMakeAnim(0, 1, 0);
+		NewGBMakeAnim(1, 2, 1);
+		NewGBShowHide(true);
+	}
+	if(GetKey()=='b')
+	{
+		NewGBMakeAnim(0, 0, 1);
+		NewGBMakeAnim(1, 1, 2);
+		NewGBShowHide(true);
+	}*/
+	//
+	static int prevTime = 0;
+	int dt = GetTime() - prevTime;
+	prevTime = GetTime();
+	//
+	int acc = GB_ANIM_ACC;
+	if(g_iCurProgr >= 500)
+		acc = -acc;
+	g_iCurProgrSpeed += acc * dt;
+	if(g_iCurProgrSpeed/1000 > GB_MAX_ANIM_SPEED)
+		g_iCurProgrSpeed = GB_MAX_ANIM_SPEED*1000;
+	if(acc < 0 && g_iCurProgrSpeed/1000 < 200)		//затычка на всякий случай
+		g_iCurProgrSpeed = 200*1000;
+	g_iCurProgr += g_iCurProgrSpeed * dt / 1000 / 1000;
+	//
+	int i;
+	for(i = 0; i < GB_ANIMS_CNT; i++)
+	{
+		static int iLastMoveTime = 0;
+		if(g_aGBAnimTime[i])
+		{
+			iLastMoveTime = GetTime();
+			//
+			if(g_iCurProgr >= 1000)
+			{
+				g_aGBAnimTime[i] = 0;
+				g_iCurProgr = 1000;
+				Log2("g_iCurProgrSpeed = " + itoa(g_iCurProgrSpeed));
+			}
+			//t - пройденный путь 0..1000
+			int t = g_iCurProgr;
+			//
+			{
+				//преобразовываем t так, чтобы получилось движение с ускорением и замедлением
+				//int a = 
+				//
+				int spr1 = g_aGBAnimSpr1[i];
+				int spr2 = g_aGBAnimSpr2[i];
+				//
+				int x = GetX(spr1) + (GetX(spr2)-GetX(spr1)) * t / 1000;
+				int y = GetY(spr1) + (GetY(spr2)-GetY(spr1)) * t / 1000;
+				int z = GetZ(spr1) + (GetZ(spr2)-GetZ(spr1)) * t / 1000;
+				Action(g_aGBAnimSpr[i], ACT_CHANGE_COOR, x, y, z);
+				//
+				int scale1 = Action(spr1, ACT_GET_SCALE);
+				int scale2 = Action(spr2, ACT_GET_SCALE);
+				int scale = scale1 + (scale2-scale1) * t / 1000;
+				Action(g_aGBAnimSpr[i], ACT_SET_SCALE, scale, scale, scale);
+				//
+				int alpha1 = Action(spr1, ACT_GET_GAMMA, 4);
+				int alpha2 = Action(spr2, ACT_GET_GAMMA, 4);
+				int alpha = alpha1 + (alpha2-alpha1) * t / 1000;
+				Action(g_aGBAnimSpr[i], ACT_SET_GAMMA, GammaEncodeToDword(0, 0, 0, alpha));
+				//Log2("alpha = "+itoa(alpha));
+			}
+		}
+		//
+		if(GetTime() - iLastMoveTime > 500)
+			NewGBShowHide(false);
+	}
+	//
+	int alpha3 = 0;	//от 0 до 255
+	if(g_iNewGBShowTime)
+	{
+		int t = GetTime() - g_iNewGBShowTime;
+		int len = GB_SHOW_TIME;
+		if(!g_bNewGBShown)
+			len = GB_HIDE_TIME;
+		if(t >= len)
+		{
+			alpha3 = 0;
+			g_iNewGBShowTime = 0;
+		}
+		else
+		{
+			alpha3 = 255 - t * 255 / len;
+		}
+		//
+	}
+	if(!g_bNewGBShown)
+		alpha3 = 255 - alpha3;
+	//
+	for(i = 0; i < GB_ANIMS_CNT; i++)
+		NewGBSetAlpha(g_aGBAnimSpr[i], alpha3, true);
+	NewGBSetAlpha(g_iaWpnSpr[3], alpha3, false);
+	NewGBSetAlpha(g_iaWpnSpr[4], alpha3, false);
+	//
+	int WeaponClass = SendCommand( EXT_GETSKILL, CurWeapon[giCurArmy], RPGWEAPON_CLASSS );
+	int Inv = -1;
+	if( WeaponClass >= 0 && WeaponClass <= 5)
+		Inv = INV_WEAPON_HAND + WeaponClass;
+	//
+	static int iPrevInv = -1;
+	if(iPrevInv == -1)
+		iPrevInv = Inv;
+	if(iPrevInv != Inv && g_aGBAnimTime[0] == 0)
+	{
+		if(iPrevInv > Inv)
+		{
+			NewGBSetWpnVid(0, Inv);
+			NewGBSetWpnVid(1, iPrevInv);
+			NewGBMakeAnim(0, 0, 1);
+			NewGBMakeAnim(1, 1, 2);
+		}
+		else
+		{
+			NewGBSetWpnVid(2, Inv);
+			NewGBSetWpnVid(1, iPrevInv);
+			NewGBMakeAnim(0, 1, 0);
+			NewGBMakeAnim(1, 2, 1);
+		}
+		NewGBShowHide(true);
+		iPrevInv = Inv;
+	}
+	if(Inv >= INV_WEAPON_HAND && Inv <= INV_WEAPON_5)
+	{
+		int vid = GetVid(g_iaWpnSpr[4]);
+		int iAmmoPercent = SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_GETAMMO1DIR + Inv-INV_WEAPON_1);
+		int dir = (GetVidData(vid, VID_NO_DIR)-1) * iAmmoPercent / 1000;
+		if(dir == 0 && iAmmoPercent > 0)
+			dir = 1;
+		dir = Call_ii(EXT_GETABSDIR, vid, dir);
+		//Log2("dir = " + itoa(dir));
+		Action(g_iaWpnSpr[4], ACT_CHANGE_DIRECTION, dir);
+		Action(g_iaWpnSpr[4], ACT_SET_INVISIBLE, 0);
+	}
+	else
+		Action(g_iaWpnSpr[4], ACT_SET_INVISIBLE, 1);
+
+}
+
+
+//------------------------------------------------------------------------------------------
+//устанавливаем iNum-ой картинке оружие из инвентаря iInv
+NewGBSetWpnVid(int iNum, int iInv)
+{
+	if(iNum < 0 || iNum >= 3)
+		return;
+	//
+	int vid = 0;
+	int dir = 0;
+	if(iInv >= INV_WEAPON_HAND && iInv <= INV_WEAPON_5)
+	{
+		vid = SendCommandA(-1, EXT_GETITEMVID, iInv);
+		if(iInv != INV_WEAPON_HAND)
+			vid--;
+		dir = SendCommandA(-1, EXT_GETITEMDIR, iInv);
+	}
+	g_baWpnSprShow[iNum] = false;
+	//
+	if(vid)
+	{
+		g_baWpnSprShow[iNum] = true;
+		Action( g_iaWpnSpr[iNum], ACT_CHANGE_VID, vid );
+		Action( g_iaWpnSpr[iNum], ACT_CHANGE_DIRECTION, dir );
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+NewGBSetAlpha(int spr, int alpha3, bool bUseOld)
+{
+	if(spr)
+	{
+		int alpha = Action(spr, ACT_GET_GAMMA, 4);
+		if(-alpha3 < alpha || !bUseOld)
+		{
+			alpha = -alpha3;
+			Action(spr, ACT_SET_GAMMA, GammaEncodeToDword(0, 0, 0, alpha));
+		}
+		//
+		Action(spr, ACT_SET_INVISIBLE, (alpha3 == 255));
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+NewGBMakeAnim(int num, int spr1Num, int spr2Num)
+{
+	if(num < 0 || num >= GB_ANIMS_CNT)
+		return;
+	//
+	int spr1 = g_iaWpnSpr[spr1Num];
+	g_aGBAnimSpr1[num] = g_iaWpnSpr[spr1Num];
+	g_aGBAnimSpr2[num] = g_iaWpnSpr[spr2Num];
+	g_aGBAnimTime[num] = GetTime();
+	//
+	if(g_aGBAnimSpr[num])
+		Destroy(g_aGBAnimSpr[num]);
+	g_aGBAnimSpr[num] = CreateSprite(GetVid(spr1), GetX(spr1), GetY(spr1), GetZ(spr1), GetDirection(spr1) );
+	//
+	g_iCurProgr = 0;
+	g_iCurProgrSpeed = 0;
+}
+
+
+//------------------------------------------------------------------------------------------
+NewGBShowHide(bool bShow)
+{
+	if(bShow == g_bNewGBShown)
+		return;
+	g_bNewGBShown = bShow;
+	g_iNewGBShowTime = GetTime();
+}
+

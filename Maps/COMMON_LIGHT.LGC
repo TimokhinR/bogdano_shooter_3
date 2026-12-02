@@ -1,0 +1,421 @@
+#define COMMON_LIGHT_H aaa
+//---------------------------------------------------------------------------------------
+#ifndef I_RPGBASEOBJECTCONST_H
+	#include "maps/iRPGBaseObjectConst.h"
+#endif
+
+
+//---------------------------------------------------------------------------------------
+//высота пятна фонарика по z
+#define SPOTLIGHT_Z             48
+//высота луча фонарика по z
+#define RAYLIGHT_Z              45
+//коэффициент, от которого зависит дальность рождения пятна фонарика от игрока
+//#define SPOT_DIST               160
+
+
+//гамма при включении ночного видения
+#define GAMMA_NIGHT_VISION      0x7F0E7F
+//#define GAMMA_NIGHT_VISION        0x0E0E0E
+
+static int FlashBaseId[ MAX_PLAYER ];        //номер базового предмета
+static int SpotLight[ MAX_PLAYER ];          //ссылка на световое пятно фонарика
+static int RayLight[ MAX_PLAYER ];           //ссылка на луч фонарика
+static int SpotRadius[ MAX_PLAYER ];
+static int SpotDist[ MAX_PLAYER ];
+static int MaxEnergy[ MAX_PLAYER ];
+static int EnergyRestore[ MAX_PLAYER ];
+static bool gbManuallyOff[ MAX_PLAYER ];
+static bool g_bNightVisionOn[ MAX_PLAYER ];
+
+static int StartFlash[ MAX_PLAYER ];     //время начала включения фонарика
+static int SoldiersWithFlash = 0;// 1 - если у солдат есть фонарики
+
+
+#define UNLIMITED_ENERGY        999999
+
+//--------------------------------------------------------------------
+Initialize_CL()
+{
+	iff( true )
+	{
+		int i;
+		for( i = 0; i < MAX_PLAYER; i++ )
+		{
+			FlashBaseId[ i ] = 0;
+			SpotLight[ i ] = 0;
+			RayLight[ i ] = 0;
+			SpotRadius[ i ] = 0;
+			SpotDist[ i ] = 0;
+			MaxEnergy[ i ] = 0;
+			EnergyRestore[ i ] = 0;
+			gbManuallyOff[ i ] = false;
+			g_bNightVisionOn[ i ] = false;
+			StartFlash[ i ] = 0;
+		}
+	}
+}
+
+
+//--------------------------------------------------------------------
+//создать спрайт света фонарика
+CreateSpotLight( int nArmy )
+{
+	int flagman = Flagman( nArmy );
+
+	//если надо, чтобы фонарик можно было врубить только после полной зарядки
+	//if( CurFlashEnergy[ nArmy ] < 100000 )
+	//		return;
+
+	FlashBaseId[ nArmy ] = SendCommandA( nArmy, EXT_GETITEMID, INV_ITEM_3 );
+	if( FlashBaseId[ nArmy ] )
+	{
+	SpotLight[ nArmy ] = CreateSprite(NVID_SPOT_LIGTH,GetX(flagman),GetY(flagman),GetZ(flagman) + SPOTLIGHT_Z );
+	RayLight[ nArmy ]  = CreateSprite(NVID_RAY_LIGTH,GetX(flagman),GetY(flagman),GetZ(flagman) + RAYLIGHT_Z );
+	SpotRadius[ nArmy ] = SendCommand( EXT_GETSKILL, FlashBaseId[ nArmy ], RPGEQUIP_SPOTRADIUS ) * 10;
+	SpotDist[ nArmy ] = SendCommand( EXT_GETSKILL, FlashBaseId[ nArmy ], RPGEQUIP_SPOTDISTANCE );
+		//
+		MaxEnergy[ nArmy ] = SendCommand( EXT_GETSKILL, FlashBaseId[ nArmy ], RPGEQUIP_MAXENERGY );
+		EnergyRestore[ nArmy ] = SendCommand( EXT_GETSKILL, FlashBaseId[ nArmy ], RPGEQUIP_ENERGYRESTORE );
+	}
+}
+
+
+//--------------------------------------------------------------------
+// включить фонарик или ночное видение
+SpotLightOn( int nArmy, int change = 0 )
+{
+//	if(Z_SAW_DEMO_VER)
+//		return;
+	LogToConsole("SpotLightOn. army " + itoa( nArmy ) );
+	StartFlash[ nArmy ] = GetTime();
+//  if( !SpotLight[ nArmy ] )//если есть ночное видение
+//  {
+//    NightVisionTurn( nArmy, true );
+//  }
+//  else
+//  {
+		if( !FlashBaseId[ nArmy ] )
+			CreateSpotLight( nArmy );
+//  }
+
+
+// включить фонарики у солдат - если возвращать, то обрабатывать nArmy
+/*  if ( !change && !SoldiersWithFlash )
+  {
+      SoldiersWithFlash = 1;
+      int unit, link, dir;
+      for ( unit = FirstUnit(U_UNIT, 3); unit; unit = NextUnit() )
+      {
+	  if ( GetVid(unit) != 1160 && GetVid(unit) != 1170 )
+	  {
+	      for ( link = Action(unit, ACT_GET_LINK); link; link = Action(link, ACT_GET_LINK) )
+	      {
+		  if ( GetVid(link) == 1151 )
+		  {
+		      dir = GetDirection(unit);
+		      CreateSprite(1420, GetX(unit)+Sin(dir)/10,GetY(unit)-Cos(dir)/10,GetZ(unit) + 11, dir, unit);
+		      break;
+		  }
+	      }
+	  }
+      }
+    //int unit;
+    //for ( unit = FirstUnit(U_UNIT, 3); unit; unit = NextUnit() )
+    //    if ( GetVidData(GetVid(unit), VID_MAXHP) && GetVidData(GetVid(unit), VID_SPEED) )
+    //    {
+    //	int dir = GetDirection(unit);
+    //	CreateSprite(1420, GetX(unit)+Sin(dir)/10,GetY(unit)-Cos(dir)/10,GetZ(unit) + 11, dir, unit);
+    //    }
+  }*/
+}
+
+
+//--------------------------------------------------------------------
+// выключить фонарик или ночное видение
+SpotLightOff( int nArmy, int change = 0)
+{
+	LogToConsole("SpotLightOff. army " + itoa( nArmy ) );
+	//
+	StartFlash[ nArmy ] = 0;
+	//
+	if( SpotLight[ nArmy ] )
+	{
+		Destroy( SpotLight[ nArmy ] );
+		SpotLight[ nArmy ] = 0;
+		if( RayLight[ nArmy ] )
+		{
+			Destroy( RayLight[ nArmy ] );
+			RayLight[ nArmy ] = 0;
+		}
+	}
+    //
+	FlashBaseId[ nArmy ] = 0;
+
+    // выключить фонарики у солдат - если возвращать, то обрабатывать nArmy
+/*    if ( !change && SoldiersWithFlash )
+    {
+	SoldiersWithFlash = 0;
+	int unit, link;
+	for ( unit = FirstUnit(U_UNIT, 3); unit; unit = NextUnit() )
+	{
+	    for ( link = Action(unit, ACT_GET_LINK); link; link = Action(link, ACT_GET_LINK) )
+	    {
+		if ( GetVid(link) == 1420 )
+		{
+		    Destroy(link);
+		    break;
+		}
+	    }
+	}
+  }*/
+}
+
+
+//--------------------------------------------------------------------
+NightVisionTurn( int nArmy, bool bTurnOn )
+{
+	g_bNightVisionOn[ nArmy ] = bTurnOn;
+	//
+	if( g_bNightVisionOn[ nArmy ] )
+		SetGammaEx( nArmy, GAMMA_NIGHT_VISION );
+	else
+		SetGammaEx( nArmy, CurrentGamma );
+}
+
+
+//--------------------------------------------------------------------
+ToggleNightVision( int nArmy )
+{
+	g_bNightVisionOn[ nArmy ] ^= 1;
+	NightVisionTurn( nArmy, g_bNightVisionOn[ nArmy ] );
+}
+
+
+//--------------------------------------------------------------------
+SpotLightChange( int nArmy )
+{
+	if(Z_SAW_DEMO_VER)
+		return;
+    if( StartFlash[ nArmy ] )
+    {
+	if( FlashBaseId[ nArmy ] )//если фонарик включен либо его нет вообще
+	    SpotLightOff( nArmy, 1 );
+	else
+	{
+	    SetGammaEx( nArmy, CurrentGamma );
+	    CreateSpotLight( nArmy );
+	}
+    }
+    else
+	SpotLightOn( nArmy, 1 );
+}
+
+
+//--------------------------------------------------------------------
+static int StartLightTime=0;//время начала включения света
+//static int GammaLight;//финальная гамма к которой будет сдвигаться гамма
+static int StartLightGamma;//гамма от которой будет сдвигаться гамма
+
+//--------------------------------------------------------------------
+//zm2005Jun08 - на данный момент используется только для установки гаммы
+//на разных локациях - при телепортировании
+ChangeLight( int new_gamma )
+{
+    SetGamma( new_gamma);
+    CurrentGamma = new_gamma;
+	//зажечь фонарики, если стало сильно темно
+    if( GetGammaIntensive(CurrentGamma) > FLASH_ON_INTENSIVE )
+		SpotLightOn( giCurArmy );
+	//else
+	//      SpotLightOff();//выключить фонарик
+}
+
+
+//--------------------------------------------------------------------
+LightOn(int new_gamma)
+{
+//  PlaySFX(0);//звук включающегося генератора
+    StartLightTime      = GetTime();
+    StartLightGamma = GetGamma();
+    CurrentGamma    = new_gamma;
+}
+
+
+//--------------------------------------------------------------------
+LightOff(int new_gamma)
+{
+//  PlaySFX(0);//звук выключающегося генератора
+    StartLightTime      = GetTime();
+    StartLightGamma = GetGamma();
+    CurrentGamma    = new_gamma;
+}
+
+
+//--------------------------------------------------------------------
+FlashEnergyTact( int nArmy )
+{
+	static int PrevTime[ MAX_PLAYER ];
+	iff( true )
+	{
+		int i;
+		for( i = 0; i < MAX_PLAYER; i++ )
+			PrevTime[ i ] = 0;
+	}
+
+	//processing restoring of flash's energy
+    if( PrevTime[ nArmy ] && CurFlashEnergy[ nArmy ] < 100000 && !FlashBaseId[ nArmy ] )
+    {
+	CurFlashEnergy[ nArmy ] += ( GetTime() - PrevTime[ nArmy ] ) * 100 / EnergyRestore[ nArmy ];
+
+	if( CurFlashEnergy[ nArmy ] >= 100000 )
+	{
+		//if( !gbManuallyOff[ nArmy ] )
+		//      SpotLightChange( nArmy );
+		CurFlashEnergy[ nArmy ] = 100000;
+		}
+    }
+
+	//processing reducing of flash's energy
+    if( PrevTime[ nArmy ] && CurFlashEnergy[ nArmy ] > 0 &&
+			FlashBaseId[ nArmy ] && MaxEnergy[ nArmy ] != UNLIMITED_ENERGY )
+    {
+	CurFlashEnergy[ nArmy ] -= ( GetTime() - PrevTime[ nArmy ] ) * 100 / MaxEnergy[ nArmy ];
+		//
+	if( CurFlashEnergy[ nArmy ] <= 0 )
+	{
+		SpotLightChange( nArmy );
+		CurFlashEnergy[ nArmy ] = 0;
+		}
+    }
+
+    PrevTime[ nArmy ] = GetTime();
+}
+
+
+//--------------------------------------------------------------------
+LightTactMain()
+{
+    if( StartLightTime )
+    {
+	if( GetTime()-StartLightTime < 1024 )
+	    SetGamma(CountGamma(StartLightGamma,CurrentGamma,(GetTime()-StartLightTime)/4)); 
+	else
+	{
+	    StartLightTime = 0;
+	    SetGamma( CurrentGamma );
+     
+	//  if( GetGammaIntensive(CurrentGamma) > FLASH_ON_INTENSIVE )
+	//      SpotLightOn();//зажечь фонарик
+	//  else
+	//      SpotLightOff();//выключить фонарик
+	}
+    }
+}
+
+
+//--------------------------------------------------------------------
+ClearNeededDirtyStates(int nArmy)
+{
+    SendCommandA( nArmy, EXT_GETITEMDIRTY, HeroID[ nArmy ], ITM_NVISN );
+    SendCommandA( nArmy, EXT_GETITEMDIRTY, HeroID[ nArmy ], ITM_FLASH );
+    SendCommandA( nArmy, EXT_GETITEMDIRTY, HeroID[ nArmy ], ITM_DRONE );
+    SendCommandA( nArmy, EXT_GETITEMDIRTY, HeroID[ nArmy ], ITM_DRONE2 );
+}
+
+
+//--------------------------------------------------------------------
+LightTact( int nArmy )
+{
+	int hero = HeroID[ nArmy ];
+	int flagman = Flagman( nArmy );
+	//
+	int NightVisDirtyState = SendCommandA(nArmy, EXT_GETITEMDIRTY, hero, ITM_NVISN );
+	int FlashDirtyState = SendCommandA(nArmy, EXT_GETITEMDIRTY, hero, ITM_FLASH );
+
+	//if was removed
+	if( FlashDirtyState == DS_REMOVED && FlashBaseId[ nArmy ] )
+		SpotLightOff( nArmy, 1 );
+	if( NightVisDirtyState == DS_REMOVED )
+		NightVisionTurn( nArmy, false );
+
+	//if was changed "on the fly"
+	if( FlashDirtyState == DS_CHANGED )
+	{
+		if( FlashBaseId[ nArmy ] )
+			SpotLightOff( nArmy, 1 );
+		FlashDirtyState = DS_CHANGESTATE;
+	}
+	if( NightVisDirtyState == DS_CHANGED )
+	{
+		NightVisionTurn( nArmy, false );
+		//NightVisDirtyState = DS_CHANGESTATE;   - don't turn on automatically
+	}
+
+	//
+	if( CAN_TURNOFF_HIGHLIGHTS && !IsCharacter( flagman ) )
+	{
+	//toggle car's headlights
+	if( GetInputAction(IA_FLASH, nArmy) )
+			ToggleHeadLights(nArmy);
+	}
+	//
+	if( IsCharacter( flagman ) )
+    {
+	if( FlashDirtyState == DS_CHANGESTATE )
+	{
+	    //переключить вид фонарика
+	    SpotLightChange( nArmy );
+	    if( !FlashBaseId[ nArmy ] )
+			    gbManuallyOff[ nArmy ] = true;
+			else
+				gbManuallyOff[ nArmy ] = false;
+	}
+	if( NightVisDirtyState == DS_CHANGESTATE )
+			ToggleNightVision( nArmy );
+    }
+
+    //
+    FlashEnergyTact( nArmy );
+	//
+//    int Dir = GetDirection( Action(flagman, ACT_GET_LINK) );
+    int Dir = DirectionTo(flagman, GetInputAction(IA_MOUSE_X, nArmy), GetInputAction(IA_MOUSE_Y, nArmy) + GetZ(flagman) + SPOTLIGHT_Z);
+    if( SpotLight[ nArmy ] && FlashBaseId[ nArmy ] )
+    {
+		static int prev_dist[ MAX_PLAYER ] = { 100, 100, 100, 100,   100, 100, 100, 100 };
+		static int prev_time[ MAX_PLAYER ] = { 0, 0, 0, 0,   0, 0, 0, 0 };
+		int x, y, z;
+		x = SpotDist[ nArmy ] * Sin(Dir)/1024;
+		y = -SpotDist[ nArmy ] * Cos(Dir)/1024 * ASPECT_RATIO_NUMERATOR / ASPECT_RATIO_DENOMINATOR;
+		Action( SpotLight[ nArmy ], ACT_CHANGE_COOR, GetX(flagman) + x,
+								GetY(flagman) + y, GetZ(flagman) + SPOTLIGHT_Z );
+		Action( SpotLight[ nArmy ], ACT_CHANGE_DIRECTION, Dir );
+		int dist = IsLineUnderGround(GetX(flagman), GetY(flagman), GetZ(flagman) + 20, GetX(flagman)+Sin(Dir)/10,GetY(flagman)-Cos(Dir)/10,GetZ(flagman) + 40);
+		if ( !dist || dist > 100 )
+		    dist = 100;
+		int speed = (dist - prev_dist[ nArmy ]) * 1000 / (GetTime() - prev_time[ nArmy ]);
+		if ( speed > 300 ) speed = 300;
+		if ( speed <-300 ) speed = -300;
+			dist = prev_dist[ nArmy ] + speed * (GetTime() - prev_time[ nArmy ]) / 1000;
+		if ( dist > 100 ) dist = 100;
+		if ( dist < 10  ) dist = 10;
+			prev_dist[ nArmy ] = dist; prev_time[ nArmy ] = GetTime();
+		int dist_x = dist;
+		if ( dist != 100 )
+		    dist_x = dist * 150 / 100;
+		if ( dist_x > 100 )
+		    dist_x = 100;
+		Action( SpotLight[ nArmy ], ACT_SET_SCALE, SpotRadius[ nArmy ] * dist_x / 100, SpotRadius[ nArmy ] * dist / 100, SpotRadius[ nArmy ] );
+
+	//put to SpotLight x and y of displacement (for engine's shadows)
+//	Action( SpotLight[ nArmy ], ACT_DELETE_ALL_ITEM );
+//	Action( SpotLight[ nArmy ], ACT_ADD_ITEM, -x*5/6 );
+//	Action( SpotLight[ nArmy ], ACT_ADD_ITEM, -y*5/6 );
+    }
+    if( RayLight[ nArmy ] && FlashBaseId[ nArmy ] )
+    {
+		Action( RayLight[ nArmy ], ACT_CHANGE_COOR, GetX(flagman), GetY(flagman), GetZ(flagman) + RAYLIGHT_Z );
+		Action( RayLight[ nArmy ], ACT_CHANGE_DIRECTION, Dir );
+    }
+}
+

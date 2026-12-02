@@ -1,0 +1,141 @@
+#define COMMON_DEFS_CALLS_H aaa
+
+
+//------------------------------------------------------------------------------------------
+Call_i(int id, int var1)
+{
+	return SendCommand(id, var1);
+}
+
+
+//------------------------------------------------------------------------------------------
+Call_ii(int id, int var1, int var2)
+{
+	return SendCommand(id, var1, var2);
+}
+
+
+//------------------------------------------------------------------------------------------
+Call_v(int id)
+{
+	return SendCommand(id);
+}
+
+
+//------------------------------------------------------------------------------------------
+SetGlobValI(string ParamName, int val)
+{
+	SendCommandC(EXT_PushStrVar1, ParamName);
+	SendCommand(EXT_SetArgValI, 1, val);
+}
+
+
+//------------------------------------------------------------------------------------------
+GetGlobValI(string ParamName, int DfltVal = 0)
+{
+	SendCommandC(EXT_PushStrVar1, ParamName);
+	return SendCommand(EXT_GetArgValI, 1, DfltVal);
+}
+
+
+
+//------------------------------------------------------------------------------------------
+SetGlobValS(string ParamName, string val)
+{
+	SendCommandC(EXT_PushStrVar1, ParamName);
+	SendCommandC(EXT_PushStrVar2, val);
+	SendCommand(EXT_SetArgValS, 1);
+}
+
+
+
+//------------------------------------------------------------------------------------------
+GetGlobValS(string ParamName, string DfltVal = "")
+{
+	SendCommandC(EXT_PushStrVar1, ParamName);
+	SendCommandC(EXT_PushStrVar2, DfltVal);
+	return SendCommand(EXT_GetArgValS, 1);
+}
+
+
+//------------------------------------------------------------------------------------------
+SetValI(string ParamName, int val)
+{
+	SendCommandC(EXT_PushStrVar1, ParamName);
+	SendCommand(EXT_SetArgValI, 2, val);
+}
+
+
+//------------------------------------------------------------------------------------------
+GetValI(string ParamName, int DfltVal = 0)
+{
+	SendCommandC(EXT_PushStrVar1, ParamName);
+	return SendCommand(EXT_GetArgValI, 2, DfltVal);
+}
+
+
+
+//------------------------------------------------------------------------------------------
+SetValS(string ParamName, string val)
+{
+	SendCommandC(EXT_PushStrVar1, ParamName);
+	SendCommandC(EXT_PushStrVar2, val);
+	SendCommand(EXT_SetArgValS, 2);
+}
+
+
+
+//------------------------------------------------------------------------------------------
+GetValS(string ParamName, string DfltVal = "")
+{
+	SendCommandC(EXT_PushStrVar1, ParamName);
+	SendCommandC(EXT_PushStrVar2, DfltVal);
+	return SendCommand(EXT_GetArgValS, 2);
+}
+
+
+//------------------------------------------------------------------------------------------
+SetProfName(int iNum, string sName)
+{
+	SendCommandC(EXT_PushStrVar1, sName);
+	SendCommand(EXT_SetUserName, iNum);
+}
+
+
+//------------------------------------------------------------------------------------------
+GetSpriteByName(string sName)
+{
+	SendCommandC(EXT_PushStrVar1, sName);
+	return SendCommand(EXT_GetSpriteByName);
+}
+
+
+//------------------------------------------------------------------------------------------
+GetSpriteByNameDelName(string sName)
+{
+	SendCommandC(EXT_PushStrVar1, sName);
+	int ret = SendCommand(EXT_GetSpriteByName);
+	SendCommand(EXT_ClearSpriteName);
+	return ret;
+}
+
+
+#define STACK_1		1	//для того, чтоб сразу было видно, чтоб не попутать
+//------------------------------------------------------------------------------------------
+AddCommandEx(int unit, int nStack, int act, int var1 = 0, int var2 = 0, int var3 = 0)
+{
+	Call_ii(EXT_PushInt, 0, var1);
+	Call_ii(EXT_PushInt, 1, var2);
+	Call_ii(EXT_PushInt, 2, var3);
+	//
+	SendCommand(EXT_AddCommandEx, unit, nStack, act);
+}
+
+
+//------------------------------------------------------------------------------------------
+DisableCarInput(bool bDisable)
+{
+	//Log2("DisableCarInput" + itoa(bDisable));
+	Call_ii(EXT_CarUtils, 4, bDisable);
+}
+

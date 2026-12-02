@@ -1,0 +1,278 @@
+#define HERO_H aaa
+
+//---------------------------------------------------------------------------------------
+#ifndef I_RPGBASEOBJECTCONST_H
+	#include "maps/iRPGBaseObjectConst.h"
+#endif
+
+#ifndef UTIL_HEROSPRITE_H
+	#include "maps\util_herosprite.lgc"
+#endif
+
+#include "maps\hero_const.lgc"
+
+
+//---------------------------------------------------------------------------------------
+//message, that new skill points available
+//static int giNewSkillsMess = 0;
+
+//---------------------------------------------------------------------------------------
+GetSkillValue( int iId, int iParam )
+{
+	return SendCommand( EXT_GETSKILL, iId, iParam );
+}
+
+
+//---------------------------------------------------------------------------------------
+GetIncSkillPoints( int skill_num )
+{
+    int ret = VIS_SKILLS_DEC;
+
+    if( giMapType == MAP_TYPE_PLAYERMENU || giMapType == MAP_TYPE_SHOP )
+    {
+	    ret = 10;
+    	if( skill_num == RPGHERO_MONEY )
+        	ret = 1000;
+	}
+	//
+	if(g_iSurviveMode)
+		ret = 5;
+
+    return ret;
+}
+
+
+//---------------------------------------------------------------------------------------
+//уровни начинаются с 1
+GetExpToGetLevel( int level )
+{
+    if( level <= 1 )
+        return 0;
+
+    int ret = FIRST_LEVEL_EXP;
+    int CurLevel = 2;
+
+    while( CurLevel < level )
+    {
+        if( ret < EXTREMUM_LEVEL_EXP )
+            ret = ret * 2;
+        else
+            ret = ret + DELTA_LEVEL_EXP;
+        CurLevel++;
+    }
+
+    return ret;
+}
+
+
+//---------------------------------------------------------------------------------------
+GetAddonSkillFormulaForHero( int id, int skill_num )
+{
+    int ret;
+    ret = 0;
+
+    if( skill_num == RPGHERO_MAXHP )			//copy-pasted to common_charscreen.lgc
+    {
+        ret =   3 * GetSkillValue( id, RPGHERO_HEALTH )
+            + 1 * GetSkillValue( id, RPGHERO_STRENGTH ) / 2;
+	}
+    else
+    if( skill_num == RPGHERO_ACTIVECELLS )
+    {
+        //ret = GetSkillValue( id, RPGHERO_STRENGTH );
+        //if( ret > 100 || g_iSurviveMode )
+        //    ret = 100;
+
+        //as2o-newver
+        ret = 100;
+    }
+    else
+    if( skill_num == RPGHERO_RESISTANCE )
+    {
+        int val = GetSkillValue( id, RPGHERO_PERK_RESISTANCE );
+        //при нуле - 0%, при 200 - 50%
+		ret = 50 * val / MAXIMUM_PERK_VALUE;
+    }
+    else
+    if( skill_num >= RPGHERO_MAXAMMO_1 && skill_num <= RPGHERO_MAXAMMO_7 )
+    {
+    	//в процентах от дефолтового значения
+    	//при нуле - 100%, при 200 - 100+MAXAMMO_INC_PERCENT
+    	int val = GetSkillValue( id, RPGHERO_STRENGTH );
+    	ret = 100 + MAXAMMO_INC_PERCENT * val / 200;
+	}
+    //
+    return ret;
+}
+
+
+//---------------------------------------------------------------------------------------
+GetAddonSkillFormulaForWeapon( int id, int parent_id, int skill_num )
+{//return 100;
+    int ret, weapon_type, BaseVal;
+    ret = 0;
+
+    weapon_type = GetSkillValue( id, RPGWEAPON_CLASSS );
+    BaseVal = SendCommand( EXT_GETSKILLBASE, id, skill_num );
+//    return 100;
+
+    int PerkVal, SkillVal;
+    if( skill_num == RPGWEAPON_RELOADFULL && weapon_type != 0 )
+    {
+        //уменьшаем время перезарядки магазина. при полностью прокачанном
+        //RPGHERO_PERK_QUICKCLIPRELOAD время перезарядки уменьшается на 75%
+        PerkVal = GetSkillValue( parent_id, RPGHERO_PERK_QUICKCLIPRELOAD );
+        ret =  -BaseVal *  PerkVal * 75 / MAXIMUM_PERK_VALUE / 100;
+    }
+    else
+    if( ( skill_num == RPGWEAPON_RELOAD ) && ( weapon_type == 1 ) )
+    {
+        //уменьшаем время перезарядки патронов. при полностью прокачанном
+        //RPGHERO_PERK_QUICKSHOTRELOAD время перезарядки уменьшается на 75%
+        PerkVal = GetSkillValue( parent_id, RPGHERO_PERK_QUICKSHOTRELOAD );
+        //
+        if(PerkVal <= 100)	//при 100 снимаем 33%
+	        ret =  -BaseVal *  PerkVal * 33 / 100 / 100;
+		else				//при 200 снимаем 50%
+			ret =  -BaseVal *  PerkVal * 50 / MAXIMUM_PERK_VALUE / 100;
+    }
+    else
+    if( skill_num == RPGWEAPON_AIMRANGE && weapon_type != 0 )
+    {
+		int AimRangeMinVal;
+		if( weapon_type != 2 )
+			AimRangeMinVal = AIM_RANGE_MIN_VAL;
+		else
+			AimRangeMinVal = AIM_RANGE_SHORTGUN_MIN_VAL;
+
+        //уменьшаем разброс пуль. при полностью прокачанном
+        //RPGHERO_ACCURACY разброс равен AIM_RANGE_MIN_VAL.
+        BaseVal = SendCommand( EXT_GETSKILLBASE, id, skill_num );
+        if( BaseVal > AimRangeMinVal )
+        {
+        	SkillVal = GetSkillValue( parent_id, RPGHERO_ACCURACY );
+	        ret =  - SkillVal * ( BaseVal - AimRangeMinVal )/ MAXIMUM_PERK_VALUE;
+		}
+    }
+
+    //----------------
+	//меняем радиус поражения рук при перке боксёр
+	if(skill_num == RPGWEAPON_DAMAGERADIUS && weapon_type == 0)
+	{
+		int pval = GetSkillValue( parent_id, RPGHERO_PERK_HANDTOHAND );
+		ret = (pval * HAND_DMGRADIUS_BY_PERK / 100);
+	}
+
+	//
+	static int s_iMinerId = 0;
+	if(!s_iMinerId)
+		s_iMinerId = SendCommandC(EXT_GetIdByName, "Energy_Miner");
+
+	bool bMiner = (Call_i(EXT_GetBaseId, id) == s_iMinerId);
+	//
+	if(bMiner && (skill_num == RPGWEAPON_DAMAGEMAX || skill_num == RPGWEAPON_DAMAGEMIN))
+	{
+		if(skill_num == RPGWEAPON_DAMAGEMIN)
+			ret = GetVidData(446, VID_DAMAGE_MIN);
+		else
+			ret = GetVidData(446, VID_DAMAGE_MAX);
+	}
+	else
+    if( skill_num == RPGWEAPON_DAMAGEMAX || skill_num == RPGWEAPON_DAMAGEMIN )
+    {
+	    //меняем RPGWEAPON_DAMAGEMIN, RPGWEAPON_DAMAGEMAX
+	    if(weapon_type == 0)	//для перка боксер
+    	{
+			int sval = GetSkillValue( parent_id, RPGHERO_STRENGTH );
+			int pval = GetSkillValue( parent_id, RPGHERO_PERK_HANDTOHAND );
+			//
+			ret = ( sval * HAND_DAMAGE_BY_STRENGHT / 100 + pval * HAND_DAMAGE_BY_PERK / 100 );
+	    }
+	    else
+	    {
+	    	int sval = GetSkillValue(parent_id, RPGHERO_ACCURACY);
+	    	ret = BaseVal * (DAMAGE_MULT_KOEFF - 100) * sval / MAXIMUM_PERK_VALUE / 100;
+	    }
+
+	}
+	//
+    return ret;
+}
+
+
+//---------------------------------------------------------------------------------------
+/*GetAddonSkillFormulaForArmor( int id, int parent_id, int skill_num )
+{
+    int ret, BaseVal;
+    ret = 0;
+	//
+    BaseVal = SendCommand( EXT_GETSKILLBASE, id, skill_num );
+	//
+    if( skill_num == RPGARMOR_DEFENCE )
+    {
+    	int MaxValAddon = MIN_ABS_DEFENCE + ( BaseVal - MIN_REAL_DEFENCE ) *
+    			( MAX_ABS_DEFENCE - MIN_ABS_DEFENCE ) / ( MAX_REAL_DEFENCE - MIN_REAL_DEFENCE );
+		//
+        ret = ( MaxValAddon - BaseVal )* GetSkillValue( parent_id, RPGHERO_ARMOR ) / MAXIMUM_PERK_VALUE;
+	}
+
+    return ret;
+}*/
+
+
+//---------------------------------------------------------------------------------------
+ControlExpTact( int nArmy )
+{
+	static int PrevLevel[ MAX_PLAYER ];
+	iff( true )
+	{
+		int i;
+		for( i = 0; i < MAX_PLAYER; i++ )
+			PrevLevel[ i ] = -1;
+	}
+	//
+	int CurLevel;
+	CurLevel = SendCommand( EXT_GETSKILL, HeroID[ nArmy ], RPGHERO_LEVEL );
+	//
+	if( PrevLevel[ nArmy ] == -1 )
+		PrevLevel[ nArmy ] = CurLevel;
+
+	//
+	static bool sbMustShowExpAdd = false;
+	//
+	if( CurLevel != PrevLevel[ nArmy ] && !g_iSurviveMode )
+	{
+		//ShowInventory( 0 );
+		//ShowCharScreen( 1 );
+		SendCommandA( nArmy, EXT_ADDSKILL, RPGHERO_SKILLSTOADD,
+								SKILLS_ADD_PER_LEVEL * ( CurLevel - PrevLevel[ nArmy ] ) );
+		PrevLevel[ nArmy ] = CurLevel;
+
+		if(!IsCharacter(Flagman(nArmy)))
+			sbMustShowExpAdd = true;
+		else
+		{
+			ShowExpAddSprite();
+			if(!Z_DEBUG)
+				PlaySFX( SND_INCEXPLEVEL );
+			//born special flying item
+			ApplyFlyingItem( Flagman(nArmy), 2214, 2, 1, 0, 0, 0, 0 );
+		}
+		//
+	    int iHp = SendCommand( EXT_GETSKILL, HeroID[nArmy], RPGHERO__HP );
+	    int MaxHp = SendCommand( EXT_GETSKILL, HeroID[nArmy], RPGHERO_MAXHP );
+
+	    if( iHp < MaxHp )
+			SendCommandA( nArmy, EXT_RESETHEROHP );
+	}
+	//
+	if(sbMustShowExpAdd && IsCharacter(Flagman(nArmy)))
+	{
+		sbMustShowExpAdd = false;
+		ShowExpAddSprite();
+		PlaySFX( SND_INCEXPLEVEL );
+		//born special flying item
+		ApplyFlyingItem( Flagman(nArmy), 2214, 2, 1, 0, 0, 0, 0 );
+	}
+}
+

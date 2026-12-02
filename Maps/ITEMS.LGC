@@ -1,0 +1,83 @@
+//---------------------------------------------------------------
+//рождение неуязвимости
+F203_14(int sprite)
+{
+	//
+}
+
+
+//---------------------------------------------------------------
+//смерть неуязвимости
+F203_15(int sprite)
+{
+	//
+}
+
+
+//---------------------------------------------------------------
+// Бонус заморозка
+//F234_0(int bonus)
+//{
+/*  int unit,i;
+  if( SizeTo(Flagman(0),GetX(bonus),GetY(bonus)) < 60 )
+  {
+    for( unit = FirstInBox(GetX(bonus)-500,GetY(bonus)-500,GetX(bonus)+500,GetY(bonus)+500);
+         unit;
+         unit = NextInBox() )
+      if( SizeTo(unit,GetX(bonus),GetY(bonus)) < 1000 && Action(unit,ACT_GET_ARMY,0,0)==1 )
+      {
+        for( i = 0; i < sizeof(MonstersVid)/4 && MonstersVid[i] < 800; i++ )
+          if( MonstersVid[i]==GetVid(unit) )
+          {
+            Action(unit,ACT_CHANGE_VID,(GetVid(unit)/10)*10+9,ANI_STAND);
+            Action(unit,ACT_SET_BEHAVE,0,0);
+            Action(unit,ACT_ATTACK,0,0);
+            Action(unit,ACT_STOP,1,0);
+            break;
+          }
+      }
+    Effect(EFF_NUKE,0x1010ff);
+    if( StateBar )
+      MessageText(GetString("items","Item"+itoa(GetVid(unit))),-1,-1);
+    Action(bonus,ANI_DEATH2,0,0);
+  }*/
+//}
+
+
+//---------------------------------------------------------------
+// Бонус взрыв
+//F236_0(int bonus)
+//{
+/*  int unit;
+  if( SizeTo(Flagman(0),GetX(bonus),GetY(bonus)) < 60 )
+  {
+    for( unit = FirstInBox(GetX(bonus)-500,GetY(bonus)-500,GetX(bonus)+500,GetY(bonus)+500);
+         unit;
+         unit = NextInBox() )
+      if( SizeTo(unit,GetX(bonus),GetY(bonus)) < 1000 && Action(unit,ACT_GET_ARMY,0,0)==1 )
+      {
+        Action(unit,ACT_DAMAGE,300,0);
+      }
+    EarthQuake(2500);
+    Effect(EFF_NUKE,0xffffff);
+    if( StateBar )
+      MessageText(GetString("items","Item"+itoa(GetVid(unit))),-1,-1);
+    Action(bonus,ANI_DEATH2,0,0);
+  }*/
+//}
+
+
+//---------------------------------------------------------------
+// Бонус адреналин
+//F238_0(int bonus)
+//{
+/*  if( SizeTo(Flagman(0),GetX(bonus),GetY(bonus))<60 )
+    if( !AdrenalinBeginTime )
+    {
+      if( StateBar )
+        MessageText(GetString("items","Item"+itoa(GetVid(bonus))),-1,-1);
+      AdrenalinBeginTime = GetTime();
+      SetVidData(250,VID_SPEED,PlayerMaxSpeed+80);
+      Action(bonus,ANI_DEATH2,0,0);
+    }*/
+//}

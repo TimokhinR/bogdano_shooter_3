@@ -1,0 +1,93 @@
+#define COMMON_RADAR_H aaa
+//здесь сделана вся обработка радара
+
+
+//------------------------------------------------------------------------------------------
+//дальность действия радара
+#define RADAR_SEARCH_SIZE       1500
+//величина радара в пикселях по оси X
+#define RADAR_SIZE_X            50
+//величина радара в пикселях по оси Y
+#define RADAR_SIZE_Y            50
+//высота рождения точек радара
+#define RADAR_POINT_TOPZ        2510
+//вид точек радара
+#define RADAR_POINT_VID         1351
+//гаммы, в кот. красятся точки на радаре для юнитов различных армий
+static int GammaByArmy[] = { 0x7F0E7F, 0x0E7F7F, 0, 0x7F7F0E, 0, 0, 0x0E7F7F, 0 };
+
+
+//------------------------------------------------------------------------------------------
+//forward definitions
+ControlCompass();
+
+
+//------------------------------------------------------------------------------------------
+F1350_00( int iRadarSprite )
+{
+    if( !Flagman(giCurArmy) )
+        return;
+
+    //получим текущий кадр кольца радара
+    int CurCadr = SendCommand( EXT_GETCURCADR, iRadarSprite );
+    //
+    int DistMin = CurCadr * RADAR_SEARCH_SIZE / 21;
+    int DistMax = ( CurCadr + 1 ) * RADAR_SEARCH_SIZE / 21;
+	int HeroX = GetX( Flagman(giCurArmy) );
+	int HeroY = GetY( Flagman(giCurArmy) );
+	//
+	int left   = HeroX - DistMax;
+	int right  = HeroX + DistMax;
+	int top    = HeroY - DistMax;
+	int bottom = HeroY + DistMax;
+
+    //search for monsters and create points on radar if needed
+    int monster;
+    //for( monster = FirstUnit( U_UNIT ); monster; monster = NextUnit() )
+    //zmNEW2006Jan16. wit сказал так сделать, т.к. объекты 2750 тоже надо искать
+    for( monster = FirstInBox(left,top,right,bottom); monster; monster = NextInBox() )
+    {
+    	int Vid = GetVid(monster);
+        int Army = Action( monster, ACT_GET_ARMY );
+        if( Army != 2 && GetVidData(Vid, VID_SPRITETYPE) == U_UNIT || Vid == 2750 )
+        {
+            int Dist = SizeTo( monster, HeroX, HeroY );
+			//
+            if( Dist >= DistMin && Dist < DistMax )
+            {
+                int MonsterX = GetX( monster );
+                int MonsterY = GetY( monster );
+
+                //get delta from the center of the radar point
+                int DeltaX = (MonsterX - HeroX) * RADAR_SIZE_X / RADAR_SEARCH_SIZE;
+                int DeltaY = (MonsterY - HeroY) * RADAR_SIZE_Y / RADAR_SEARCH_SIZE;
+                int Z = RADAR_POINT_TOPZ;
+
+                //get center of radar sprite
+                int RadarX = ToScreenX( GetX( iRadarSprite ) );
+                int RadarY = ToScreenY( GetY( iRadarSprite ), GetZ( iRadarSprite ) );
+
+                //create point and set gamma
+                int vid = RADAR_POINT_VID;
+                bool bUseGamma = true;
+				if( Vid == 2750 )
+				{
+					vid = 1352;
+					bUseGamma = false;
+				}
+                int spr = CreateSprite( vid, RadarX + DeltaX, RadarY + DeltaY + Z, Z );
+                if(bUseGamma)
+	                Action( spr, ACT_SET_GAMMA, GammaByArmy[ Army ] );
+            }
+        }
+    }
+	
+	ControlCompass();
+}
+
+
+//------------------------------------------------------------------------------------------
+ControlCompass()
+{
+	//if()
+}

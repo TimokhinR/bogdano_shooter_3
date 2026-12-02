@@ -1,0 +1,1076 @@
+//----------------------------------------------------------------------------
+//  @brief
+//        this file include common procedures
+//        
+
+//  @ingroup
+    
+//  (C) 2004    Sigma-Team
+//-----------------------------------------------------------------------------
+#ifndef CreateSprite
+    #include "maps\export.lgc"
+#endif
+
+#ifndef COMMON_DEFS_H
+    #include "maps\common_defs.lgc"
+#endif
+
+#ifndef COMMON_DEFS2_H
+    #include "maps\common_defs2.lgc"
+#endif
+
+#ifndef COMMON_MENU_H
+    #include "maps\common_menu.lgc"
+#endif
+
+#include "maps\common_table.lgc"
+
+#ifndef UTIL_MUSIC_H
+    #include "maps\util_music.lgc"
+#endif
+
+#ifndef UTIL_WEATHER_H
+    #include "maps\util_weather.lgc"
+#endif
+#ifndef UTIL_WATER_H
+    #include "maps\util_water.lgc"
+#endif
+//
+
+#ifndef HERO_H
+    #include "maps\hero.lgc"
+#endif
+
+
+#ifndef UTIL_STATICMED_H
+    #include "maps\util_staticmed.lgc"
+#endif
+
+#ifndef COMMON_CHARSCREEN_H
+    #include "maps\common_charscreen.lgc"
+#endif
+
+#ifndef COMMON_INVENTORY_H
+    #include "maps\common_inventory.lgc"
+#endif
+
+#ifndef COMMON_RADAR_H
+    #include "maps\common_radar.lgc"
+#endif
+
+
+#ifndef UTIL_RADIOTALK_H
+    #include "maps\util_radiotalk.lgc"
+#endif
+
+#ifndef UTIL_SAW_H
+    #include "maps\util_saw.lgc"
+#endif
+
+#ifndef UTIL_INVULN_H
+    #include "maps\util_invuln.lgc"
+#endif
+
+
+#ifndef UTIL_BRIEFING_H
+    #include "maps\util_briefing.lgc"
+#endif
+
+//------------------------------------------------------------------------------------------
+#ifndef UTIL_HEROSPRITE_H
+    #include "maps\util_herosprite.lgc"
+#endif
+#ifndef UTIL_DAMAGEFRAME_H
+    #include "maps\util_damageframe.lgc"
+#endif
+#ifndef UTIL_VEHICLECONST_H
+    #include "maps\util_vehicleconst.lgc"
+#endif
+#ifndef UTIL_REDUCER_H
+    #include "maps\util_reducer.lgc"
+#endif
+
+#ifndef UTIL_RESPAWN_H
+    #include "maps\util_respawn.lgc"
+#endif
+
+#ifndef UTIL_REDEFINEKEYS_H
+    #include "maps\util_redefinekeys.lgc"
+#endif
+
+#ifndef UTIL_ZOMBIES_H
+    #include "maps\util_zombies.lgc"
+#endif
+
+#define MAX_SAVE              5
+
+
+static int StartEarthQuake=0,DelayEarthQuake;//время начала и длительность землетряски
+static int DoorsIsOpen=1;       //двери на уровне не работают если 0
+static int StartNextMap=0;      //время для начала отсчета для загрузки следующей карты
+static string NextMapName;      //имя загружаемого файла
+int        FlagmanChangeCoor = 0;
+
+static int ArrowHint=0;//стрелка подсказки куда идти
+static bool gbNoFade = false;
+
+//------------------------------------------------------------------------------------------
+EarthQuake(int delay)
+{
+        //Log2("EarthQuake - " + itoa(delay));
+    StartEarthQuake = GetTime();
+    DelayEarthQuake = delay;
+    SetEnvironment(ENV_EARTHQUAKE);
+}
+
+
+#ifndef UTIL_BONUS_H
+  #include "maps\util_bonus.lgc"
+#endif
+
+//------------------------------------------------------------------------------------------
+#ifndef COMMON_LIGHT_H
+    #include "maps\common_light.lgc"
+#endif
+
+
+#ifndef UTIL_CAR_H
+    #include "maps\util_car.lgc"
+#endif
+
+#ifndef COMMONPERKS_H
+    #include "maps\common_perks.lgc"
+#endif
+
+#ifndef UTIL_SHOP_H
+    #include "maps\util_shop.lgc"
+#endif
+
+#ifndef UTILHELP_H
+    #include "maps\util_help.lgc"
+#endif
+
+#ifndef UTILEQUIP_H
+    #include "maps\util_equip.lgc"
+#endif
+
+
+#ifndef UTIL_HALL_OF_FAME_H
+    #include "maps\util_hall_of_fame.lgc"
+#endif
+
+
+//------------------------------------------------------------------------------------------
+FadeOnMapReload()
+{
+        int time = FADE_GAME_TIME;
+        if( GameState == GAME_LOOSE )
+                time = FADE_LOOSE_TIME;
+        Effect( EFF_FADE, 0, 0, time );
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadNextMap( string name )
+{
+    if( name != "game" && name != "options" && name != "helpmenu" && name != "statistics2" )
+    {
+        FadeOnMapReload();
+        gbNoFade = false;
+    }
+    else
+        gbNoFade = true;
+        //
+        if(name == "statistics2")
+        {
+                AddCurrentRecord();
+                name = "statistics";
+                gbGlobalWin = true;
+        }
+    //
+    NextMapName = name;
+    Log2("Loadmap "+NextMapName+". giCurLevCmpgn = "+itoa(giCurLevCmpgn)+". giCurLevSurv = "+itoa(giCurLevSurv) );
+    StartNextMap = GetTime();
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadCurNextMap()
+{
+    MenuRelease();//zmnew 2005Apr28 - wit said do this to delete "loading" sprite
+//
+#ifndef NET_GAME_RUN
+        if(Z_SAW_DEMO_VER)
+                HideAllSprites(false);
+    Load( NextMapName );
+#else
+        if(!gbNetLegalLoad)
+        {
+                //NetProperty(NET_GAME_END);            //*060619 - wit сказал закомментить
+                NetProperty(NET_DISCONNECT);
+                NetProperty(NET_NETWORK_OFF);
+        Load( NextMapName );
+        }
+        else
+        {
+            NetProperty(NET_GAME_START, NextMapName);
+                Log2("NET_GAME_START " + NextMapName);
+        }
+#endif
+}
+
+
+//------------------------------------------------------------------------------------------
+CreateWinText()
+{
+        if(WinTextCreated && WinText1 && WinText2)
+                return;
+        //
+    int x = ScreenX() / 2;
+    int y = ScreenY() - MISSION_STATE_Y;
+    WinText1 = CreateText( 10, x, y,      0, GetString( "missions", "MissionCompleted" ), BEH_CENTER );
+    WinText2 = CreateText( 13, x, y + 20, 0, GetString( "menu", "AnyKeyForRebirth" ), BEH_CENTER );
+    WinTextCreated = true;
+}
+
+
+//------------------------------------------------------------------------------------------
+CreateLooseText()
+{
+    //int x = ScreenX() / 2;
+    //int y = ScreenY() - MISSION_STATE_Y;
+    //CreateText( 7, x, y,      0, GetString( "missions", "MissionFailed" ), BEH_CENTER );
+    //CreateText( 7, x, y + 20, 0, GetString( "missions", "AnyKeyForRestart" ), BEH_CENTER );
+        Pause(1);
+        SetScrollType( SCROLL_NONE );
+        if ( GlobalQuestFailed )
+        {
+                if(g_bL12Fail)
+                        ShowMessageDlg(0, "Confirm_MssnFail2_L12", "Confirm_MssnFail", "Confirm_MssnFail3");
+                else
+                if(g_bL09Fail)
+                        ShowMessageDlg(0, "Confirm_MssnFail2_L09", "Confirm_MssnFail", "Confirm_MssnFail3");
+                else
+                        ShowMessageDlg(0, "Confirm_MssnFail2", "Confirm_MssnFail", "Confirm_MssnFail3");
+        }
+        else
+                ShowMessageDlg(0, "Confirm_MssnFail2", "", "Confirm_MssnFail3");
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadCurLevel()
+{
+    bool bSurvive = GetCurSurvMode();
+        if(Z_SAW_DEMO_VER)
+                NextMapName = "maps\\demo.map";
+        else
+    if(!bSurvive)
+        NextMapName = GetLevelName(giCurLevCmpgn, false);
+    else
+        NextMapName = GetLevelName(giCurLevSurv, true);
+}
+
+
+//------------------------------------------------------------------------------------------
+GotoCurLevel()
+{
+    LoadCurLevel();
+    LoadNextMap( NextMapName );
+}
+
+
+//------------------------------------------------------------------------------------------
+Win(bool bInstant)
+{
+        Log2("Win("+itoa(bInstant)+"). Previous GameState = " + itoa(GameState));
+        //
+        //*zm081106
+        if(Call_v(EXT_GetCarUtilsState) == 2 && !Z_CAR_REC)
+                Call_i(EXT_CarUtils, 3);
+        //
+
+    //уничтожить стрелку подсказки
+    Destroy(ArrowHint);
+    ArrowHint = 0;
+    //kill monster generators
+    //Genocide( 908 );  //*zm2006May15
+    //
+    if( !bInstant )
+        CreateWinText();
+        //
+        if(GameState != GAME_WIN && !bInstant)
+                GameState = GAME_PREWIN;
+    //
+    iff(bInstant && GameState != GAME_WIN)      //*zm2006Mar28 - иногда, оказывается win несколько раз вызывают
+    {
+                //при прохождении демы добавляем рекорд
+        if(Z_DEMO_VER && giCurLevCmpgn == Z_DEMO_MAXLEV)
+                AddCurrentRecord();
+            GameState = GAME_WIN;
+        IncLevelNumber(false);
+            LoadCurLevel();
+        SendCommandA( -1, EXT_ADDSKILL, RPGHERO_MONEY, CurLevelMoney, false );
+        }
+}
+
+
+//------------------------------------------------------------------------------------------
+IncRankIfNeed()
+{
+        iff( MustAddRank() )
+        SendCommandA( giCurArmy, EXT_ADDSKILL, RPGHERO_RANK, 1 );
+}
+
+
+//------------------------------------------------------------------------------------------
+GoFromWin()
+{
+    if( GameState == GAME_WIN || GameState == GAME_PREWIN )
+    {
+        IncRankIfNeed();
+                //
+        SendCommandA( -1, EXT_OnLevelWin );
+        RemeberCarBlood();
+        }
+    //
+    if( 0 )//giCurLevCmpgn <= 2 )  //don't show StatScreen between 1-st and 2nd level
+    {
+        GetStatData( 0 );//zmTEMP - army num    //zmTODO_ForNet
+        LoadCurLevel();
+        LoadNextMap( NextMapName );
+    }
+    else
+    {
+        GameState = GAME_STATISTICS;
+        LoadNextMap( "statistics" );
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+InstantWin()
+{
+    HideOptionsMenu();  //чтобы не было глюка с stwin
+    Win(true);
+    GoFromWin();
+}
+
+
+//------------------------------------------------------------------------------------------
+RestartLevel()
+{
+    if( GameState == GAME_STATISTICS && !GetSurvStandFirm(giCurLevSurv) )
+        SetLevelNumber( giCurLevCmpgn - 1, -1 );
+    //
+    LoadCurLevel();
+    LoadNextMap( NextMapName );
+}
+
+
+//------------------------------------------------------------------------------------------
+//loose current compaign
+/*Loose()
+{
+    LogToConsole( "Loose level: reloading." );
+    GameState = GAME_LOOSE;
+    Effect( EFF_NUKE, 0xff0000 );
+    //
+    RestartLevel();
+}*/
+
+
+//------------------------------------------------------------------------------------------
+PlayerDeadEffect()
+{
+        Effect(EFF_NUKE, 0xff0000);
+}
+
+
+//------------------------------------------------------------------------------------------
+GoToMainMenu()
+{
+    LoadNextMap("maps\\mainmenu.map");
+}
+
+//------------------------------------------------------------------------------------------
+
+#ifndef COMMON_STATEBAR_H
+    #include "maps\common_statebar.lgc"
+#endif
+
+
+#ifndef UTIL_QUESTS_H
+    #include "maps\util_quests.lgc"
+#endif
+
+//#include "maps\common_fame.lgc"
+#include "maps\items.lgc"
+
+#ifndef UTIL_TELEPORT_H
+    #include "maps\util_teleport.lgc"
+#endif
+
+
+//------------------------------------------------------------------------------------------
+//установка первоначальных параметров игрока при перерождении
+SetInitialGameParameters()
+{
+    //if( GetGammaIntensive(GetGamma()) > FLASH_ON_INTENSIVE )//зажечь фонарик
+    int i;
+    //
+    for( i = 0; i < NetPlCnt; i++ )
+    {
+        ClearNeededDirtyStates(NetPlArmy[i]);
+#ifndef DONT_TURN_FLASH
+                if(!Z_DEBUG)
+                SpotLightOn( NetPlArmy[i] );
+#endif
+#ifdef DEATH_MATCH
+        SpotLightOff( NetPlArmy[i] );
+#endif
+#ifdef DONT_TURN_FLASH
+        SpotLightOff( NetPlArmy[i] );
+#endif
+    }
+
+}
+
+
+//------------------------------------------------------------------------------------------
+InitGame()
+{
+        if(Call_v(EXT_GetCarUtilsState) != 0 && !Z_CAR_REC)
+                Call_i(EXT_CarUtils, 3);        //*zm081106
+        DisableCarInput(false);
+        //
+        if(Z_DEBUG)// && !Z_SAW_DEMO_VER)
+                SetGamma(0);
+        //
+        SetPlayerControl(0, PLAYERCONTROL_NORMAL);
+        //
+        int i;
+    CommonTact();
+    InitializeConstants();
+    CalculatePerksTimes();
+        InitGammaForSecretVids();
+        //
+        SendCommand(EXT_SwitchHeroCS, false);
+
+        //обнуляем vid машинки (вдруг в крови заляпана)
+        iff(1)
+        {
+                InitGame_ResetCarVidBlood();
+        }
+        //
+        for(i = 0; i < SF_INSTANTBUILDVIDS; i++)
+        {
+                int vid = StandFirmInstantBuild[i];
+                int val = -777;
+                //
+                if(!GetSurvStandFirm(giCurLevSurv))
+                        val = SendCommand(EXT_PopPushLifeTIme, 2, vid);
+                else
+                {
+                        SendCommand(EXT_PopPushLifeTIme, 1, vid, GetVidData(vid, VID_LIFETIME) );
+                        val = 0;
+                }
+                if(val != -777)
+                {
+                        SetVidData( vid, VID_LIFETIME, val );
+                        Log2("SetSurvLifeTIme. vid =  " + itoa(vid) + ". lifetime = " + itoa(val));
+                }
+        }
+
+    //
+    SetCursor( CURSOR_ATTACK );
+    //
+    CurrentGamma     = GetGamma();
+    StartGameTime    = GetTime();
+    UserStateBar     = GetValI("StateBar", 1 );
+    StateBar = UserStateBar;
+    //
+    //search for flagman
+#ifndef NET_GAME_RUN
+    int unit;
+    for( unit = FirstUnit( U_UNIT ); unit; unit = NextUnit() )
+    {
+        #ifndef Z_GUN_STAND
+                if( GetVid( unit ) == 250)
+            {
+                    SetFlagman( 0, unit );
+                RememberRespawn( unit );
+                    break;
+            }
+                if(GetVid( unit ) == 300)
+            {
+                RememberRespawn( unit );
+                int x = GetX(unit);
+                int y = GetY(unit);
+                int z = GetZ(unit);
+                int d = GetDirection(unit);
+                Destroy(unit);
+                unit = CreateSprite(250, x, y, z, d);
+                    SetFlagman( 0, unit );
+                    break;
+            }
+                #else
+                if( GetVid( unit ) == 3864 )
+            {
+                    SetFlagman( 0, unit );
+                    break;
+            }
+                #endif
+    }
+#endif
+    //
+    SetInitialGameParameters();
+    //
+    StopMusicEx();
+    PlayMusic( MUSIC_NONE, LOOP_TYPE_ENDLESS );
+    SetScrollType( SCROLL_TO_FLAGMAN_WITH_DIRECTION );
+    //
+    //if(Z_DEBUG)
+        //      SetScrollType( SCROLL_FLAGMAN_IN_CENTER );
+    //
+    Effect(EFF_SHIFT_SCALE, 100, 100, 1);
+    //CreateStateBar();
+    CreateHpFrameSprite();
+    //Effect(EFF_FADE_OUT,0);
+
+    //*zmNEW2006Mar20  - теперь сбрасывать нечего, т.к. общая статистика больше не хранится
+    // для первого уровня сохраним параметры игрока
+/*    if( giCurLevCmpgn == 1 && !g_iSurviveMode
+        || giCurLevSurv == 0 && g_iSurviveMode )
+    {
+            int iCurProf = SendCommand(EXT_GetCurProf);
+        int iMaxLevNum = SendCommand(EXT_GetMaxLevNum, iCurProf, g_iSurviveMode);
+        //
+        if(iMaxLevNum == 0)     //только при игре впервые сбрасываем общую статистику
+                ResetFullRankInRegistry();
+    }*/
+
+    //*zmNEW2006Mar20
+    InitStatistics();
+        //
+    AssignNeededValues(true);
+
+    CreateStateBar();
+    //
+    if( giCurLevCmpgn == Z_FIRST_LEVEL_NUM )
+        ShowHelpScreen( true );
+    else
+        Pause(0);
+    //
+    //Log2("aaa"+itoa(giCurLevSurv));
+    if(giCurLevSurv == 0)
+        SendCommandA(0, EXT_SELECTBESTWEAPON);  //zmNEW2006Jan11
+#ifdef NET_GAME_RUN                     //zmNEW2006Mar27
+        SendCommandA(-2, EXT_SELECTBESTWEAPON);
+#endif
+    //
+    SendCommandA( 0, EXT_DISABLEFLAGMANCONTROL, 0 );    //zmNEW2006Feb08
+    //
+    // wit сделал так т.к. не знаю как вернуть предыдущие зачения после GUN_STAND игры
+    if ( GetVidData(3812, VID_BATTLERANGE) < 350 )//стоит 550
+    {
+        SetVidData(3785, VID_BATTLERANGE, GetVidData(3785, VID_BATTLERANGE) * 2);
+        SetVidData(3786, VID_BATTLERANGE, GetVidData(3786, VID_BATTLERANGE) * 2);
+        SetVidData(3812, VID_BATTLERANGE, GetVidData(3812, VID_BATTLERANGE) * 2);
+        SetVidData(3839, VID_BATTLERANGE, GetVidData(3839, VID_BATTLERANGE) * 2);
+        SetVidData(3962, VID_BATTLERANGE, GetVidData(3962, VID_BATTLERANGE) * 3);
+    }
+#ifndef Z_SURVIVE               //в survive итак вызывается, хотя можно было только этот оставить
+    InitSurviveGame();  //для того, чтобы сбросить DetectRange
+#endif
+        ResetFilmEffectIfNeeded();
+}
+
+
+//------------------------------------------------------------------------------------------
+GoToNextMap()
+{
+    if( GetEffectState( EFF_FADE ) > 45 || gbNoFade )
+    {
+        gbNoFade = false;
+        StartNextMap = 0;
+        //
+        if( NextMapName=="statistics" )
+        {
+                Log2("statistics");
+            SetCursor(CURSOR_NORMAL);
+            SetScrollType(0);
+                #ifndef NET_GAME_RUN
+                        if(Z_SAW_DEMO_VER)
+                                ToggleStatScr(STT_SAW);
+                        else
+            if(!g_iSurviveMode)//кампания
+                    ToggleStatScr(STT_WIN);
+                        else
+            if(giCurLevSurv == SURV_LEV_GUNSTAND)//gunstand
+                    ToggleStatScr(STT_GUNSTAND);
+                        else
+            if( GetSurvStandFirm(giCurLevSurv) )//standfirm
+                    ToggleStatScr(STT_STANDFIRM);
+                        else
+                    ToggleStatScr(STT_CAREERWIN);       //карьера
+            //
+                #endif
+                #ifdef NET_GAME_RUN
+                        if(g_iSurviveMode)
+                        {
+                                //*zm2006Jul25. интересно, какого числа будет последнее исправление?
+                                if( !GetSurvStandFirm(giCurLevSurv) && SurviveLastLevel(giCurLevSurvReal))//карьера
+                                        ToggleStatScr(STT_NET);//STT_CAREERWIN);
+                                else
+                                        ToggleStatScr(STT_NET);
+                        }
+                        else
+                                ToggleStatScr(STT_NET);
+                #endif
+            PlayMenuMusic();
+        }
+        else
+        if( NextMapName=="helpmenu" )
+        {
+            ToggleHelpScreen();
+            SetCursor(CURSOR_NORMAL);
+            SetScrollType(0);
+        }
+        else
+        if( NextMapName=="options" )
+        {
+            //HideAllSprites( true );
+            CreateOptionsMenu( MT_PAUSEMENU );
+            SetCursor(CURSOR_NORMAL);
+            SetScrollType(0);
+            //PlayMenuMusic();
+        }
+        else
+        if( NextMapName=="game" )
+        {
+            if( HelpScreen )
+                ToggleHelpScreen();
+            //
+            //HideAllSprites( false );
+            HideOptionsMenu();
+            Pause(0);
+            SetScrollType(SCROLL_TO_FLAGMAN_WITH_DIRECTION);
+            if( GameState == GAME_WIN || GameState == GAME_PREWIN )
+                CreateWinText();
+                        if( GameState == GAME_MISSION_FAILED || GlobalQuestFailed )
+                                CreateLooseText();
+            //PlayPrevMusic();
+            PopMenuState();
+            SetCursor(CURSOR_ATTACK);
+        }
+        else
+        {
+            //HideAllSprites( false );
+            //
+                    SetValI("StateBar",UserStateBar);
+                    SaveOptToDisk();
+
+            //Pause(0);
+            //остановить топот ног
+            StopSFX( SND_HERO_FOOT );
+            StopMusicEx();
+            PlayMusic( MUSIC_MENU, LOOP_TYPE_ENDLESS );
+            //
+            MenuRelease();//zmnew 2005Apr28 - wit said do this to delete "loading" sprite
+            LoadCurNextMap();
+        }
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+FlagmanIsDead_PleaseMakeSomethingIfYouCan_ThankYou()
+{
+    PlayerDeadEffect();
+        #ifdef NET_GAME_RUN
+                return; //в сетке свой респавн
+        #endif
+        //
+        if(!Z_DEBUG)
+                SendCommandA( 0, EXT_ADDSKILL, RPGHERO_LIVES, -1 );
+        //
+        int Lives = SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO_LIVES );
+        Log2( "Lives = " + itoa(Lives) );
+        //
+        if( Lives > 0 )
+        {
+                if( /*GetKey()==' ' && */!Flagman(0) && !g_bRespFlagmanMode)
+                {
+                        g_bRespFlagmanMode = true;
+                }
+        }
+        else
+        {
+                if(Z_SAW_DEMO_VER)
+                {
+                        iff(1)
+                                GoFromWin();
+                }
+                else
+                if( GetSurvStandFirm(giCurLevSurv) )
+                {
+                        if(giStatShownType == STT_NONE)
+                        {
+                                AddCurrentRecord();
+                                GoFromWin();
+                        }
+                }
+                else
+                        GoToMainMenu();
+        }
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadOptions()
+{
+        Pause( 1 );
+        //на самом деле это не загрузка а просто вход в меню
+        LoadNextMap( "options" );
+}
+
+
+//------------------------------------------------------------------------------------------
+GameTact()
+{
+    int i;
+    InvulnTact();
+    AfterRespawnTact();
+    //
+
+    CommonTact();
+    CheatsTact();
+    CtrlStatusMsg();
+    DelTipIfNeed();
+    //
+    int menu, link;
+    //
+    if( StartNextMap )
+    {
+        GoToNextMap();
+#ifndef NET_GAME_RUN
+        return;
+#endif
+    }
+        //
+        // Перерождение игрока
+        if(g_bRespFlagmanMode && !IsPaused())
+        {
+                bool b = false;
+                //
+                static int iBeginFadeTime = 0;
+                if(!iBeginFadeTime)
+                {
+                        iBeginFadeTime = GetTime();
+                        Effect(EFF_FADE, 0, 0, FADE_RESPAWN);
+                }
+                //
+                if(GetTime() - iBeginFadeTime > FADE_RESPAWN / 2)
+                {
+                        if(GameState != GAME_PREWIN && GameState != GAME_WIN)
+                                GameState = GAME_NORMAL;
+                        //Destroy( MenuFind(3,9) );
+                        //
+                        RespawnFlagman( 0 );
+                        AddInvuln( 0, 0, true );
+                        if(Flagman(0))
+                                SetPosition(GetX(Flagman(0)), GetY(Flagman(0)));
+                        g_bRespFlagmanMode = false;
+                        iBeginFadeTime = 0;
+                }
+        }
+    //
+    if( OneTimeInSecond() )
+        MusicTact();
+    //
+    if( GetInputAction(IA_SHOW_LOG) && (GameState == GAME_NORMAL || GameState == GAME_PREWIN ) )
+    {
+        if( giMenuState == MT_LOGSMENU )
+            gbHideOptionsMenu = true;
+        else
+            CreateOptionsMenu( MT_LOGSMENU );
+        
+    }
+    //
+    StatScreenTact();
+    if( GameState == GAME_STATISTICS )
+        return;
+        //zmNEW2005Jul03
+        if(giStatShownType == STT_WIN && g_iSurviveMode)
+        {
+                return;
+        }
+
+        //
+        bool bMenuPause = false;        //ненастоящая пауза для сетки
+    //
+    if( giMenuState != MT_NOMENU )
+    {
+        TactOptionsMenu();
+        //MusicTact();
+        InventoryTact();
+        CharScreenTact();
+        ControlShop();
+                if(gbMsgDlg && (giMsgDlgType == MD_RESTART || giMsgDlgType == MD_MAINMENU))
+                        MessageDlgTact();
+        //
+        int btn = MenuLClick();
+        if( btn && MenuNVidUnderCursor() == 705 )
+        {
+            if( btn == MenuFindNamed( "GOTO_MAINMENU" ) )
+                ShowMessageDlg(MD_MAINMENU, "Confirm_MainMenu");
+            else if( btn == MenuFindNamed( "MT_RESTART" ) )
+                ShowMessageDlg(MD_RESTART, "Confirm_Restart2", "Confirm_Restart1", "");
+                
+        }
+        if( MustHideOptionsMenu() )
+            LoadNextMap("game");
+        //
+        #ifndef NET_GAME_RUN
+                return 1;
+        #else
+                bMenuPause = true;
+        #endif
+    }
+
+    //
+if(!bMenuPause )
+    if( HelpScreenTact() )
+    {
+        if( !HelpScreen )
+            LoadNextMap( "helpmenu" );
+        else
+        {
+            LoadNextMap( "game" );
+            RemoveInputAction(IA_ATTACK_COORD);// чтобы не было выстрела при выходе из меню
+            RemoveInputAction(IA_MOVE_TO_COORD);
+                #ifndef NET_GAME_RUN
+                        return 1;
+                #else
+                        bMenuPause = true;
+                #endif
+        }
+    }
+    if( HelpScreen )
+    {
+        #ifndef NET_GAME_RUN
+                return 1;
+        #else
+                bMenuPause = true;
+        #endif
+    }
+    //
+    if( GameState == GAME_WIN || GameState == GAME_PREWIN )
+    {
+        if( GetKey()==' '
+#ifndef NET_GAME_RUN
+                        && ( !Flagman(0) || !IsCarVid( GetVid(Flagman(0)) ) ) //если не в машине
+#endif
+                && !gbRadioDlg )//*zm2006Mar14 - чтобы во время радиодиалога не переходило
+        {
+                if(GameState == GAME_PREWIN)
+                        Win(true);
+            GoFromWin();
+                }
+    }
+    else
+    if( GameState == GAME_MISSION_FAILED || GlobalQuestFailed )
+    {
+        iff( true )
+        {
+            LogToConsole( "Loose level.." );
+            if ( GetEffectState(EFF_NUKE) < 0 && !g_bNoEffectOnMissFail)
+                Effect( EFF_NUKE, 0xff0000 );
+        }
+        //
+        static int siLooseTime = 0;
+        if( GetTime() - siLooseTime > 3000 )
+        {
+            iff( true )
+            {
+                CreateLooseText();
+                SendCommand( EXT_SETALLQUESTSUNACTUAL );
+                siLooseTime = GetTime();
+            }
+            if(gbMsgDlg)
+            {
+                int Yes = MessageDlgTact();
+                if(Yes)
+                    RestartLevel();
+            }
+            else    //'No' pressed
+            {
+                GoToMainMenu();
+            }
+            // restart game
+            //if( GetKey()==' ' )
+            //    Loose();
+        }
+    }
+    //
+    if( StartEarthQuake )
+    {
+        if( (GetTime()-StartEarthQuake) > DelayEarthQuake || StartEarthQuake > GetTime() )
+        {
+            //остановить землетрясение
+            StartEarthQuake = 0;
+            SetEnvironment(ENV_EARTHQUAKE+ENV_STOP);
+        }
+    }
+
+    //
+    if( giMapType == MAP_TYPE_LEVELSHOP )
+    {
+        ControlShop();
+        //MusicTact();
+    }
+    else
+    {
+        //LogToConsole("aaaa " + itoa(giCurArmy) + "sdssd"+itoa(Flagman( giCurArmy )));
+        bool bCanProcessEscape = true;
+if(!bMenuPause )
+        if( GameState == GAME_MISSION_FAILED || GlobalQuestFailed )
+                bCanProcessEscape = false;
+                else
+                        bCanProcessEscape = InventoryTact();
+        bool bCanProcessEscape2 = true;
+if(!bMenuPause )
+        bCanProcessEscape2 = CharScreenTact();
+if(bMenuPause || g_bGSShown)
+        bCanProcessEscape2 = false;
+
+        //
+        WaterTact();
+        WeatherTact();
+        LightTactMain();
+        HpFrameSpriteTact();
+        CarTact();
+        ReducingTact();
+        ZombiesTact();
+#ifndef Z_SURVIVE
+    QuestsTact();
+#endif
+        RadioTalkTact();
+        //MusicTact();
+        DebugStatOutput();
+#ifndef NET_GAME_RUN
+        TeleportTact();
+        if ( Flagman(0) )
+        {
+            // рождение маркера движения
+            static int old_marker = 0;
+            static int flag = 0;
+            if ( GetInputAction(IA_MOVE_TO_COORD) )
+                flag = 1;
+            if ( flag && !GetInputAction(IA_MOVE_TO_COORD) )
+            {
+                flag = 0;
+                Genocide(80);
+//                Destroy(old_marker);
+                old_marker = CreateSprite(80, GetInputAction(IA_MOUSE_X), GetInputAction(IA_MOUSE_Y) + 2000, 2000);
+            }
+            if ( old_marker && Action(Flagman(0), ACT_GET_COMMAND) != COM_MOVE )
+            {
+                Genocide(80);
+//                Destroy(old_marker);
+                old_marker = 0;
+            }
+            // затычка для бага внезапной смены координат игроком
+            static int prev_flagman = 0, prev_x = 0, prev_y = 0;
+            if ( !FlagmanChangeCoor && !gCurrentTeleport && Flagman(0) == prev_flagman && SizeTo(Flagman(0), prev_x, prev_y) > 200
+                 && !IsCar(Flagman(0)))
+            {// баг
+                Log("ERROR::Flagman coor error");
+                Action(Flagman(0), ACT_CHANGE_COOR, prev_x, prev_y, GetZ(Flagman(0)));
+            }
+            prev_flagman = Flagman(0); prev_x = GetX(Flagman(0)); prev_y = GetY(Flagman(0)); FlagmanChangeCoor = 0;
+        }
+#endif
+        FlyingItemTact();
+        MedkitsTact();
+        //
+        //zmHINT: добавляя новый такт подумай, вдруг он должен работать еще и в опциях
+        //
+        int pp;
+        for( pp = 0; pp < NetPlCnt; pp++ )
+        {
+                        EquipsTact( NetPlArmy[pp] );
+            if( Flagman( NetPlArmy[pp] ) )
+            {
+                PerksTact( NetPlArmy[pp] );
+                LightTact( NetPlArmy[pp] );
+                ControlExpTact( NetPlArmy[pp] );
+                        SawTact(NetPlArmy[pp]);
+            }
+        }
+
+        //on tab
+        if( GetKey() == 9 )
+        {
+            UserStateBar^=1;
+            ToggleStateBar();
+        }
+
+
+        //
+        DrawStateBar( Hero_IsDirty[ giCurArmy ] );
+        //
+        if( GetKey() == VK_ESCAPE && bCanProcessEscape && bCanProcessEscape2 )
+        {
+                if(Z_SAW_DEMO_VER)
+                        Action(Flagman(0), ANI_DEATH);
+                        else
+                        LoadOptions();
+        }
+        #ifdef Z_GUN_STAND
+        else
+        {
+                if(GetInputAction(IA_SHOW_INVENTORY))
+                LoadOptions();
+                }
+                #endif
+    }
+
+    //
+#ifndef NET_GAME_RUN
+    if( !Flagman( 0 ) )
+    {
+        if(GameState == GAME_PREWIN || GameState == GAME_WIN)
+        {
+                if(SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO_LIVES ) <= 1)
+                {
+                        if(GameState == GAME_PREWIN)
+                                Win(true);
+                                GoFromWin();
+                }
+                else
+                {
+                                FlagmanIsDead_PleaseMakeSomethingIfYouCan_ThankYou();
+                        }
+                }
+                else
+                if( GameState != GAME_PLAYER_DEAD && GameState != GAME_STATISTICS 
+                    && GameState != GAME_PREWIN && GameState != GAME_WIN)
+                {
+                        GameState = GAME_PLAYER_DEAD;
+                        FlagmanIsDead_PleaseMakeSomethingIfYouCan_ThankYou();
+                }
+    }
+#endif
+
+    return 0;
+}
+
+
+#ifdef NET_GAME_RUN
+    #ifndef COMMON_NETWORK_H
+        #include "maps\common_network.lgc"
+    #endif
+#endif
+

@@ -1,0 +1,185 @@
+#define MAX_MISSION 16
+#define MAX_DIALOG  512
+
+static int    mission;
+//static string name;
+static int    tips_coor_x[MAX_MISSION],
+              tips_coor_y[MAX_MISSION],
+              tips_coor_z[MAX_MISSION];
+static int    delay_tips_coor[MAX_MISSION];          // время через которое выведется стрелка
+static int    tips_circle_sprite[MAX_MISSION];       // юнит которы для данной миссии выделяется кружком
+static int    failed_sprite[MAX_MISSION * 8];        // спрайт проверяемый на провал миссии
+static int    failed_dialog[MAX_MISSION * 8];        // диалог вызываемый при провале миссии
+static int    no_failed;                             // номер проверяемого спрайта при провале миссии
+static int    completed_vid[MAX_MISSION], completed_x[MAX_MISSION], completed_y[MAX_MISSION], completed_r[MAX_MISSION];
+static int    completed_dialog[MAX_MISSION];
+static int    after_sprite[MAX_MISSION * 8];
+static int    after_dialog[MAX_MISSION * 8];
+static int    no_after;
+static int    before_sprite[MAX_MISSION * 8];
+static int    before_dialog[MAX_MISSION * 8];
+static int    no_before;
+static int    MissionNameText = 0;                   // спрайт с текстом названия миссии
+static int    MissionStateText = 0;                  // спрайт с текстом сорстояния(completed/failed) миссии
+static int    MissionAnyKeyText = 0;                 // спрайт с текстом нажми любую клавишу
+int           CurMission = 0;                        // выполоняемая в данный момент миссия
+int           StartMissionTime = 0;                  // время начала миссии
+int           MissionArrowHint = 0;                  // спрайт стрелки подсказки для миссии
+int           CompletedMission = 0;                  // миссия завершена
+int           FailedMission    = 0;                  // миссия провалена
+int           AfterCurrent;                          // номер текущего after диалога
+
+Mission(int nmission)
+{
+    mission   = nmission;
+    no_failed = 0;
+    no_after  = 0;
+    no_before = 0;
+    tips_coor_x[mission] = -999;
+    tips_circle_sprite[mission] = 0;
+    delay_tips_coor[mission] = 0;
+    completed_vid[mission] = 0;
+}
+/*Name(string name)
+{
+    name[mission] = str;
+}*/
+TipsCoor(int x,int y,int z, int delay)
+{
+    tips_coor_x[mission] = x;
+    tips_coor_y[mission] = y;
+    tips_coor_z[mission] = z;
+    delay_tips_coor[mission] = delay * 1000;
+}
+TipsCircle(int vid, int x,int y,int z,int r)
+{
+    tips_circle_sprite[mission] = FindNearestSprite(GETSPRITE_VID(vid),x,y,r);
+}
+Failed(int vid, int x,int y,int z,int r, int n_dialog)
+{
+    failed_sprite[mission + MAX_MISSION * no_failed]   = FindNearestSprite(GETSPRITE_VID(vid),x,y,r);
+    failed_dialog[mission + MAX_MISSION * no_failed++] = n_dialog;
+//Log("failed "+itoa(no_failed)+" "+itoa(failed_sprite[mission + MAX_MISSION * (no_failed - 1)]));
+}
+Completed(int vid, int x,int y,int z,int r, int n_dialog)
+{
+    completed_vid[mission]    = vid;
+    completed_x[mission]      = x;
+    completed_y[mission]      = y;
+    completed_r[mission]      = r;
+    completed_dialog[mission] = n_dialog;
+}
+After(int vid, int x,int y,int z,int r, int n_dialog)
+{
+    after_sprite[mission + MAX_MISSION * no_after]   = FindNearestSprite(GETSPRITE_VID(vid),x,y,r);
+    after_dialog[mission + MAX_MISSION * no_after++] = n_dialog;
+}
+Before(int vid, int x,int y,int z,int r, int n_dialog)
+{
+    before_sprite[mission + MAX_MISSION * no_before]   = FindNearestSprite(GETSPRITE_VID(vid),x,y,r);
+    before_dialog[mission + MAX_MISSION * no_before++] = n_dialog;
+}
+
+SetMission(int nmission)
+{
+    int link;
+    if ( CurMission )
+    {
+        for ( link = tips_circle_sprite[CurMission]; link; link = Action(link, ACT_GET_LINK) )
+            if ( GetVid(link) == 1307 )
+            {
+                Destroy(link);
+                break;
+            }
+    }
+    Destroy(MissionStateText);
+    Destroy(MissionNameText);
+    Destroy(MissionArrowHint);
+    Action2          = nmission;
+    Action1          = nmission;
+    CurMission       = nmission;
+    CompletedMission = 0;
+    FailedMission    = 0;
+    MissionArrowHint = 0;
+    StartMissionTime = GetTime();
+    if ( CurMission )
+    {
+//        name = GetString("missions","level_2_" + itoa(CurMission));
+//        CreateText(3,ScreenX(),ScreenY()/2,0,name,BEH_RIGHT);
+        string name = ToLower(GetMapName());
+        name = StrBefore(name, ".map");
+        while ( StrAfter(name, "\\") != "" )
+            name = StrAfter(name, "\\");
+        if ( StateBar )
+            MissionNameText = CreateText(4, ScreenX() - 15,75,0,GetString("missions",name + "_" + itoa(CurMission)),BEH_RIGHT);
+        if ( tips_circle_sprite[CurMission] )
+        {
+            link = tips_circle_sprite[CurMission];
+            Action(link, ACT_SET_LINK, CreateSprite(1307, GetX(link), GetY(link), GetZ(link) + 1));
+        }
+    }
+}
+
+MissionTact()
+{
+    int i;
+
+    if ( CurMission )
+        if ( !FailedMission )
+        {
+            if ( !StateBar && MissionNameText )
+                Destroy(MissionNameText);
+            if ( StateBar && !MissionNameText )
+            {
+                string name = ToLower(GetMapName());
+                name = StrBefore(name, ".map");
+                while ( StrAfter(name, "\\") != "" )
+                    name = StrAfter(name, "\\");
+                MissionNameText = CreateText(4, ScreenX() - 15,75,0,GetString("missions",name + "_" + itoa(CurMission)),BEH_RIGHT);
+            }
+            for ( i = 0; i < no_failed; i++ )
+                if ( !failed_sprite[CurMission + MAX_MISSION * i] )
+                {
+                    GameState = GAME_MISSION_FAILED;
+                    FailedMission = 1;
+                    Destroy(MissionStateText);
+                    MissionStateText  = CreateText(3,ScreenX()/2,ScreenY() - MISSION_STATE_Y,0,GetString("missions","MissionFailed"),BEH_CENTER);
+                    MissionAnyKeyText = CreateText(4,ScreenX()/2,ScreenY() - MISSION_STATE_Y + 20,0,GetString("missions","AnyKeyForRestart"),BEH_CENTER);
+    //                CreateText(3,ScreenX()/2,ScreenY()/2 + 40,0,Dialog[failed[CurMission + MAX_MISSION * i]],BEH_CENTER);
+                }
+            if ( MissionArrowHint )
+            {
+                int dir = DirectionTo(Flagman(0), tips_coor_x[CurMission], tips_coor_y[CurMission]);
+                Action(MissionArrowHint, ACT_CHANGE_DIRECTION, dir);
+                Action(MissionArrowHint, ACT_CHANGE_COOR,GetX(Flagman(0))+Sin(dir)/25,GetY(Flagman(0))-Cos(dir)/25,GetZ(Flagman(0)));
+            }
+            else if ( tips_coor_x[CurMission] != -999 && (GetTime() - StartMissionTime) > delay_tips_coor[CurMission] )
+                MissionArrowHint = CreateSprite(786,GetX(Flagman(0)),GetY(Flagman(0)),GetZ(Flagman(0)));
+            if ( CompletedMission )
+            {
+                if ( AfterCurrent < no_after )
+                    if ( !Action(after_sprite[CurMission + MAX_MISSION * AfterCurrent], ACT_GET_DIALOG) )
+                    {
+                        AfterCurrent++;
+                        Action(after_sprite[CurMission + MAX_MISSION * AfterCurrent], ACT_SET_DIALOG, after_dialog[CurMission + MAX_MISSION * AfterCurrent]);
+                    }
+                    else;
+                else
+                    SetMission(0);
+            }
+            else if ( completed_vid[CurMission] )
+            {
+                if ( FindNearestSprite(GETSPRITE_VID(completed_vid[CurMission]), completed_x[CurMission], completed_y[CurMission], completed_r[CurMission]) )
+                {
+                    Destroy(MissionStateText);
+        //            MissionStateText = CreateText(3,ScreenX()/2,ScreenY()/2,0,GetString("missions","MissionCompleted"),BEH_CENTER);
+                    CompletedMission = 1;
+      //              Action(MissionNameText, ACT_CHANGE_COOR, GetX(MissionNameText), GetY(MissionNameText) - 15, GetZ(MissionNameText));
+      //              MissionNameText = 0;
+                    AfterCurrent     = 0;
+                    if ( AfterCurrent < no_after )
+                        Action(after_sprite[CurMission + MAX_MISSION * AfterCurrent], ACT_SET_DIALOG, after_dialog[CurMission + MAX_MISSION * AfterCurrent]);
+                }
+            }
+        }
+}

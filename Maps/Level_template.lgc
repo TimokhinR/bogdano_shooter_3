@@ -1,0 +1,22 @@
+#include "maps\common.lgc"
+#include "maps\LevelZ_02_scripts.lgc"
+#include "maps\common_compaign.lgc"
+
+
+//------------------------------------------------------------------------------------------
+main()
+{
+	iff(1)
+	{
+		LoadLevelScripts();
+		SetMapTypeEx( MAP_TYPE_LEVEL, "Level_01" );
+		InitGame();
+	}
+	LevelTact();
+	if( GameTact() )
+		return;
+//
+	QuestsTact();
+	CompaignGameTact();
+}
+

@@ -1,0 +1,1051 @@
+#define COMMON_SURVIVE_H aaa
+
+#ifndef MONSTERS_H
+    #include "maps\monsters.lgc"
+#endif
+
+#ifndef COMMON_COMPAIGN_H 
+    #include "maps\common_compaign.lgc"
+#endif
+
+//vid of arrow hint for
+#define ARROW_HINT_VID              786
+
+//probability of bonus borning
+#define BONUS_RANDOM                4
+
+//tact frequency in milliseconds
+#define TACT_FREQUENCY              100
+
+//---------------------------------------------------------------------------------
+static string ScoresText;
+//unit, which is shown by arrow
+static int ArrowedUnit = 0;
+//класс выбранного оружия
+static int iWpnSel = 0;
+//
+static int giMonstCnt = 0;  //кол-во монстров, рожденных за период. для дебага
+static int giBonusCnt = 0;  //кол-во бонусов, рожденных за период. для дебага
+static int giBonusAttCnt = 0;  //кол-во попыток родить бонус
+//
+int WpnIds[6];
+
+//---------------------------------------------------------------------------------
+//forward definitions
+OutputDebugInfo(int PrdNum);
+GetMonstOnMapSurv();
+
+//---------------------------------------------------------------------------------
+//return number of monsters to create
+MustCreateMonster(int iNum)
+{
+    int ret = SendCommand( Ext_Monst2Create, iGameTime+giGunStandTimeShift*1000, iNum );
+    return ret;
+}
+
+
+//---------------------------------------------------------------------------------
+//create monster of vid <MonsterVid>
+CreateAttackingMonster( int iMonsterVid )
+{
+	if(gbFantomPeriod)
+		return 0;
+	//
+    int x, y, unit, UntiEndlessLoop;
+    //
+    int TopZ = 0;
+	//if(iMonsterVid == 1050)     //летун
+	//    TopZ = 50;
+
+    //
+    UntiEndlessLoop = 15;
+    //find place to create monster
+    unit = 0;
+    do
+    {
+    	#ifndef Z_GUN_STAND
+        	x = Random( 3, 1003 );
+		#else
+			x = Random( 1, 1003 );
+		#endif
+		//
+		int ddd = 125;
+        if( x == 0 )
+        {
+            x = -50;
+            y = Random( MapSizeY(), 1004 );
+            #ifdef Z_GUN_STAND
+           	x = 120 - Random2(320);
+            y = -ddd + Random( MapSizeY() + ddd*2, 1004 );
+            #endif
+            //
+            if ( !CanPlace( iMonsterVid, x, y, TopZ ) && !CanPlace( iMonsterVid, 20, y, TopZ ) )
+                unit = CreateSprite( iMonsterVid, x, y, TopZ );
+        }
+        else
+        if( x == 1 )
+        {
+            x = MapSizeX() + 50;
+            y = Random( MapSizeY(), 1005 );
+            #ifdef Z_GUN_STAND
+           	x = MapSizeX() -120 + Random2(320);
+           	y = -ddd + Random( MapSizeY() + ddd*2, 1005 );
+            #endif
+            //
+            if ( !CanPlace( iMonsterVid, x, y, TopZ ) && !CanPlace( iMonsterVid, MapSizeX() - 20, y, TopZ ) )
+                unit = CreateSprite( iMonsterVid, x, y, TopZ );
+        }
+	#ifndef Z_GUN_STAND
+        else
+        if( x == 2 )
+        {
+            x = Random( MapSizeX(), 1006 );
+            y = -10;
+            if ( !CanPlace( iMonsterVid, x, y, TopZ ) && !CanPlace( iMonsterVid, x, 20, TopZ ) )
+                unit = CreateSprite( iMonsterVid, x, y, TopZ );
+        }
+        else
+        {
+            x = Random( MapSizeX(), 1007 );
+            y = MapSizeY() + 50;
+            if ( !CanPlace( iMonsterVid, x, y, TopZ ) && !CanPlace( iMonsterVid, x, MapSizeY() - 20, TopZ ) )
+                unit = CreateSprite( iMonsterVid, x, y, TopZ );
+        }
+	#endif
+        UntiEndlessLoop--;
+    }
+    while( unit == 0 && (UntiEndlessLoop > 0) );
+    //
+    if(unit)
+    {
+#ifdef NET_GAME_RUN
+        int flagman = FindNearestFlagman( x, y, 0 );
+#else
+        int flagman = FindNearestSprite(GETSPRITE_ARMY0 + GETSPRITE_ARMY3 + GETSPRITE_UNIT, x, y, 10000);
+#endif
+        Action( unit, ACT_ATTACK, flagman, 0 );
+        giMonstCnt++;
+    }
+    else
+    {
+        if(SendCommand(EXT_IsDebugMode))
+        {
+	        Log2("Can't create monster!  iMonsterVid = " + itoa(iMonsterVid));
+        	Log2("GetMonstOnMapSurv = " + itoa(GetMonstOnMapSurv()));
+		}
+	}
+    //
+    return unit;
+}
+
+
+//---------------------------------------------------------------------------------
+CreateMonstersTact()
+{
+    //Log2("qqq - " + itoa(DltaTimeInSec) );
+    int  i, Cnt, buf, j;
+
+    //
+    bool bBoss = SendCommand(EXT_IsBossPeriod, iGameTimeSec+giGunStandTimeShift);
+    //process creating of monsters
+    Cnt = SendCommand( EXT_GETMONSTERTYPESCNT, iGameTimeSec+giGunStandTimeShift);
+    for( i = 0; i < Cnt; i++ )
+    {
+        int MonsterVid, Monster;
+        MonsterVid = SendCommand( EXT_GETMONSTERVID, iGameTimeSec+giGunStandTimeShift, i );
+        //
+        int CreateCnt = MustCreateMonster(i);
+        for( j = 0; j < CreateCnt; j++ )
+        {
+            //LogToConsole( "Try create monster " + itoa( MonsterVid ) );
+            Monster = CreateAttackingMonster( MonsterVid );
+            if(bBoss && Monster)
+            {
+	            int r = SendCommand(EXT_GetBossColor, iGameTimeSec+giGunStandTimeShift, 0);
+    	        int g = SendCommand(EXT_GetBossColor, iGameTimeSec+giGunStandTimeShift, 1);
+        	    int b = SendCommand(EXT_GetBossColor, iGameTimeSec+giGunStandTimeShift, 2);
+		        Action( Monster, ACT_SET_GAMMA, GammaEncodeToDword( r, g, b ) );
+		        //
+		        int size = SendCommand(EXT_GetBossSize, iGameTimeSec+giGunStandTimeShift);
+		        MonsterScale( Monster, size*10, false, -1 );
+		        //
+		        int hpCoeff = SendCommand(EXT_GetBossHpCoeff, iGameTimeSec+giGunStandTimeShift);
+		        if(hpCoeff>0)
+		        	Action( Monster, ACT_SET_HP, 0, hpCoeff );
+				//
+		        if(Monster)
+		        {
+    		        Action(Monster, ACT_ADD_ITEM, -777);//метка что босс
+    		        SetBossEnvGamma(true);
+    		        //боссам скорость не надо рэндомить
+			        Action( Monster, ACT_SET_MAX_SPEED, GetVidData( GetVid(Monster), VID_SPEED ) );
+			        Log2("Boss born. vid = " + itoa(MonsterVid));
+				}
+            }
+            //
+		#ifndef Z_GUN_STAND
+            buf = 0;
+            //if( (BONUS_RANDOM == 0) || (Random( BONUS_RANDOM, 1008 ) == 0) )
+            {
+                buf = SendCommand( EXT_GETBONUSID, iGameTimeSec+giGunStandTimeShift );
+                giBonusAttCnt++;
+            }
+			//
+            if( Monster && buf )
+            {
+                //LogToConsole( "Add bonus to monster " + itoa( buf ) );
+                Action( Monster, ACT_ADD_ITEM, buf );
+                giBonusCnt++;
+            }
+		#endif
+        }
+    }
+
+    //старая версия - не актуальная. zm2006May11
+    //create boss if needed
+    /*int BossVid = SendCommand( EXT_BOSSTOCREATE, iGameTimeSec );
+    if( BossVid )
+    {
+        //Log2("Creating Boss " + itoa(BossVid) + ". iGameTimeSec = " + itoa(iGameTimeSec));
+        ArrowedUnit = CreateAttackingMonster( BossVid );
+        if(ArrowedUnit)
+            Action( ArrowedUnit, ACT_ADD_ITEM, -777 );//метка что босс
+
+        Cnt = SendCommand( EXT_GETBOSSBONUSESCNT, iGameTimeSec );
+        for( i = 0; i < Cnt; i++ )
+        {
+            buf = SendCommand( EXT_GETBOSSBONUSID, iGameTimeSec, i );
+            //LogToConsole( "Add bonus to boss " + itoa( buf ) );
+            if(ArrowedUnit && buf)
+                Action( ArrowedUnit, ACT_ADD_ITEM, buf );
+        }
+    }*/
+}
+
+
+//---------------------------------------------------------------------------------
+ShowSelFrame()
+{
+    int i;
+    for( i = 1; i <= 5; i++ )
+    {
+        int spr = MenuFindNamed("OS_FRAME"+itoa(i));    //рамка
+        if(spr)
+            Action( spr, ACT_SET_INVISIBLE, iWpnSel != i );
+    }
+}
+
+
+//---------------------------------------------------------------------------------
+//только при показе вызывается
+RefreshSurvMenu()
+{
+    int i;
+    iWpnSel = -1;
+    for( i = 1; i <= 5; i++ )
+    {
+        //найдем соотв. спрайт
+        int spr = MenuFindNamed("OS_WPN"+itoa(i));
+        if(spr)
+        {
+            int id = WpnIds[i];
+            if(!id)
+                Destroy(spr);
+            else
+            {
+                int vid = SendCommandA( -1, EXT_GETITEMVIDBYID, id, 1 );
+                int dir = SendCommandA( -1, EXT_GETITEMVIDBYID, id, 2 );
+                dir = SendCommand( EXT_GETABSDIR, vid, dir );
+                Action( spr, ACT_CHANGE_VID, vid );
+                Action( spr, ACT_CHANGE_DIRECTION, dir );
+                //
+                //zmNEW2005Dec14 не выделять по умолчанию
+                if(iWpnSel == -1 || iWpnSel < i)
+                    iWpnSel = i;
+            }
+        }
+        ShowSelFrame();
+    }
+}
+
+
+//---------------------------------------------------------------------------------
+ShowSurvMenu()
+{
+    int i;
+    int spr = 0;
+
+    //удаляем все машины. *zm2006Mar20 - больше не удаляем
+    /*while( spr = FindNearestSprite( GETSPRITE_VID(1208), 0, 0, 999999, spr ) )
+        Action(spr, ANI_DEATH);
+    while( spr = FindNearestSprite( GETSPRITE_VID(SURVIVE_JEEP_VID), 0, 0, 999999, spr ) )
+        Action(spr, ANI_DEATH);*/
+
+    //удаляем всех солдат. *zm2006Mar20 - больше не удаляем
+    /*spr = 0;
+    while( spr = FindNearestSprite( GETSPRITE_VID( SURVIVE_SOLDIER_VID ), 0, 0, 999999, spr ) )
+        Action(spr, ANI_DEATH);
+    */
+    //
+    Log2("ShowSurvMenu()");
+    for( i = 0; i <= 5; i++ )
+        WpnIds[i] = 0;
+    int WpnCnt = SendCommandA( -1, EXT_GetAddWpnCnt, iGameTimeSec+giGunStandTimeShift );
+    for( i = 0; i < WpnCnt; i++ )
+    {
+        int id = SendCommandA( -1, EXT_GetAddWpnId, iGameTimeSec+giGunStandTimeShift, i );
+        if(id)
+        {
+            int Class = SendCommand( EXT_GETSKILL, id, RPGWEAPON_CLASSS );
+            if( Class >= 1 && Class <= 5 )
+            {
+                WpnIds[ Class ] = id;
+                string Name = SendCommand(EXT_GetNameById, id);
+                Log2("WpnIds[" + itoa(Class) + "] = " + Name);
+			}
+        }
+    }
+    //
+    CreateOptionsMenu(MT_SURVMENU);
+    //
+    RefreshSurvMenu();
+    ShowPluses();
+    //
+	SendCommandA(giCurArmy, EXT_SETSKILL, RPGHERO_CanShowSurvMenu, 0);
+#ifdef NET_GAME_RUN
+	NetSend(NS_SETINVULN, 0);
+#endif
+}
+
+
+//---------------------------------------------------------------------------------
+SurvLevelUp(int nArmy)
+{
+	Log2("SurvLevelUp(int nArmy). nArmy == " + itoa(nArmy));
+    SendCommandA( nArmy, EXT_ADDSKILL, RPGHERO_SKILLSTOADD, SKILLS_ADD_SURVIVE );
+    //восстанавливаем hp
+    int iHp = SendCommand( EXT_GETSKILL, HeroID[nArmy], RPGHERO__HP );
+    int MaxHp = SendCommand( EXT_GETSKILL, HeroID[nArmy], RPGHERO_MAXHP );
+    if( iHp < MaxHp )
+        SendCommandA( nArmy, EXT_RESETHEROHP );
+    //
+    if(nArmy == giCurArmy)
+	    PlaySFX( SND_INCEXPLEVEL );
+	//born special flying item
+	ApplyFlyingItem( Flagman(nArmy), 2214, 2, 1, 0, 0, 0, 0 );
+}
+
+
+//---------------------------------------------------------------------------------
+CtrlSurvMen()
+{
+    //берем оружие, над которым мышка
+    int i, btn, btnNum;
+    btnNum = 0;
+
+    //get screen coordinates of mouse
+    int x = GetInputAction(IA_SCREEN_MOUSE_X);
+    int y = GetInputAction(IA_SCREEN_MOUSE_Y);
+    //
+    for( i = 1; i <= 5; i++ )
+    if( btn = MenuFindNamed("OS_WPN"+itoa(i)) )
+    {
+        int bX = ToScreenX( GetX(btn) );
+        int bY = ToScreenY( GetY(btn), GetZ(btn) );
+        //
+        if( x >= bX - 40 && x <= bX + 40 && y >= bY - 20 && y <= bY + 20 )
+        {
+            btnNum = i;
+            break;
+        }
+    }
+    //
+    if(btnNum > 0)
+    {
+        if( GetInputAction(IM_LBUTTONCLICK) )
+        {
+            //выбираем
+            iWpnSel = btnNum;
+            //PlaySFX( 47 );
+            ShowSelFrame();
+        }
+        else //выводим инфо
+            SendCommand(EXT_ShowItemInfoById, WpnIds[btnNum]);
+    }
+    else
+        SendCommand(EXT_ShowItemInfoById, 0);
+}
+
+
+//
+static bool bMapPreWin = false;
+//---------------------------------------------------------------------------------
+SelectSurvWpn()
+{
+    if( iWpnSel >= 1 && iWpnSel <= 5)
+    {
+#ifdef NET_GAME_RUN
+		NetSend(NS_SURV_WPN, WpnIds[iWpnSel]);
+		Log2("PD_SURV_WPN. narmy = "+itoa(giCurArmy)+". WpnId = "+itoa(WpnIds[iWpnSel]));
+#else
+        SendCommandA( -1, EXT_ADDITEMBYBASEID, WpnIds[iWpnSel] );
+        Log2("EXT_ADDITEMBYBASEID. WpnId = "+itoa(WpnIds[iWpnSel]));
+#endif
+	}
+    gbHideOptionsMenu = true;
+    //
+#ifndef NET_GAME_RUN
+    if(bMapPreWin && !bMapWin)
+		bMapWin = true;
+#endif
+}
+
+
+//---------------------------------------------------------------------------------
+ReceiveNetData()
+{
+#ifndef NET_GAME_RUN
+	return;
+#endif
+
+	string str;
+    int army, id, val;
+    for(army = 0; army < 8; army++)
+	{
+		if( (str = NetReceive(NS_SURV_WPN, army)) != "" )
+		{
+			id = str;
+			Log2("PD_SURV_WPN. narmy = "+itoa(army)+". WpnId = "+itoa(id));
+			SendCommandA( army, EXT_ADDITEMBYBASEID, id );
+		}
+		if( (str = NetReceive(NS_PDASSIGNSKILLS, army)) != "" )
+			PD_AssignSkills(army, false);
+		if( (str = NetReceive(NS_PDREMOVESKILLINCREASE, army)) != "" )
+			PD_RemoveSkillIncrease(army, false);
+		if( (str = NetReceive(NS_PDADDSKILL, army)) != "" )
+		{
+			val = str;
+			PD_AddSkill(army, false, abs(val), sgn(val));
+		}
+		if( (str = NetReceive(NS_SETINVULN, army)) != "" )
+		{
+			val = str;
+			AddInvulnNet(army, 6000);
+		}
+		//
+		//*zm060725
+		if( (str = NetReceive(NS_CHEATWIN, army)) != "" )
+		{
+			int pp;
+			val = str;
+			//
+			if(val == 0)
+			{
+				bMapPreWin = true;
+    		    for( pp = 0; pp < NetPlCnt; pp++ )
+	        	{
+    	    		SendCommandA( NetPlArmy[pp], EXT_ADDSKILL, RPGHERO__HP, 15000, true );
+        			SendCommandA( NetPlArmy[pp], EXT_ADDITEMBYBASEID, SendCommandC( EXT_GetIdByName, "Rocket_autorain" ) );
+        			SendCommandA( NetPlArmy[pp], EXT_ADDITEMBYBASEID, SendCommandC( EXT_GetIdByName, "Energy_PlazmaMiniGun" ) );
+	        		AddSomeAmmo(NetPlArmy[pp]);
+				}
+			}
+			else
+			if(val == 1)
+			{
+    		    for( pp = 0; pp < NetPlCnt; pp++ )
+	        	{
+    	    		SendCommandA( NetPlArmy[pp], EXT_ADDSKILL, RPGHERO__HP, 15000, true );
+				}
+			}
+		}
+	}
+}
+
+
+//---------------------------------------------------------------------------------
+//кол-во монстров для survive
+GetMonstOnMapSurv()
+{
+    int no_monster = 0;
+    int i;
+    for( i = 0; i < sizeof(MonstersVid)/4; i++ )
+    {
+        no_monster += GetVidData(MonstersVid[i],VID_COUNT1);
+        no_monster += GetVidData(MonstersVid[i],VID_COUNT0+4);
+    }
+    for( i = 0; i < sizeof(MonsterParentsVid)/4; i++ )
+    {
+        no_monster += GetVidData(MonsterParentsVid[i],VID_COUNT1);
+        no_monster += GetVidData(MonsterParentsVid[i],VID_COUNT0+4);
+    }
+    return no_monster;
+}
+
+
+//---------------------------------------------------------------------------------
+CanShowSurvMen()
+{
+	//дубл. код zm2006Jun07
+	int ret = SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_CanShowSurvMenu);
+	return ret;
+}
+
+
+//---------------------------------------------------------------------------------
+SurviveGameTact()
+{
+	/*if(1)
+	{
+		int pp;
+		for( pp = 0; pp < NetPlCnt; pp++ )
+			Log2("hp = " + itoa(SendCommand( EXT_GETSKILL, HeroID[NetPlArmy[pp]], RPGHERO__HP )) + ". army = " + itoa(NetPlArmy[pp]) );
+	}*/
+	//
+	iff( GetSurvStandFirm(giCurLevSurv) )
+	{
+		int pp;
+        for( pp = 0; pp < NetPlCnt; pp++ )
+        {
+        #ifndef Z_GUN_STAND
+			SendCommandA( NetPlArmy[pp], Ext_SwitchToStandFirm, 1 );
+		#endif
+			SendCommandA( NetPlArmy[pp], EXT_SETSKILL, RPGHERO_LIVES, 0 );
+		}
+	}
+/*    // wit чтобы в career тоже включились бесконечные патроны заменил предыдущий комментарий(отказались т.к. имплантант из standfirm тоже передался)
+    iff( 1)
+        for( int pl = 0; pl < NetPlCnt; pl++ )
+        {
+    		SendCommandA( NetPlArmy[pl], Ext_SwitchToStandFirm, 1 );
+            if( GetSurvStandFirm(giCurLevSurv) )
+        	   	SendCommandA( NetPlArmy[pl], EXT_SETSKILL, RPGHERO_LIVES, 0 );
+        }*/
+
+	//zmNEW2005May26
+	if(giStatShownType == STT_NET || giStatShownType == STT_CAREERWIN
+				|| giStatShownType == STT_STANDFIRM || giStatShownType == STT_GUNSTAND)
+    {
+        if ( GetVid(MenuLClick()) == 818 )
+            Exec(GetString("strings","FinalLink"));
+		return;
+	}
+	//
+	BossGammaTact();
+	ReceiveNetData();
+
+    if( giMenuState == MT_SURVMENU )
+        CtrlSurvMen();
+
+	//
+	bool bMenuPause = false;	//ненастоящая пауза для сетки
+	//
+    if( giMenuState != MT_NOMENU || GameState == GAME_STATISTICS)//менюшка какая-нить загружена, на паузе сидим
+	{
+	#ifndef NET_GAME_RUN
+		return;
+	#else
+		bMenuPause = true;
+	#endif
+	}
+    //zmNEW2006Feb16. перенес сюда, чтобы при bMapPreWin тоже можно было врубать
+    //надеюсь, что ничего не накроется
+if(!bMenuPause)
+    if( giMenuState == MT_NOMENU && GetInputAction(IA_SHOW_INVENTORY) )
+    {
+    	//дубл. код zm2006Jun07
+        if(SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_CanShowSurvMenu))
+            ShowSurvMenu();
+    }
+    //
+if(!bMenuPause)
+    if( (bMapPreWin || bCheatSurvWin) && !bMapWin )
+    {
+	#ifdef NET_GAME_RUN
+		bMapWin = true;
+		//Log2("bMapWin = true;");
+	#else
+        if(GetKey() == ' ' || SurviveLastLevel(giCurLevSurv))
+            bMapWin = true;
+        else
+            return;
+	#endif
+    }
+    //
+
+    if(bMapWin)//если надо перегрузить карту - перегружаем
+    {
+    	static bool bFirstHere = true;
+    	static int iPrevLevNum = -2;
+    	if(iPrevLevNum == -2)
+    		iPrevLevNum = giCurLevSurv;
+    	iff(bFirstHere)
+    	{
+		#ifndef NET_GAME_RUN
+        	if(SurviveLastLevel(giCurLevSurv) || (Z_DEMO_VER && giCurLevSurv == Z_DEMO_LEV_CNT_CAREER-1))
+        	{
+        		//при прохождении добавляем рекорд
+        		AddCurrentRecord();
+        	}
+		#endif
+
+        	//увеличиваем, чтобы запомнить, что прошли уже кампанию
+        	if(SurviveLastLevel(iPrevLevNum) && !GetSurvStandFirm(iPrevLevNum))
+        	{
+        		IncLevelNumber(true);
+			#ifndef NET_GAME_RUN
+                SendCommandA( -1, EXT_OnLevelWin );
+			#endif
+			}
+			//
+    		if(SurviveLastLevel(iPrevLevNum) && !GetSurvStandFirm(iPrevLevNum))
+    		{
+    			//надо показать статистику
+    			LoadNextMap( "statistics" );
+    		}
+    	}
+        iff(!bFirstHere)
+        {
+        	//в standfirm и после прохождения survive-кампании не нужно этого
+            if(!SurviveLastLevel(iPrevLevNum))
+            {
+                IncLevelNumber(true);
+                //
+    			//просто надо запоминаем статистику
+			#ifndef NET_GAME_RUN
+    			GetStatData( 0 );//zmTEMP - army num    //zmTODO_ForNet
+                SendCommandA( -1, EXT_OnLevelWin );
+                //
+                if( Z_DEMO_VER && giCurLevSurv >= Z_DEMO_LEV_CNT_CAREER )
+                {
+                    //for nag screen
+                    SetGlobValI("GoToMainMenuAfterSlide", 1 );
+                }
+                GotoCurLevel();
+			#else
+                //
+                if(NetProperty(NET_IS_HOST))
+                {
+                	gbNetLegalLoad = true;
+		            GotoCurLevel();
+				}
+				else
+					FadeOnMapReload();
+			#endif
+            }
+        }
+    	//
+    	bFirstHere = false;
+        //
+        return;
+    }
+
+   	//
+    if(IsPaused())	//*zm080527
+    {
+		#ifdef Z_GUN_STAND
+			NewSurviveTact();
+		#endif
+    	return;
+	}
+
+    //обрабатываем смену периода и возможный конец карты
+    static int PrevPrdNum = -2;
+    int PrdNum = SendCommand( EXT_GetPeriodNum, iGameTimeSec+giGunStandTimeShift );
+    //
+	bool bLastPeriod = SendCommand( EXT_GETPERIODLENGTH, iGameTimeSec+giGunStandTimeShift, 3 );
+    //
+    //static int siPrevTactTime = 0;
+    //
+    giScoresCoeff = SendCommand(EXT_GetScoresCoeff, iGameTimeSec+giGunStandTimeShift);
+    if(giScoresCoeff == 0)
+	   	giScoresCoeff = 1;
+    //
+    if( PrevPrdNum != -2 && PrdNum != PrevPrdNum )
+    {
+        giMonstCnt = 0;
+        giBonusCnt = 0;
+        giBonusAttCnt = 0;
+        if(!bLastPeriod)
+        {
+            PrevPrdNum = PrdNum;
+            Log2("Period " + itoa(PrdNum) + " change. DltaTime - " + itoa(iGameTimeSec+giGunStandTimeShift) );
+            Log2("Scores - " + itoa(SendCommand(EXT_GETSKILL, HeroID[giCurArmy], RPGHERO_EXP )) );
+            //zmNEW2006Jan11. по окончанию периода временно не перегружаем - только когда монстров убьют
+            //if( PrdNum == -1 )
+            //  bMapWin = true;
+            return;
+        }
+    }
+    //
+    PrevPrdNum = PrdNum;
+    //siPrevTactTime = iGameTimeSec+giGunStandTimeShift;
+
+    //обрабатываем показ survive-менюшки
+    int PeriodLen = SendCommand( EXT_GETPERIODLENGTH, iGameTimeSec+giGunStandTimeShift );
+    int CurPrdTime = SendCommand( EXT_GETPERIODLENGTH, iGameTimeSec+giGunStandTimeShift, 1 );
+    int PauseTime = SendCommand( EXT_GETPERIODLENGTH, iGameTimeSec+giGunStandTimeShift, 2 );
+
+    //если надо, то устанавливаем флаг того, что надо показать меню после kill`а (bShowMenuAfterKill)
+    static bool bShowMenuAfterKill = false;
+    static int  siTryShowMenTime = 0;
+    //
+    //
+    if(CurPrdTime > PeriodLen ||
+        PauseTime == 0 && CurPrdTime <= PeriodLen && CurPrdTime >= PeriodLen - 1)
+    {
+		static int siPrevPeriod = -567;
+		//*zm060703
+		int NewPrd = PrdNum;
+		if(CurPrdTime <= PeriodLen)
+			NewPrd--;
+
+        //показываем не больше раза за период и не показываем после последнего периода
+        if(!bLastPeriod && siPrevPeriod != NewPrd)
+        {
+            bShowMenuAfterKill = true;
+            siPrevPeriod = NewPrd;
+            siTryShowMenTime = GetTime();
+            if(PauseTime == 0)
+            	siTryShowMenTime = siTryShowMenTime + 1100;	//*zm060703
+        }
+    }
+    //
+    bool bShowMenu = false;
+    if(bShowMenuAfterKill)
+    {
+    	//если монстры закончились
+        if( GetMonstOnMapSurv() == 0 && 
+        	(!siTryShowMenTime || GetTime() >= siTryShowMenTime) )
+        {
+            bShowMenu = true;
+            bShowMenuAfterKill = false;
+            siTryShowMenTime = 0;
+        }
+        //
+        //Log2( "ttt - " + itoa(TimeWasHere) + " - " + itoa(giLastMonsterKillTime) );
+        if( siTryShowMenTime != 0 && (giLastMonsterKillTime >= siTryShowMenTime
+		        				 || Z_DEBUG && GetTime() >= siTryShowMenTime))
+        {
+            bShowMenu = true;
+            bShowMenuAfterKill = false;
+            siTryShowMenTime = 0;
+        }
+    }
+	//witNEW2006Apr25
+    int aa = 0;
+#ifndef NET_GAME_RUN
+    if ( StateBar && !ScoresTextSprite )
+    {
+        aa = 1;
+        ScoresTextSprite = MenuFindNamed("SurvScores");//CreateSprite(16, 6, 2099, 2000);
+//        ScoresText = GetString( "menu", "ScoresSurv" );
+        string str = /*ScoresText + "\r\n<Font=17>" + */itoa(SendCommand(EXT_GETSKILL, HeroID[giCurArmy], RPGHERO_EXP));
+        Action(ScoresTextSprite, ACT_SET_TEXT, &str);
+    }
+#endif
+//
+    if ( OneTimeInSecond() || aa )
+    {
+    //witNEW
+    // убиваем монстров которые слишком долго не могут выйти на карту
+        int unit;
+        for( unit = FirstUnit( U_UNIT, 1 ); unit; unit = NextUnit() )
+        {
+            if ( GetX(unit) < 0 || GetX(unit) > MapSizeX() || GetY(unit) < 0 || GetY(unit) > MapSizeY() )
+                if ( (GetTime() - Action(unit, ACT_GET_BIRTH_TIME)) > 10000 && !Action(unit, ACT_HAVE_ITEM, -777) /*&& GetVid(unit) != 1070*/ )
+                    Destroy(unit);
+        }
+	//witNEW2006Apr25
+#ifndef NET_GAME_RUN
+    // выводим scores
+        if ( StateBar )
+        {
+            string str = /*ScoresText + "\r\n<Font=17>" + */itoa(SendCommand(EXT_GETSKILL, HeroID[giCurArmy], RPGHERO_EXP));
+            Action(ScoresTextSprite, ACT_SET_TEXT, &str);
+        }
+/*        else if ( ScoresTextSprite )
+        {
+            Destroy(ScoresTextSprite); ScoresTextSprite = 0;
+        }*/
+#endif
+	//
+    }
+    //если последний период закончился (или его пауза) и все монстры убиты
+    if(bLastPeriod && OneTimeInSecond() && (CurPrdTime > PeriodLen || PrdNum == -1 ))
+    {
+        int no_monster = GetMonstOnMapSurv();
+        //
+        iff(no_monster == 0)
+        {
+            //bMapWin = true;
+            Log2("bMapPreWin = true");
+            bMapPreWin = true;
+		#ifdef NET_GAME_RUN
+            if(giMenuState == MT_SURVMENU)
+            	gbHideOptionsMenu = true;
+		#endif
+
+            if(!SurviveLastLevel(giCurLevSurv))
+            {
+		        int pp;
+		        for( pp = 0; pp < NetPlCnt; pp++ )
+		        {
+					SurvLevelUp(NetPlArmy[pp]);
+    	    	    SendCommandA(NetPlArmy[pp], EXT_SETSKILL, RPGHERO_CanShowSurvMenu, 1);
+				}
+
+				//
+			#ifndef NET_GAME_RUN
+	            CreateWinText();
+    	        RealShowExpAddSprite();
+			#endif
+			}
+
+            //
+            return;
+        }
+    }
+    //в начале след. карты показываем "Press C", если надо
+    iff(1)
+    {
+    	if( SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_CanShowSurvMenu) )
+	        RealShowExpAddSprite();
+	}
+    //
+    if( bShowMenu || bCheatSGTShow )
+    {
+        bCheatSGTShow = false;
+        //
+        if( SendCommand( EXT_GETPERIODLENGTH, iGameTimeSec+giGunStandTimeShift, 4 ) == 0 )    //GetWithoutMenu(..)
+        {
+           	RealShowExpAddSprite();//true);	//*zm060705
+	        int pp;
+	        for( pp = 0; pp < NetPlCnt; pp++ )
+	        {
+				SurvLevelUp(NetPlArmy[pp]);
+	            SendCommandA(NetPlArmy[pp], EXT_SETSKILL, RPGHERO_CanShowSurvMenu, 1);
+			}
+        }
+    }
+
+    //process logic 1 time in TACT_FREQUENCY milliseconds
+    static int PrevTime = 0;
+    if( !PrevTime )
+        PrevTime = GetTime();
+    //
+    if( ( GetTime() - PrevTime ) > TACT_FREQUENCY )
+    {
+        PrevTime += TACT_FREQUENCY;
+        CreateMonstersTact();
+    }
+
+#ifndef NET_GAME_RUN
+    //create or destroy arrow-hint if needed
+    int flagman = Flagman(giCurArmy);
+    //
+    if( ArrowedUnit && !ArrowHint && flagman )
+        ArrowHint = CreateSprite( ARROW_HINT_VID, GetX( flagman ),GetY( flagman ),GetZ( flagman ) );
+    else
+    if( !ArrowedUnit && ArrowHint )
+    {
+        Destroy( ArrowHint );
+        ArrowHint = 0;
+    }
+
+    //rotate arrow-hint to show to <ArrowedUnit>
+    if( ArrowHint && ArrowedUnit && flagman )
+    {
+        int dir = DirectionTo( flagman, GetX( ArrowedUnit ), GetY( ArrowedUnit ) );
+        Action( ArrowHint, ACT_CHANGE_DIRECTION, dir );
+        Action( ArrowHint, ACT_CHANGE_COOR, GetX( flagman ) + Sin( dir ) / 25,
+                                    GetY( flagman ) - Cos( dir ) / 25, GetZ( flagman ) );
+    }
+#endif
+    //
+    ReducingTact();
+    //
+    static int siLastTime = 0;
+    if( !siLastTime || GetTime()-siLastTime > 200 )
+    {
+        OutputDebugInfo(PrdNum);
+        siLastTime = GetTime();
+    }
+    //
+    CompaignGameTact();
+
+#ifdef Z_GUN_STAND
+	NewSurviveTact();
+#endif
+}
+
+
+#define TEXTS_CNT_S         7
+
+//---------------------------------------------------------------------------------
+OutputDebugInfo(int PrdNum)
+{
+    if( /*!SendCommand(EXT_IsDebugMode) && */!gbShowStat)// && !Z_DEBUG)
+        return;
+    //
+    int i;
+    static int text[TEXTS_CNT_S] = {0, 0, 0, 0, 0, 0, 0};
+    bool bLastPeriod = SendCommand( EXT_GETPERIODLENGTH, iGameTimeSec+giGunStandTimeShift, 3 );
+    //
+    for( i = 0; i < TEXTS_CNT_S; i++ )
+    {
+        if( !text[i] )
+            text[i] = CreateText(3, ScreenX()-230, 70 + i * 15 + 5000, 5000, "");
+    }
+    //
+    string str;
+    str = gsCampaignName + ". interv:<Font=06/>" + SendCommand(EXT_GetSurvInt,iGameTimeSec+giGunStandTimeShift) +
+                 "<Font=03/>. period:";
+    if(bLastPeriod)
+        str = str + "<Font=07/>";
+    else
+        str = str + "<Font=06/>";
+    str = str + itoa(PrdNum+1);
+    if(text[0])
+        Action( text[0], ACT_SET_TEXT, &str );
+    //
+
+    int buf = 0;
+    int Cnt = SendCommand( EXT_GETMONSTERTYPESCNT, iGameTimeSec+giGunStandTimeShift );
+    for( i = 0; i < Cnt; i++ )
+        buf += SendCommand( EXT_GETMONSTERCOUNT, iGameTimeSec+giGunStandTimeShift, i );
+
+    //
+    str = "monsters born. period:<Font=06/> " + itoa(giMonstCnt) + " / " + "???";//itoa(buf);
+    if(text[1])
+        Action( text[1], ACT_SET_TEXT, &str );
+    //
+    int PeriodLength = SendCommand( EXT_GETPERIODLENGTH, iGameTimeSec+giGunStandTimeShift );
+    int CurPrdTime = SendCommand( EXT_GETPERIODLENGTH, iGameTimeSec+giGunStandTimeShift, 1 );
+    int PauseTime = SendCommand( EXT_GETPERIODLENGTH, iGameTimeSec+giGunStandTimeShift, 2 );
+    //
+    str = "period time:";
+    if(CurPrdTime <= PeriodLength)
+        str = str + "<Font=06/> ";
+    else
+        str = str + "<Font=07/> ";
+    str = str + itoa(CurPrdTime)+" / <Font=06/>" + itoa(PeriodLength) + "+" + itoa(PauseTime);
+    if(text[2])
+        Action( text[2], ACT_SET_TEXT, &str );
+    //
+    int no_monster = GetMonstOnMapSurv();
+    str = "monsters. on map: <Font=06/> " + itoa(no_monster);
+    no_monster = 0;
+    for( i = FirstSprite(); i; i = NextSprite() )
+    {
+        if( IsMonsterVid( GetVid(i)))
+        {
+            int x = ToScreenX( GetX(i) );
+            int y = ToScreenY( GetY(i), GetZ(i) );
+            if( x >= 0 && x <= ScreenX() && y >= 0 && y <= ScreenY() )
+                no_monster ++;
+        }
+    }
+    str = str + ".<Font=03/> on screen: <Font=06/> " + itoa(no_monster);
+    if(text[3])
+        Action( text[3], ACT_SET_TEXT, &str );
+    //
+    //
+    str = "bonuses:<Font=06/> " + itoa(giBonusCnt) + ". attempts:<Font=07/>" + itoa(giBonusAttCnt);
+    if(text[4])
+        Action( text[4], ACT_SET_TEXT, &str );
+	//
+    str = "giScoresCoeff:<Font=06/> " + itoa(giScoresCoeff);
+    if(text[5])
+        Action( text[5], ACT_SET_TEXT, &str );
+	//
+    str = "CurIntervalTime:<Font=06/> " + itoa(SendCommand(EXT_GETPERIODLENGTH, iGameTimeSec+giGunStandTimeShift, 5)) +
+    				 ". CurIntervalLen:<Font=06/> " + itoa(SendCommand(EXT_GETPERIODLENGTH, iGameTimeSec+giGunStandTimeShift, 6));
+    if(text[6])
+        Action( text[6], ACT_SET_TEXT, &str );
+    return no_monster;
+
+}
+
+
+//---------------------------------------------------------------------------------
+Surv_GetCurPerTime()
+{
+#ifndef Z_GUN_STAND
+    int val = giLastMonsterKillTime;
+    if( val < StartGameTime)
+        val = StartGameTime;
+	//
+    int DltaTimeInSec = ( val - StartGameTime ) / 1000;
+
+	//zmNEW2005May22 - вдруг новый период начался
+	if(SendCommand(EXT_GetPeriodNum, iGameTimeSec) != SendCommand(EXT_GetPeriodNum, DltaTimeInSec))
+		DltaTimeInSec = iGameTimeSec;
+#else
+	int DltaTimeInSec = iGameTimeSec;
+#endif
+	//
+    if(GetSurvStandFirm(giCurLevSurv))
+    	return SendCommand( EXT_GETPERIODLENGTH, DltaTimeInSec+giGunStandTimeShift, 5 );   //время текущего интервала
+	else
+	    return SendCommand( EXT_GETPERIODLENGTH, DltaTimeInSec+giGunStandTimeShift, 1 );	//время текущего периода
+}
+
+
+//---------------------------------------------------------------------------------
+Surv_GetCurPerLength()
+{
+    if(GetSurvStandFirm(giCurLevSurv))
+	    return SendCommand( EXT_GETPERIODLENGTH, iGameTimeSec+giGunStandTimeShift, 6 );	//длина текущего интервала
+	else
+		return SendCommand( EXT_GETPERIODLENGTH, iGameTimeSec+giGunStandTimeShift );
+}
+
+
+
+//---------------------------------------------------------------------------------
+int giBGTime = 0;
+bool giBGOn = false;
+//---------------------------------------------------------------------------------
+SetBossEnvGamma(bool bSet)
+{
+	if(giBGOn == bSet)
+		return;
+	giBGOn = bSet;
+	giBGTime = GetTime();
+}
+
+
+//---------------------------------------------------------------------------------
+BossGammaTact()
+{
+	if(!giBGTime)
+		return;
+	//
+	int time = (GetTime() - giBGTime) * 255 / 2000;
+	if(giBGOn)
+	{
+		if(time>=255)
+			SetGammaEx( giCurArmy, BOSS_GAMMA );
+		else
+			SetGammaEx( giCurArmy, CountGamma( CurrentGamma, BOSS_GAMMA, time ) );
+	}
+	else
+	{
+		if(time>=255)
+		{
+			SetGammaEx( giCurArmy, CurrentGamma );
+			giBGTime = 0;
+		}
+		else
+			SetGammaEx( giCurArmy, CountGamma( BOSS_GAMMA, CurrentGamma, time ) );
+	}
+}
+
+
+//---------------------------------------------------------------------------------
+CheatNetWin(int iVal)
+{
+	NetSend(NS_CHEATWIN, iVal);
+}
+

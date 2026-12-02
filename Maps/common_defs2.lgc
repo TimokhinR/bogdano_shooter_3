@@ -1,0 +1,906 @@
+#define COMMON_DEFS2_H aaa
+
+//for MenuState
+#define MENU_PERKSCREEN		0
+#define MENU_OPTIONS		1
+#define MENU_FAME			2
+#define MENU_CREDITS		3
+#define MENU_EXIT			4
+#define MENU_CONTINUE		5
+#define MENU_MAIN			6
+#define MENU_COMPAIGN		7
+#define MENU_SURVIVE		8
+#define MENU_LOAD			9
+#define MENU_PLAY			10
+#define MENU_BRIEFING		11
+#define MENU_PROFILESEL		12
+#define MENU_MULTIPLAYER    13
+#define MENU_PROFILECREATE	14
+#define MENU_SHOP			15
+
+
+//типы диалоговых запросов
+#define MD_RESTART		1		//перегруз уровня из GameMenu
+#define MD_MAINMENU		2		//выход в manimenu из GameMenu
+#define MD_CLEARHALL	3		//очистить hall of fame
+#define MD_NEWGAME		4		//новая игра (из разных мест)
+
+
+//---------------------------------------------------------------------------------
+static string PlayerName;	//zm2006Feb08 - вернул, т.к. где-то в men-ах прописано
+
+bool gbShowProfSelOnLoad = false;
+static bool bCheatSGTShow = false;
+static bool bCheatSurvWin = false;
+static bool bCheatInvShow = false;
+static bool gbShowGSMenu = false;
+static bool gbDebugCheat1 = false;
+//
+static bool gbNetGame = false;	//сетевая сейчас игра или нет. зависит только от NET_GAME_RUN
+//
+static bool bLegalShop = false;	//true, если магазин открыт законно
+static bool bLegalInv = false;	//true, если инвентарь открыт законно (в машине нельзя открывать)
+static bool gbMsgDlg = false;	//показана ли MsgDlg
+static int  giMsgDlgType = 0;	//тип MsgDlg
+//
+static bool bLevWasRestarted = false;
+//
+static int giMenuState = MT_NOMENU;
+static int giPrevMenuState = MT_NOMENU;
+//строка статуса. для магазина и уровней
+static int MessageSprite = 0;
+static int MessageTime = 0;
+static int VehMsgSpr = 0;
+
+int MenuStateMM = MENU_MAIN;//тип меню
+//деньги, добавляемые за прохождение данного уровня
+int CurLevelMoney = 0;
+//
+static int giLastMonsterKillTime = 0;
+static bool gbRadioDlg = false;
+//
+bool WinTextCreated = false;
+int WinText1 = 0;
+int WinText2 = 0;
+//
+bool gbShowStat = false;
+//
+bool gbFantomPeriod = false;
+int giGunStandTimeShift = 0;
+//
+bool gbGlobalWin = false;
+//
+static bool g_bGS_KillAllMonst = false;
+//
+static bool g_bGSShown = false;
+//
+static int InfSpr = 0;
+static int InfText = 0;
+//
+static bool g_bDontShowVehMsgSpr = false;
+static bool g_bCanEscapeFromCar = true;
+//
+int    GameType;// 0 - deathmatch, 1 - cooperative, 2 - career
+//
+static int Scroller2[ 2 ] = { 0, 0};
+//
+CloseMenuWndAndAssign();
+CreateShop();
+CloseShop();
+SelectSurvWpn();
+RefreshSurvMenu();
+FindScrollers(bool bShop);
+ControlScrollers(bool bShop);
+ShowPluses();
+InitGame_ResetCarVidBlood();
+CreateWinText();
+IsCharacter( int iUnit );
+//
+GoToMenuState( int iNewState );
+GetKillsValue();
+AddSomeAmmo(int nArmy);
+//
+ScriptEvent16( int unit, int var1, int var2 );
+//
+Surv_GetCurPerTime();
+Surv_GetCurPerLength();
+IncRankIfNeed();
+//
+GetCurUserName();
+GoToSurviveNewGame2(int iMode);
+EquipsTact(int nArmy);
+ClearCurHall();
+AddCurrentRecord();
+OutputCurFame(int iSurvMode);
+LoadOptions();
+CanShowSurvMen();
+GoFromNetToStat();
+InitSurviveGame();
+GetRealViolenceMode();
+DestrLev10Texts();
+GoFromCharScreenOK();
+UntiBug_HaHaHaHaHaHaHaHaHaHaHaHa_Durdom();
+//
+HaveStatForLev(int iLevNum);
+GetFirstNonCheater(int iHallType);
+//
+IsSurvWin();
+GetQuestLevNum(int iLevNum);
+bDestrCarsOnLoad();
+DestroyAllCars();
+InitNewSurvive();
+GS_KillAllMonst();
+CreateSoldier(int vid);
+CreateGSGun();
+DynaimteEffect();
+CreateScoresHtml(int iHallType);
+ResetFilmEffectIfNeeded();
+//
+#define STT_NONE			0
+#define STT_LEVEL			1
+#define STT_WIN             2
+#define STT_REPLAY			3
+#define STT_STANDFIRM		4
+#define STT_NET             5
+#define STT_CAREERWIN       6
+#define STT_GUNSTAND		7
+#define STT_SAW				8
+
+
+static int giStatShownType = STT_NONE;
+
+ToggleStatScr(int iType, int iReplayLev = 0);
+//
+F1206_15( int unit );
+F3000_15( int unit );
+F3100_15( int unit );
+F3629_15( int unit );
+
+
+//---------------------------------------------------------------------------------
+Log2(string buf)
+{
+	LogToConsole(buf);
+}
+
+
+//---------------------------------------------------------------------------------
+LogDbg(string buf)
+{
+	if(Z_DEBUG)
+		LogToConsole(buf);
+}
+
+
+//------------------------------------------------------------------------------------------
+KeyIsIncorrect( int key )
+{
+	int ret;
+	ret = key && ( key < 255 );
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+RiseColor(int col)
+{
+    col = (col * 2)/1;
+    if ( col > 255 )
+        col = 255;
+    return col;
+}
+//------------------------------------------------------------------------------------------
+Clr2Color(int i)
+{
+    return (RiseColor(HERO_COLORS_RED[i]) << 16) | (RiseColor(HERO_COLORS_GREEN[i]) << 8) | RiseColor(HERO_COLORS_BLUE[i]);
+}
+
+
+//------------------------------------------------------------------------------------------
+/*GetPlayerRegPath()
+{
+	int CurProfile = SendCommand(EXT_GetCurProf);
+	string ret = GetDefaultRegPath() + "\\";
+	ret = ret + "Profile"+itoa(CurProfile);
+	return ret;
+}*/
+
+
+//------------------------------------------------------------------------------------------
+GetCurPlayerNameDbg()
+{
+	int CurProfile = SendCommand(EXT_GetCurProf);
+	string ret;
+	ret = "Profile"+itoa(CurProfile);
+	return ret;
+}
+
+
+//---------------------------------------------------------------------------------
+//возвращает Random с мат. ожиданием в нуле (для случайного разброса обычно)
+RandomZ( int radius )
+{
+	return Random(2*radius, 1001) - radius;
+}
+
+
+//---------------------------------------------------------------------------------
+//CurScale == 1000  <=>   CurScale == 100%
+MonsterScale( int unit, int CurScale, bool bSetHp, int MinScale )
+{
+	Action( unit, ACT_SET_SCALE, CurScale, CurScale, CurScale );
+
+    //change hp according to scale
+    if(bSetHp)
+    {
+	    int NewHpPercent = CurScale * 100 / 1000;
+    	if( NewHpPercent > 0 )
+        	Action( unit, ACT_SET_HP, 0, NewHpPercent );
+	    //LogToConsole( "srs - " +itoa( NewHpPercent ) );
+	}
+
+    //set new max speed
+    if(CurScale < 1000 && MinScale != -1)
+    {
+        //для самых маленьких монстров добавляем MONST_SPEED_UP% - в промежутке - интерполируем.
+        int AddPercent = (1000 - CurScale) * MONST_SPEED_UP / (1000 - MinScale);
+        //
+        int CurSpeed = GetVidData( GetVid(unit), VID_SPEED );
+        CurSpeed = CurSpeed + CurSpeed * AddPercent / 100;
+        Action( unit, ACT_SET_MAX_SPEED, CurSpeed );
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+CreateEffectLink( int iUnit, int iVid, int iZ )
+{
+	return CreateSprite( iVid, GetX(iUnit), GetY(iUnit), GetZ(iUnit) + iZ, GetDirection(iUnit), iUnit );
+}
+
+
+//------------------------------------------------------------------------------------------
+DeleteEffectLink( int iUnit, int iVid )
+{
+	int link;
+	for( link = Action( iUnit, ACT_GET_LINK ); link; link = Action( link, ACT_GET_LINK ) )
+	{
+		if( GetVid( link ) == iVid )
+		{
+			Destroy( link );
+			break;
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+//есть ли у юнита link c vid'ом iVid
+HaveLink(int iUnit, int iVid)
+{
+	int link;
+	for( link = Action( iUnit, ACT_GET_LINK ); link; link = Action( link, ACT_GET_LINK ) )
+	{
+		if( GetVid( link ) == iVid )
+			return true;
+	}
+	return false;
+}
+
+
+//------------------------------------------------------------------------------------------
+Hypnotize(int unit, int LifeTime = 0 )
+{
+	Action( unit, ACT_SET_ARMY, 4 );
+	Action( unit, ACT_SET_COMMAND, COM_NONE, 0 );
+	Action( unit, ACT_FOLLOW );
+	int link = CreateEffectLink( unit, 1353, 0 );
+	if( link && LifeTime )
+		Action(link,ACT_SET_DEATH_TIMER,LifeTime);
+}
+
+
+//------------------------------------------------------------------------------------------
+DeHypnotize(int unit)
+{
+	if( unit && Action(unit, ACT_GET_ARMY) == 4 )
+	{
+		Action( unit, ACT_SET_ARMY, 1 );
+		Action( unit, ACT_SET_COMMAND, COM_NONE, 0 );
+		//DeleteEffectLink( unit, 1353 );			- сама умрет
+		//CreateSprite( 1390, GetX(unit), GetY(unit), GetZ(unit) );
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+//показать паузную менюшку в survive
+ShowSGTMen()
+{
+	bCheatSGTShow = true;
+}
+
+
+//------------------------------------------------------------------------------------------
+StrStr( string str1, string str2 )
+{
+    int len1 = strlen( str1 );
+    int len2 = strlen( str2 );
+    if( len2 > len1 )
+        return false;
+    //
+    int i;
+    len1--;
+    for( i = len2 - 1; i >= 0; i-- )
+    {
+        if( charat( str1, len1 ) != charat( str2, i ) )
+            return false;
+        len1--;
+    }
+
+    return true;
+}
+
+
+//------------------------------------------------------------------------------------------
+SaveOptToDisk()
+{
+	SendCommand(EXT_SaveOptToFile);
+}
+
+
+//------------------------------------------------------------------------------------------
+SetLevelNumber( int iLevNum, int iSurvLevNum )
+{
+    giCurLevCmpgn = iLevNum;
+   	SetValI("giCurLevCmpgn", giCurLevCmpgn);
+   	//
+    giCurLevSurv = iSurvLevNum;
+   	SetValI("giCurLevSurv", itoa(giCurLevSurv) );
+	//
+   	LogToConsole("SetLevelNumber(). giCurLevCmpgn = " + itoa(giCurLevCmpgn) + ". giCurLevSurv = " + itoa(giCurLevSurv) +
+   													", -" + GetCurPlayerNameDbg() );
+    SaveOptToDisk();
+}
+
+
+//------------------------------------------------------------------------------------------
+IncLevelNumber(bool bSurvive)
+{
+	if(!bSurvive)
+	    SetLevelNumber( giCurLevCmpgn + 1, -1 );
+	else
+		SetLevelNumber( -1, giCurLevSurv + 1 );
+}
+
+
+//------------------------------------------------------------------------------------------
+GetCurSurvMode()
+{
+	return ( giCurLevSurv >= 0 && giCurLevSurv < MAX_SURV_LEVEL );
+}
+
+
+//------------------------------------------------------------------------------------------
+GetSurvObj(int iSurvLevNum)
+{
+	if(iSurvLevNum < 0)
+		return false;
+	return SurvLevelName[ 3 * iSurvLevNum + 1 ];
+}
+
+
+//------------------------------------------------------------------------------------------
+GetSurvStandFirm(int iSurvLevNum)
+{
+	if(iSurvLevNum < 0)
+		return false;
+	//
+	string s = SurvLevelName[ 3 * iSurvLevNum + 2 ];
+	if( s == STANDFIRM)
+		return true;
+	else
+		return false;
+}
+
+
+//------------------------------------------------------------------------------------------
+GetLevelName(int iNum, bool bSurvive)
+{
+	string ret;
+	if( !bSurvive )
+	{
+	    if( iNum >= MAX_LEVEL || iNum < 0 )
+    	    ret = "";
+	    else
+    	    ret = LevelNames[ iNum ];
+	}
+	else
+	{
+	    if( iNum >= MAX_SURV_LEVEL || iNum < 0 )
+    	    ret = "";
+	    else
+    	    ret = SurvLevelName[ 3 * iNum ];
+	}
+	//
+	return ToLower( ret );
+}
+
+
+//------------------------------------------------------------------------------------------
+FoundCurLevelNumber(bool bSurvive)
+{
+	int iMaxLevel = MAX_LEVEL;
+	if(bSurvive)
+		iMaxLevel = MAX_SURV_LEVEL;
+	//
+	//а не надо - делается в начале SetMapTypeEx
+	//SaveUserName();	//чтобы в реестр прописать текущего героя и установить дефоллтовые значения
+	//
+    int NewLevNum = giCurLevCmpgn;
+    if(bSurvive)
+    	NewLevNum = giCurLevSurv;
+    //
+    bool bCorrect = false;
+    string sCurMapName = ToLower( GetMapName() );
+    //
+    if( NewLevNum >= iMaxLevel )
+        NewLevNum = iMaxLevel - 1;
+
+    //check, if level number is correct
+    if(NewLevNum < iMaxLevel && GetLevelName(NewLevNum, bSurvive) == sCurMapName)
+    {
+        bCorrect = true;
+	}
+    else
+    {
+        //try to find correct level number
+        int i;
+        for( i = 0; i < iMaxLevel; i++ )
+        {
+            string LevName = GetLevelName( i, bSurvive );
+            if( LevName == sCurMapName || StrStr( sCurMapName, LevName ) )
+            {
+                NewLevNum = i;
+                bCorrect = true;
+                break;
+            }
+        }
+    }
+
+	//
+    if(bSurvive)
+    {
+    	giCurLevCmpgn = -1;
+    	giCurLevSurv = NewLevNum;
+    	if( !bCorrect )
+    		giCurLevSurv = -1;
+	}
+	else
+	{
+		giCurLevSurv = -1;
+    	giCurLevCmpgn = NewLevNum;
+    	if( !bCorrect )
+    		giCurLevCmpgn = -1;
+	}
+
+	//для демо-версии
+    if(Z_DEMO_VER)
+    {
+    	if(giCurLevCmpgn > Z_DEMO_MAXLEV)
+    	{
+	   		Log2("Demoversion giCurLevCmpgn correction. " + itoa(giCurLevCmpgn) + " -> " + itoa(Z_DEMO_MAXLEV) );
+   			giCurLevCmpgn = Z_DEMO_MAXLEV;
+		}
+	#ifndef NET_GAME_RUN
+		#ifndef Z_GUN_STAND
+	    	if(giCurLevSurv > Z_DEMO_LEV_CNT_CAREER && !GetSurvStandFirm(giCurLevSurv))
+    		{
+	   			Log2("Demoversion giCurLevSurv correction. " + itoa(giCurLevSurv) + " -> " + itoa(Z_DEMO_LEV_CNT_CAREER) );
+				giCurLevSurv = Z_DEMO_LEV_CNT_CAREER;
+			}
+		#endif
+	#else
+    	if(giCurLevSurv > Z_DEMO_LEV_CNT_CAREER_NET)
+    	{
+	   		Log2("Demoversion giCurLevSurv net correction. " + itoa(giCurLevSurv) + " -> " + itoa(Z_DEMO_LEV_CNT_CAREER_NET) );
+   			giCurLevSurv = Z_DEMO_LEV_CNT_CAREER_NET;
+		}
+	#endif
+	}
+
+    //save to registry
+    SetLevelNumber( giCurLevCmpgn, giCurLevSurv );
+    //это нужно для магазина - отображать не все предметы
+    //if(!bSurvive)		/*всё-равно в survive магазина нет - то есть чит так и так*/
+    {
+    	if( Z_DEBUG && giCurLevCmpgn == -1 || bSurvive )
+    		SendCommand( EXT_SETSHOPLEVELNUM, MAX_LEVEL );
+		else
+		{
+			int ShopLevNum = giCurLevCmpgn;
+			//
+			if(Z_DEMO_VER)					//zmNEW2006Apr20
+			{
+				if(giCurLevCmpgn == 0)
+					ShopLevNum = Z_FIRST_LEVEL_NUM;
+				if(giCurLevCmpgn > 0)
+					ShopLevNum += 2;
+			}
+			//
+			if(ShopLevNum >= 0 && ShopLevNum <= MAX_LEVEL)
+				ShopLevNum = ShopLevNums[ShopLevNum];
+		    SendCommand(EXT_SETSHOPLEVELNUM, ShopLevNum);
+		}
+	}
+	//
+    int MaxLevNum = SendCommand(EXT_GetMaxLevNum, SendCommand(EXT_GetCurProf), bSurvive);
+	bLevWasRestarted = (bCorrect && !bSurvive && NewLevNum < MaxLevNum);
+	//
+	Log2(sCurMapName +": FoundCurLevelNumber(). giCurLevCmpgn = "+itoa(giCurLevCmpgn)+". giCurLevSurv = "+itoa(giCurLevSurv));
+	//
+	iff(1)
+	{
+		giCurLevCmpgnReal = giCurLevCmpgn;
+		giCurLevSurvReal = giCurLevSurv;
+		Log2("giCurLevCmpgnReal = " + itoa(giCurLevCmpgnReal) + ". giCurLevSurvReal = " + itoa(giCurLevSurvReal));
+	   	//
+	   	CurLevelMoney = 0;
+   		if(giCurLevCmpgnReal >= 0 && giCurLevCmpgnReal < MAX_LEVEL)
+   			CurLevelMoney = SendCommand( EXT_LEVELMONEY, giCurLevCmpgnReal );
+	   	//
+	   	Log2("CurLevelMoney = " + itoa(CurLevelMoney));
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+ControlLives(int spr)
+{
+	if(!spr)
+		return;
+	//
+	int dir5 = SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO_LIVES ) - 1;
+	if(dir5 < 0)
+		dir5 = 0;
+	dir5 = SendCommand( EXT_GETABSDIR, GetVid(spr), dir5 );
+	Action( spr, ACT_CHANGE_DIRECTION, dir5 );
+	//
+	if(dir5 == 0 && (giCurLevSurv == SURV_LEV_STANDFIRM || giCurLevSurv == SURV_LEV_GUNSTAND))
+		Destroy(spr);
+#ifdef NET_GAME_RUN
+	if(spr)
+		Destroy(spr);
+#endif
+}
+
+
+//------------------------------------------------------------------------------------------
+//*zm iType - тип dlg, для старых не буду делать, для новых удобнее будет
+ShowMessageDlg(int iType, string sIniStr, string sIniStr2 = "", string sIniStr3 = "")
+{
+	giMsgDlgType = iType;
+	//
+	if(gbMsgDlg)
+		Log2("!error. gbMsgDlg");
+	//
+	bool bFailMsg = (sIniStr2 != "") && (iType != MD_RESTART) && (iType != MD_NEWGAME);
+	//
+	gbMsgDlg = true;
+	MenuLoad("maps\\confirm.men");
+	int spr = MenuFindNamed("CONFIRM_TEXT");
+	if(spr )
+	{
+		string text = GetString( "menu", sIniStr );
+		if(bFailMsg)
+			text = "<Font=03/>" + text;
+		Action(spr,ACT_SET_TEXT,&text);
+	}
+	spr = MenuFindNamed("CONFIRM_TEXT2");
+	if(spr)
+	{
+		if(sIniStr2 != "")
+		{
+			string text = GetString( "menu", sIniStr2 );
+			Action(spr,ACT_SET_TEXT,&text);
+			if(iType != MD_RESTART && iType != MD_NEWGAME)
+				Action(spr, ACT_SET_GAMMA, GammaEncodeToDword( 255, 0, 0 ));
+		}
+		else
+			Destroy(spr);
+	}
+	spr = MenuFindNamed("CONFIRM_TEXT3");
+	if(spr)
+	{
+		if(sIniStr3 != "")
+		{
+			string text;
+			if(iType == MD_NEWGAME)
+				text = "<Font=08/>"+"<Color="+itoa(255 << 16)+">";
+			else
+				text = "<Font=04/>";
+			text = text + GetString( "menu", sIniStr3 );
+			Action(spr,ACT_SET_TEXT,&text);
+		}
+		else
+			Destroy(spr);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+//возвращает нажатую реакцию - 0 - no, 1 - yes
+MessageDlgTact()
+{
+	if(!gbMsgDlg)
+		Log2("!error. MessageDlgTact()");
+	int ret = 0;
+	bool bHide = false;
+	//
+	int btn = MenuLClick();
+	if( btn == MenuFindNamed( "CONFIRM_YES" ) )
+	{
+		ret = 1;
+		bHide = true;
+	}
+	else
+	if( /*GetKey() == VK_ESCAPE || */btn == MenuFindNamed( "CONFIRM_NO" ) )
+	{
+		ret = 0;
+		bHide = true;
+	}
+	//
+	if(bHide)
+	{
+		//*wit2006Mar01. в этом случае меню убьется само позже, если убить тут то будет видно моргание перед последующим затенением
+		//*zm2006Mar02 - без "ret == 0" не работало при нажатии на "CONFIRM_NO"
+        if( /*MenuStateMM != MENU_MAIN || */ret == 0)
+			MenuRelease("maps\\confirm.men");
+		gbMsgDlg = false;
+		//
+		if(giMsgDlgType == MD_RESTART)
+		{
+			if(ret)
+				RestartLevel();
+		}
+		if(giMsgDlgType == MD_MAINMENU)
+		{
+			if(ret)
+				GoToMainMenu();
+		}
+		if(giMsgDlgType == MD_CLEARHALL)
+		{
+			if(ret)
+			{
+				ClearCurHall();
+				MenuRelease("maps\\confirm.men");
+			}
+		}
+		//
+		giMsgDlgType = 0;
+	}
+	//
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+CtrlStatusMsg()
+{
+	//показывае сообщение, когда надо
+	int msgtype;
+	if( msgtype = SendCommandA( -1, EXT_GETMESSAGEDIRTY ) )
+	{
+		if(!MessageSprite)
+		{
+			if(giMapType == MAP_TYPE_LEVELSHOP || giMapType == MAP_TYPE_SHOP)
+				MessageSprite = CreateText( 4, ScreenX() / 2, ScreenY() - 30 + 4000, 4000, "", BEH_CENTER );
+			else
+			if(giMapType == MAP_TYPE_LEVEL)
+				MessageSprite = CreateText( 5, ScreenX() / 2, ScreenY() - /*75*/110 + 4000, 4000, "", BEH_CENTER );
+			else
+				MessageSprite = 0;
+		}
+		//
+		if(MessageSprite)
+		{
+			string buf;
+			//
+			//не показваем, если уже хоть раз заходили в логи
+			bool bDontShow = (msgtype == MES_LOGADD && GetValI("bLogShowed", false));
+			//не показваем, если радио диалог
+			if(!bDontShow)
+				bDontShow = gbRadioDlg;
+			//не показваем про логи, если не первый уровень
+			if(!bDontShow && msgtype == MES_LOGADD)
+				bDontShow = (giCurLevCmpgnReal != 1);
+			//
+			if(bDontShow)
+				buf = "";
+			else
+			{
+				buf = SendCommandA( -1, EXT_GETMESSAGE );
+				Log2( buf );
+			}
+			Action( MessageSprite, ACT_SET_TEXT, &buf );
+			MessageTime = GetTime();
+		}
+	}
+	//
+//#ifndef DONT_TURN_FLASH
+	if(StateBar && Flagman(giCurArmy) && !IsCharacter(Flagman(giCurArmy)) && !VehMsgSpr
+			&& giStatShownType == STT_NONE && !g_bDontShowVehMsgSpr && g_bCanEscapeFromCar)
+	{
+		string HotKeyStr = SendCommand( EXT_GETHOTKEY, IA_CAR_ESCAPE, 0 );
+		if( HotKeyStr == "" ) HotKeyStr = SendCommand( EXT_GETHOTKEY, IA_CAR_ESCAPE, 1 );
+		if( HotKeyStr == "" ) HotKeyStr = SendCommand( EXT_GETHOTKEY, IA_CAR_ESCAPE, 2 );
+		//
+		VehMsgSpr = CreateText( 8, ScreenX() / 2, ScreenY() - 50 + 4000, 4000, "", BEH_CENTER );
+		string buf = "\"" + HotKeyStr + "\" " + GetString( "menu", "ExitVeh" );
+		Action( VehMsgSpr, ACT_SET_TEXT, &buf );
+	}
+//#endif
+	//
+	if(VehMsgSpr)
+	{
+		if(giStatShownType != STT_NONE || !Flagman(giCurArmy) || IsCharacter(Flagman(giCurArmy))
+		|| g_bDontShowVehMsgSpr || !g_bCanEscapeFromCar)
+		{
+			Destroy(VehMsgSpr);
+		}
+	}
+
+	//удаляем когда время вышло
+	if( MessageSprite && MessageTime && GetTime() - MessageTime > 5000 )
+	{
+		MessageTime = 0;
+		string buf = "";
+		Destroy(MessageSprite);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+GetCurUserName()
+{
+	int CurProfile = SendCommand(EXT_GetCurProf);
+	string buf;
+	if(CurProfile != -1)
+		buf = Call_i(EXT_GetUserName, CurProfile);
+	return buf;
+}
+
+
+//------------------------------------------------------------------------------------------
+ChangePlName()
+{
+	int spr = MenuFindNamed( "M_PLAYER" );
+	if(spr)
+	{
+		string buf = GetCurUserName();
+		Action(spr,ACT_SET_TEXT,&buf);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+static string sNextMapName = "";
+GoFromMapWithFade(string sNextMap)
+{
+	sNextMapName = sNextMap;
+	Effect( EFF_FADE, 0, 0, FADE_GAME_TIME );
+}
+
+
+//------------------------------------------------------------------------------------------
+ControlGoFromMapWithFade()
+{
+	bool ret = false;
+	if( sNextMapName != "" )
+		ret = true;
+	//
+	if(ret && GetEffectState(EFF_FADE) > 45)
+	{
+		MenuRelease();//zmnew 2005Apr28 - wit said do this to delete "loading" sprite
+		Load( sNextMapName );
+		sNextMapName = "";
+	}
+	//
+	return ret;
+}
+
+
+//-----------------------------------------------------------------
+CountAlpha( int Alpha1, int Alpha2, int time )
+{
+	return Alpha1 + time * ( Alpha2 - Alpha1 ) / 255;
+}
+
+
+
+//-----------------------------------------------------------------
+GetTimeStr(int time)
+{
+    int Secs = time / 1000;
+    int Mins = Secs / 60;
+    int Hours = Mins / 60;
+	string str = Printf( "%02d", Hours ) + ":" +
+					Printf( "%02d", Mins % 60 ) + ":" +
+					Printf( "%02d", Secs % 60 );
+	return str;
+}
+
+
+//---------------------------------------------------------------------------------
+#define MAX_DET_RNG		10000
+//---------------------------------------------------------------------------------
+//initialize survive-game parameters
+InitSurviveGame()
+{
+	int i;
+	//
+	bool bCurVerSurv = true;
+	for( i = 0; i < sizeof(MonstersVid)/4; i++ )
+	{
+		int val = GetVidData(MonstersVid[i], VID_DETECTRANGE);
+		if(val != 0 && val < MAX_DET_RNG)
+		{
+			bCurVerSurv = false;
+			break;
+		}
+	}
+	//
+	Log2("bCurVerSurv = " + itoa(bCurVerSurv) + ". NewVerSurv = " + itoa(g_iSurviveMode));
+	//
+	for( i = 0; i < sizeof(MonstersVid)/4; i++ )
+	{
+		int val = GetVidData(MonstersVid[i], VID_DETECTRANGE);
+		int NewVal = 0;
+        //set infinite detect range for all monster's
+        if(g_iSurviveMode && !bCurVerSurv && val <= MAX_DET_RNG)
+        	NewVal = val * MAX_DET_RNG;
+		else
+        if(!g_iSurviveMode && bCurVerSurv && val >= MAX_DET_RNG)
+			NewVal = val / MAX_DET_RNG;
+		//
+		if(NewVal != 0)
+		{
+			SetVidData(MonstersVid[i], VID_DETECTRANGE, NewVal);
+			Log2("vid " + itoa(MonstersVid[i]) + ". VID_DETECTRANGE = " + itoa(NewVal) + ". OldVal = " + itoa(val));
+		}
+	}
+//
+#ifdef Z_GUN_STAND
+	InitNewSurvive();
+#endif
+}
+
+
+//---------------------------------------------------------------------------------
+SurviveLastLevel(int iLevNum)
+{
+	bool ret = (iLevNum == SURV_CAMPAIGN_LEV_NUM-1 || iLevNum == SURV_LEV_STANDFIRM ||
+				iLevNum == SURV_CAMPAIGN_LEV_NUM_NET || iLevNum == SURV_LEV_STANDFIRM_NET
+				|| iLevNum == SURV_LEV_GUNSTAND );
+	//
+	if(!ret && Z_DEMO_VER && iLevNum == Z_DEMO_LEV_CNT_CAREER_NET)
+		ret = true;
+	//
+	return ret;
+}
+
+
+static bool bMapWin = false;
+//---------------------------------------------------------------------------------
+IsSurvWin()
+{
+	return bMapWin;
+}
+
+
+//---------------------------------------------------------------------------------
+GetSprByVid(int iVid)
+{
+	return FindNearestSprite(GETSPRITE_VID(iVid), 0, 0, 100000);
+}
+

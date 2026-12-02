@@ -1,0 +1,43 @@
+#define LEVELZ_02_SCRIPTS	aaa
+//----------------------------------------------------------------------------
+//  @brief
+//  @ingroup
+   
+//  (C) 2008    Sigma-Team
+//-----------------------------------------------------------------------------
+
+//Action11 = 1 - ...
+
+int g_spr01 = 0;	//...
+
+
+//------------------------------------------------------------------------------------------
+LevelTact()
+{
+	//iff(Action11 == 1)
+	//	ForceQuestText = SendCommand(EXT_GETQUESTNAME, 1, 1, 1);
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadLevelScripts()
+{
+	int spr, spr01;
+	//стираем ненужные
+	spr = GetSpriteByNameDelName("Obj005");
+	//
+	//
+	spr01 = GetSpriteByNameDelName("Obj001"); if(!spr01) Log2("!!!screrror 01");//..
+	//
+	spr = spr01;
+	if(spr)
+	{
+		//Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		//AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 40);
+		//AddCommand(spr, ACT_SCRIPT_VAR, 11, 2);
+		//AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 11, 4);
+		//AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 9, 2);
+	}
+}
+

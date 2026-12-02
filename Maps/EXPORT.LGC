@@ -1,0 +1,909 @@
+//функции возвращающие уникальный номер объекта ------------------------------------------------------------
+extern CreateSprite(int nvid,int x,int y,int z,int dir=0,int parent=0) 65;//создает спрайт
+extern Flagman(int army)                          66;//управляемый в данный момент юнит
+//extern GetObject(int nvid,int x,int y)          67;//объект с nvid в x,y
+extern FirstUnit(int typeunit,int army=-1)        68;//первый юнит данного типа и армии, если армия -1 то любой армии
+extern NextUnit()                                 69;//следующий юнит
+extern GetSprite(int type,int x,int y,int prev=0) 70;//найти спрайт пересекающий координаты x,y, с type (см. #define GETSPRITE_XXX), расположенный дальше чем prev от x,y
+extern GetSpriteScr(int type,int scr_x,int scr_y) 71;//найти спрайт пересекающий экранные координаты scr_x,scr_y, с type (см. #define GETSPRITE_XXX)
+       //найти ближайший спрайт на расстоянии не дальше radius, с type (см. #define GETSPRITE_XXX), расположенный дальше чем prev от x,y
+extern FindNearestSprite(int type,int x,int y,int radius,int prev=0) 72;
+       //найти ближайший спрайт на расстоянии не дальше radius от экранных координат, с type (см. #define GETSPRITE_XXX)
+//extern FindNearestSpriteScr(int type,int scr_x,int scr_y,int radius) 73;
+extern FirstInBox(int left,int top,int right,int bottom) 74;//перебор объектов с P_Map(P_Hash) в прямоугольнике, (координаты не экранные)
+extern NextInBox()                                75;
+extern FirstSprite()                              76;//полный перебор всех спрайтов в игре ОЧЕНЬ МЕДЛЕННО т.к. МНОГО спрайтов
+extern NextSprite()                               77;
+
+//функции свойств юнитов -----------------------------------------------------------------------------------
+extern Action(int unit,int act,int var1=0,int var2=0,int var3=0) 80;
+extern SizeTo(int unit,int x,int y)               81;//расстояние от юнита до точки
+extern AddCommand(int unit,int act,int var1=0,int var2=0,int var3=0) 82;
+extern GetVid(int unit)                           83;//unit - уникальный номер объекта, возвращает nvid
+extern Destroy(int unit)                          84;//уничтожить unit
+extern GetX(int unit)                             85;//возвращает x координату
+extern GetY(int unit)                             86;//возвращает y координату
+extern GetZ(int unit)                             87;//возвращает z координату
+extern GetDirection(int unit)                     88;//возвращает направление
+extern GetAnimation(int unit)                     89;//возвращает номер проигрываемой анимации
+extern DirectionTo(int unit,int x,int y)          90;//возвращает направление с unit на x,y
+       //заменены на act_getcommands, act_setcommands
+extern GetCommands(int unit)                      91;//возвращает строку команд машины
+extern SetCommands(int unit,string com)           92;//устанавливает новые команды из строки комманд
+
+//функции работы с меню ------------------------------------------------------------------------------------
+extern MenuSpriteUnderCursor()                     99;// возвращает спрайт под курсором
+extern MenuFind(int nvid, int ndir = 999999, int scr_x = 0, int scr_y = 0) 100;//вернуть элемент меню с nvid,ndir, ближайший к экранной точке (scr_x, scr_y), если ndir==999999 то с любым ndir
+extern MenuLoad(string filename, int opt = 0)     101;// загрузить меню из файла, opt см. MENULOAD_XXX
+extern MenuRelease(string filename="", int opt= 0)102;// удалить все меню что были в файле filename, если filename=="" то удалить вообще все меню, opt см. MENULOAD_XXX
+extern MenuNVidUnderCursor()                      103;// возвращает nvid спрайта под курсором
+extern MenuNDirUnderCursor()                      104;// возвращает ndirect спрайта под курсором
+extern MenuAction(int nvid,int ndir,int action,int var1=0,int var2=0,int var3=0)  105;// Action для всех меню с nvid,ndir, если ndir==999999 для любых ndir, если ndir > 999000, то с абсолютным direction == ndir - 999000
+extern MenuCreate(int nvid,int ndir,int x,int y,int z) 106;// возвращает уникальный номер созданного объекта
+extern MenuLClick()                               107;// возвращает ссылку на менюшку над которой была нажата левая кнопка мыши, если кнопка не нажималась возвращает 0
+extern MenuRClick()                               108;// возвращает ссылку на менюшку над которой была нажата проавая кнопка мыши, если кнопка не нажималась возвращает 0
+extern MenuFindNamed(string name)                 109;// возвращает ссылку на менюшку с именем name
+
+//управляющие функции --------------------------------------------------------------------------------------
+extern Load(string filename)                      110;//load map
+extern Save(string filename)                      111;//save map
+extern SaveDemo(string filename)                  112;//записать следующий загруженный файл в demo filename
+extern Exit(string next_program="")               113;//выйти в Windows, next_program программа, которую нужно стартовать после завершения данной
+extern Exec(string command, string param = "", string path = "") 114;//запустить исполняемый файл в Windows, path - default directory, param - строка параметров
+//extern GetKey(int n_player = -1)                  115;//возвращает код нажатой клавиши, спец коды см. #define VK_XXX, для игрока n_player (по умолчанию для игрока на данной машине)
+     // если flag!=0 то игра становится на паузу, flag==0 снимается с паузы, то время что игра была на паузе
+     // в GetTime() не учитывается и при снятии с паузы оно установится на значкение бывшее в момент постановки на паузу
+extern Pause(int flag)                            116;
+extern MessageText(string text,int x,int y)       117;//сообщение в окне сообщений на opt_statebar
+extern GetInputState(int n_player = -1)           118;//удалить??, см #define INPUT_XXX, для игрока n_player (по умолчанию для игрока на данной машине)
+extern SetPosition(int x,int y)                   119;//установить место наблюдения на карте
+extern SetScrollType(int type, int x0 = -1000, int y0 = -1000, int x1 = -1000, int y1 = -1000) 120;//see #define SCROLL_XXX
+extern GetScrollType()                            121;//see #define SCROLL_XXX
+extern SetScrollBox(int x0, int y0, int x1, int y1) 122;// установка границ скроллирования окна отображения
+extern SetStateBar(int flag)                      123;//вкл. выкл. statebar
+extern GetPreviousMapName()                       124;//вернуть имя карты исполняемой перед этой. Если "" то запущено впервые
+extern GetASProtectUserName()                     125;//возвращает имя пользователя данное ASProtect-ом
+extern GetMapName()                               126;//вернуть имя текущей карты
+extern SetLocale(string code_page)                127;//установить клавиатурную раскладку code_page "409" -USEnglish,"419"-Russian
+extern SetInputType(int type)                     128;// см. #define INPUT_TYPE_XXX
+extern IsPaused()                                 129;// если игра на паузе, см. Pause(flag)
+
+//управляющие функции для мышки-----------------------------------------------------------------------------
+extern GetInputAction(int ia, int n_player = -1)  130;// см. #define FS_IA_XXX, по умолчанию для игрока на данном компьютере, не удаленного в сети
+extern SetInputActionMode(int ia, int num)        131;
+extern SetCursor(int type)                        132;//см. #define CURSOR_XXX
+extern RemoveInputAction(int ia, int n_player = -1) 133;// см. #define FS_IA_XXX, по умолчанию для игрока на данном компьютере, не удаленного в сети
+extern SetCursorPosition(int scr_x,int scr_y)     134;//переместить курсор мышки в новое место (в экранных координатах)
+extern SaveInput(string filename)                 135;
+extern LoadInput(string filename)                 136;
+
+//функции звуко-, видео- эффектов --------------------------------------------------------------------------
+extern SetSpeechVolume(int volume)                139;//volume=0-100
+extern SetSoundVolume(int volume)                 140;//volume=0-100
+extern SetMusicVolume(int volume)                 141;//volume=0-100
+extern PlaySFX(int nsfx)                          142;//проиграть звук nsfx
+extern StopSFX(int nsfx)                          143;//if nsfx==-1 then stop all sfx
+extern StopMusic(int fade_time = 0)               144;//прекратить проигрывание музыки
+extern PlaySFXFromCoor(int nsfx,int x,int y)      145;//проигрывать nsfx в координатах x,y (не экранных)
+extern PlayMusicFile(string file,int loop=1, int change_time = 1500) 146;//проигрывается файл, если loop!=0 то зацикленный, change_time время затухания предыдущего файла
+extern Effect(int effect,int var1,int var2=0,int duration=-1) 147;//см. EFF_XXX, duration - длительность эффекта в ms
+extern SetEnvironment(int env)                    148;//см. #define ENV_XXX
+extern SetGraphDetail(int detail)                 149;//возвращает 0 если успешно, detail см. #define GRAPHDETAIL_XXX
+extern SetGamma(int gammaindex)                   150;//устанавливает игровую палитру (см. mapedit.exe)
+extern SetWind(int wind,int direct)               151;//устанавливает силу (в пикселях в секунду), и направление ветра
+extern PlayMovie(string filename)                 152;//начать проигрывание видео
+extern IsPlayMovie()                              153;//return 1, если проигрывается видео
+extern StopMovie()                                154;//прекратить проигрывание видео
+extern IsPlayMusic()                              155;//возвращает не 0 если файл музыки еще проигрывается
+extern CountGamma(int g1, int g2, int time)       156;//посчитать гамму. time=0..255
+extern GetGamma()                                 157;
+extern GetEffectState(int eff)                    158;//см. EFF_XXX возвращает процент исплонения эффекта 0-100, -1 если эффект в данный момент не выполняется
+extern ScreenX()                                  159;// Размер экрана по x
+extern ScreenY()                                  160;// Размер экрана по y
+extern SetGraphScreen(int size_x, int size_y)     161;// установить новое разрешение экрана
+extern GetGraphDetail()                           162;
+extern PlaySpeech(string file)                    163;// проигрывается файл с речью
+extern StopSpeech()                               164;// прекратить проигрывание речи
+extern GetGraphScreenAvailable(int size_x, int size_y) 165;// проверяет доступно ли данное разрешение
+
+//прочие функции -------------------------------------------------------------------------------------------
+extern Log(string str)                            171;//пишет строку str в error.log файл
+extern Random_(int max)                           172;//random 0-max
+extern ChangeZUnit(int vid,int z)                 173;//сменить z координату для всех объектов vid
+extern GetTime()                                  174;//возвращает текущее время в 1/1000 секундах
+extern GetGroundZ(int x,int y)                    175;//вернуть Z координату земли в данной точке (координаты не экранные)
+extern CanPlace(int vid,int x,int y,int z)        176;//можно ли поместить данный unit в данные координаты, возвращает мешающий unit
+extern GetVidData(int nvid,int type)              177;//вернуть параметр из вида,см.VID_XXX
+extern SetVidData(int nvid,int type,int var)      178;//изменить параметр внутри вида,см.VID_XXX, см. NVID_XXX
+extern Sin(int angle)                             179;//sin(angle)*1024, angle - 0-256
+extern Cos(int angle)                             180;//cos(angle)*1024, angle - 0-256
+extern MapSizeX()                                 181;//размер карты
+extern MapSizeY()                                 182;//размер карты
+extern Genocide(int nvid)                         183;//уничтожить все объекты nvid на карте
+extern ReplaceUnit(int nvid1,int nvid2)           184;//заменить все объекты nvid1 на карте объектами nvid2
+extern ReloadVid()                                185;//перегружает все vid параметры, кроме когда либо скопированных
+extern ToScreenX(int x)                           186;//конвертирование координаты x в экранную x
+extern ToScreenY(int y,int z=0)                   187;//конвертирование координат y,z в экранную y
+extern LogToConsole(string str)                   188;//пишет строку str в zLogConsole
+extern Random2(int max)                           189;//random 0-max, эта функция ипользует основание отличное от того что использует функция Random()
+extern IsLineUnderGround(int x0, int y0, int z0, int x1, int y1, int z1) 190;// возвращает 0 если линия всегда над землей в любой своей точке, иначе возвращает расстояние от v1 до точки пересечения
+extern GetDateTimeString()                        191;// текущую дату и время в формате %Y-%m-%d %H:%M:%S
+
+//работа с save,load                             
+extern FWrite(int file,string variable)           200;//добавить в файл file переменную variable
+extern FRead(int file)                            201;//восстановить из файла file переменную
+extern FOpen(string filename)                     202;//открыть файл возвращает уникальный номер файла
+extern FClose(int file)                           203;//закрыть файл
+extern FCreate(string filename)                   204;//создать файл, возвращает уникальный номер файла
+extern FEof(int file)                             205;//возвращает не 0 если конец файла
+//extern GetReg(string path,string name,string def_value)206;//возвращает строку из реестра
+//extern SetReg(string path,string name,string value)    207;//устанавливает строку в реестре
+//extern DelReg(string path,string name)                 208;//удаляет строку в реестре
+//extern GetDefaultRegPath()                             209;//возвращает путь в реестре из game.cfg RegPath
+extern FirstFile(string mask_file)                210;// ищет первый файл по маске
+extern NextFile()                                 211;// ищет следующий файл
+extern SaveFolder()                               212;// возвращает строку папки для сэйвов
+
+//функции работы с строками --------------------------------------------------------------------------------
+extern charat(string str, int index)              215;//взять символ //удалить??когда??доделаю??[]
+extern itoa(int val)                              216;//преобразовать int в string
+extern Printf(string format,int int_or_string)    217;//аналог sprintf, но с одним параметром
+extern strlen(string str)                         218;//возвращает длину строки в символах
+extern ToLower(string str)                        219;//возвращает строку переведенную в маленькие символы
+extern ToUpper(string str)                        220;//возвращает строку переведенную в большие символы
+extern ToBase64(string str,int add_code=0)        221;//возвращает строку кодированнуюует строку в base64 формат, перед колированием к каждому символу прибавляется add_code
+extern IsAlpha(int c)                             222;//возвращает не 0 если c - алфавитный символ
+extern GetString(string section,string keyword)   223;//берет из strings.ini[strings] строку с keyword
+extern Crc32(string data)                         224;//возвращает контрольную сумму для строки data
+extern StrBefore(string str, string before)       225;// возвращает все что идет в str перед before
+extern StrAfter(string str, string after)         226;// возвращает все что идет в str после after
+extern StrSubStr(string str, int beg, int end)    227;// выводит подстроку строки str с beg символа по end
+
+//функции работы с армиями ---------------------------------------------------------------------------------
+extern GetRelation(int army1,int army2)           230;//возвращает отношение армии army1 к army2, см. #define RELATION_XXX
+extern SetRelation(int army1,int army2,int relation) 231;//устанавливает отношение армии army1 к army2, см. #define RELATION_XXX
+extern GetMoney(int army)                         232;//сколько денег осталось у армии
+extern SetMoney(int army,int money)               233;//выставить армии army количество денег money
+extern SetFlagman(int narmy,int unit)             234;//Делает флагманом(управляемой игроком) спрайт unit для армии narmy
+extern SetPlayerControl(int narmy,int type)       235;//см. #define PLAYERCONTROL_XXX
+
+//функции работы по сети -----------------------------------------------------------------------------------
+extern NetProperty(int type, string name = "")     240;//возвращает  либо устанавливает параметры сетевой игры, см #define NET_???
+extern NetSend(int type, string data)              241;//передает по сети data с типом type(type 0 - 9)
+extern NetReceive(int type, int nplayer = -1)      242;//возвращает по сети data с типом type от игрока nplayer, если данные не пришли то возвращает ""
+
+//расширенная процедура предоставления возможности вызывать много других процедур
+//поскольку кончается место для новых процедур
+extern SendCommand( int _iCommand, int var1=0, int var2=0, int var3=0 ) 251;//см EXT_PROC_XXX
+
+//расширенная процедура предоставления возможности вызывать много других процедур
+extern SendCommandC( int _iCommand, string var1="" ) 252;//см EXT_PROC_XXX
+
+//установить координаты инвентаря <iNum> относительно центра экрана. см. INV_XXX
+extern SetInventoryCoord( int iNum, int DeltaX, int DeltaY )    253;
+
+//задать программе текущее значение типа карты <_MapType>. см. MAP_TYPE_XXX
+//<bSurviveMode> - режим игры (survive/campaign)
+//<sCampaignName> - объект для выбрасывания бонусов
+extern SetMapType( int _MapType, int bSurviveMode, string sCampaignName, int bDeathMatch )      254;
+
+//то же, что и SendCommand, но с указанием игрока, для кот. проводится действие
+//если nArmy == -1, то для текущего игрока
+//если nArmy == -2, то для всех игроков
+extern SendCommandA( int nArmy, int _iCommand, int var1=0, int var2=0, int var3=0 ) 255;
+
+#include "maps\iInputMapConst.h"
+
+// некоторые возвращаемые GetKey() значения
+// для гэймпадов и джойстиков
+/*#define VK_JOYBUTTON00    0xff00
+#define VK_JOYBUTTON01    0xff01
+#define VK_JOYBUTTON02    0xff02
+#define VK_JOYBUTTON03    0xff03
+#define VK_JOYBUTTON04    0xff04
+#define VK_JOYBUTTON05    0xff05
+#define VK_JOYBUTTON06    0xff06
+#define VK_JOYBUTTON07    0xff07
+#define VK_JOYBUTTON08    0xff08
+#define VK_JOYBUTTON09    0xff09
+#define VK_JOYBUTTON010   0xff10
+#define VK_JOYBUTTON011   0xff11
+#define VK_JOYBUTTON012   0xff12
+#define VK_JOYBUTTON013   0xff13
+#define VK_JOYBUTTON014   0xff14
+#define VK_JOYBUTTON015   0xff15
+// для мышки
+#define VK_MOUSEBUTTONL   0xfff1
+#define VK_MOUSEBUTTONR   0xfff2
+// для клавиатуры
+//#define VK_LBUTTON        0x01
+//#define VK_RBUTTON        0x02*/
+#define VK_CANCEL         0x03
+//#define VK_MBUTTON        0x04    /* NOT contiguous with L & RBUTTON */
+#define VK_BACK           0x08//00
+#define VK_TAB            0x09
+
+#define VK_CLEAR          0x0C
+#define VK_RETURN         0x0D
+
+#define VK_ESCAPE         0x1B
+
+#define VK_SPACE          0x20
+#define VK_PRIOR          0x2100
+#define VK_NEXT           0x2200
+#define VK_END            0x2300
+#define VK_HOME           0x2400
+#define VK_LEFT           0x2500
+#define VK_UP             0x2600
+#define VK_RIGHT          0x2700
+#define VK_DOWN           0x2800
+#define VK_SELECT         0x2900
+#define VK_PRINT          0x2A00
+#define VK_EXECUTE        0x2B00
+#define VK_SNAPSHOT       0x2C00
+#define VK_INSERT         0x2D00
+#define VK_DELETE         0x2E00
+#define VK_HELP           0x2F00
+#define VK_NUMPAD0        0x6000
+#define VK_NUMPAD1        0x6100
+#define VK_NUMPAD2        0x6200
+#define VK_NUMPAD3        0x6300
+#define VK_NUMPAD4        0x6400
+#define VK_NUMPAD5        0x6500
+#define VK_NUMPAD6        0x6600
+#define VK_NUMPAD7        0x6700
+#define VK_NUMPAD8        0x6800
+#define VK_NUMPAD9        0x6900
+#define VK_MULTIPLY       0x6A00
+#define VK_ADD            0x6B00
+#define VK_SEPARATOR      0x6C00
+#define VK_SUBTRACT       0x6D00
+#define VK_DECIMAL        0x6E00
+#define VK_DIVIDE         0x6F00
+#define VK_F1             0x7000
+#define VK_F2             0x7100
+#define VK_F3             0x7200
+#define VK_F4             0x7300
+#define VK_F5             0x7400
+#define VK_F6             0x7500
+#define VK_F7             0x7600
+#define VK_F8             0x7700
+#define VK_F9             0x7800
+#define VK_F10            0x7900
+#define VK_F11            0x7A00
+#define VK_F12            0x7B00
+#define VK_F13            0x7C00
+#define VK_F14            0x7D00
+#define VK_F15            0x7E00
+#define VK_F16            0x7F00
+#define VK_F17            0x8000
+#define VK_F18            0x8100
+#define VK_F19            0x8200
+#define VK_F20            0x8300
+#define VK_F21            0x8400
+#define VK_F22            0x8500
+#define VK_F23            0x8600
+#define VK_F24            0x8700
+
+#define VK_NUMLOCK        0x90
+#define VK_SCROLL         0x91
+
+// для MenuLoad()
+#define MENULOAD_SIDE_CONV  1 // при смене разрешений оставлять меню прижатыми к краям экрана
+
+// для SetGraphDetail()
+#define GRAPHDETAIL_LOW     3
+#define GRAPHDETAIL_MEDIUM  5
+#define GRAPHDETAIL_HIGHEST 9
+
+// для SetInputType()
+#define INPUT_TYPE_KEYB_AND_MOUSE   0
+#define INPUT_TYPE_KEYB_AND_GAMEPAD 1
+
+//Параметры для работы с отношениями армий GetRelation(),SetRelation()
+#define RELATION_NEUTRAL 0
+#define RELATION_ENEMY   1
+#define RELATION_FRIEND  2
+
+//Параметры для GetStatistics(), CalcStatistics()
+#define STAT_TRAIN                   1//количество составов общее
+#define STAT_MOBILE_TRAIN            2//количество составов с паровозами
+#define STAT_AVIA                    3//количество авиаюнитов
+#define STAT_SUPER_WEAPON            4//количество дальнобойного тяжелого оружия
+#define STAT_ANTI_AVIA               5//количество противовоздушных юнитов
+#define STAT_BATTLE_TRAIN            6//количество составов с паровозами, вооруженных, оснащенных
+#define STAT_AGRESSIVE_TRAIN         7//количество поездов, которые на данный момент имеют цель атаку
+#define STAT_VERYDANGER_TRAIN        8//количество ОЧЕНЬ опасных для противника составов (мера опасности только в тестировании подбирается)
+#define STAT_PATROL_TRAIN            9//количество патрулирующих составов
+#define STAT_PASSIVE_TRAIN          10//количество пассивных составов
+#define STAT_WORKING_DEPO           11//количество работающих депо
+#define STAT_FREE_DEPO              12//количество простаивающих депо
+#define STAT_ACTIVE_FORT_GUN        13//количество целых пушек у фортов
+#define STAT_DAMAGED_FORT_GUN       14//количество разбитых пушек у фортов
+#define STAT_LIFE                   15//суммарное количество хитпоинтов
+#define STAT_ENGINE_GUN_POWER       16//суммарное количество неких единиц, полученных по формуле: 
+//сумм_по_каждому_жд_юниту(кол_во_патронов*вред_от_каждого_патрона/время_перезарядки*дальность*коэфф_общий*коэфф_юнита)
+#define STAT_AVIA_GUN_POWER         17//то же по авиаюнитам
+#define STAT_ANTIAVIA_GUN_POWER     18//то же по противовоздушным юнитам
+#define STAT_GROUND_GUN_POWER       19//то же по наземным юнитам
+#define STAT_ALL_GUN_POWER          20//то же по всем юнитам
+#define STAT_DAMAGED_UNITS          21//по раненым юнитам
+
+//параметры для TrainProperty
+#define PROP_SPEED                   1 //сможет двигаться с данной скоростью
+#define PROP_WEAPON                  2 //огневая мощь с учетом количества патронов
+#define PROP_LIFE                    3 //возвращает оставшуюся жизнь (в процентах)
+#define PROP_HP                      4 //возвращает оставшуюся жизнь в hp
+#define PROP_AMMO                    5 //возвращает количество патронов (в процентах)
+#define PROP_ACCELERATE              6 //ускорение с которым сможет двигаться состав
+#define PROP_BUILD_TIME              7 //время строительства данного состава
+#define PROP_FREE                    9 //не занят
+#define PROP_AMMO_NO                 10//возвращает количество патронов у состава
+#define PROP_AMMO_MAX                11//возвращает максимальное количество патронов у состава
+
+//type for SetScrollType()
+#define SCROLL_NONE          0 //не скроллируется
+#define SCROLL_FROM_BORDER   1 //скроллируется при подходе курсора к границам экрана 
+#define SCROLL_WITH_MOUSE    2 //таскает экран нажатой правой кнопкой мыши
+#define SCROLL_TO_FLAGMAN    4 //скроллируется к Flagman()
+#define SCROLL_TO_FLAGMAN_WITH_DIRECTION 8 //скроллируется к Flagman() с учетом направления Flagman() и его Link()
+#define SCROLL_FLAGMAN_IN_CENTER 16 //держит Flagman() всегда в центре экрана
+#define SCROLL_WITH_ARROWS   32// скроллирует экран в сторону нажатых мышиных клавиш
+
+//type for SetPlayerControl()
+#define PLAYERCONTROL_NONE    0 // игрок не может управлять своим юнитом, (PLAYER::Control ничего не делает
+#define PLAYERCONTROL_SIMPLE  1 // игрок использует упрощенное управление игроком
+#define PLAYERCONTROL_NORMAL  2 // игрок управляет нормально, стрелки - движение, мышка - стрельба
+#define PLAYERCONTROL_NO_MOVE 3 // игрок только стреляет, но не может передвигаться
+#define PLAYERCONTROL_CAR     4 // игрок использует машинкоподобное управление (вправо, влево - повороты, вверх - начать движение)
+
+//type for SetVidData, GetVidData
+#define VID_EXIST        0   // данный VID существует
+#define VID_PROPERTY     2
+#define VID_BATTLERANGE  3   //радиус действия оружия
+#define VID_MAXUNIT      5   //Ограничение максимального количества юнитов на карте
+//
+#define VID_NAME         7   //название объекта
+#define VID_GAMMA        10  //10 - 17
+#define VID_GAMMA0       10  //10 - 17
+#define VID_KILLEDUNIT   29  //сколько раз данный объект убивали
+#define VID_KILLEDUNIT0  30  //30 - 37 сколько раз данный объект армии 0 + i убивали
+#define VID_KILLEDUNIT1  31  //сколько раз данный объект армии 1 убивали
+#define VID_KILLEDUNIT2  32  //сколько раз данный объект армии 2 убивали
+#define VID_KILLEDUNIT3  33  //сколько раз данный объект армии 3 убивали
+#define VID_COUNT        49  //количество юнитов данного типа присутствующих на карте
+#define VID_COUNT0       50  //50 - 57 количество юнитов данного типа армии 0 присутствующих на карте
+#define VID_COUNT1       51  //количество юнитов данного типа армии 1 присутствующих на карте
+#define VID_COUNT2       52  //количество юнитов данного типа армии 2 присутствующих на карте
+#define VID_COUNT3       53  //количество юнитов данного типа армии 3 присутствующих на карте
+#define VID_MAXHP        69  // меняет количество maxHp для всех армий, желательно пользоваться сменой maxHp для каждой армии в отдельности тогда останется возможность получать изначальную maxHp
+#define VID_MAXHP0       70  //70 - 77
+#define VID_MAXHP1       71
+#define VID_MAXHP2       72
+#define VID_MAXHP3       73
+#define VID_HP_COEFF0    90  //90 - 97 коэффициент для изменения maxHp (в процентах)
+#define VID_HP_COEFF1    91  //коэффициент для изменения maxHp (в процентах)
+#define VID_HP_COEFF2    92  //коэффициент для изменения maxHp (в процентах)
+#define VID_HP_COEFF3    93  //коэффициент для изменения maxHp (в процентах)
+#define VID_SPRITETYPE   110 //возвращает vid->spriteType см. #define U_
+#define VID_CLASS        111 //возвращает vid->spriteClass см. #define B_
+#define VID_SPEED        112 //скорость юнита
+#define VID_LIFETIME     113 //время жизни юнита
+#define VID_ZSPEED       114 //вертикальная скорость юнита
+// 
+// 
+//#define VID_EXCHANGEVID  116 //меняет местами Vid - ы, лучше делать VID_COPY_VID
+#define VID_NO_DIR       117 //возвращает число направлений
+#define VID_MOVE_MASK    118 //меняет moveMask
+#define VID_BUILDTIME    119 //время строительства юнита
+#define VID_HIDE         120 //установить выводить или нет данный VID на экран
+#define VID_NOT_CREATE_AS_CHILD 121 //данный VID не будет создаваться в качестве дочернего или линкованного
+#define VID_FRAME_SPEED  122 //установить скорость проигрывания флика
+#define VID_LINK         123 //номер VID для прилинкованного к данному
+#define VID_DAMAGE_MIN            124 //количество поврежедений наносимых окружающим при смерти юнита
+#define VID_DAMAGE_MAX            125 //количество поврежедений наносимых окружающим при смерти юнита
+#define VID_AIM_RADIUS            126 //разброс пули на расстоянии 100 пикселей от стрелюющего
+#define VID_DETECTRANGE           127 //радиус обнаружения врага (в пикселях)
+#define VID_MAX_AMMO              128
+#define VID_FIRE_IN_VOLLEY        129
+#define VID_RELOAD_TIME           130
+#define VID_RELOAD_TIME_IN_VOLLEY 131
+#define VID_IMPORTANT_FOR_SYNC    132 // return propImportantForSync
+#define VID_PRELOADGRAPH          133 // предварительная прогрузка данных для кэширования
+#define VID_DEATHRANGE            134 // радиус поражения при смерти
+//#define VID_ 
+#define VID_CHILD        160 // 60 - 191
+#define VID_NO_CHILD     192 // 192 - 223
+#define VID_RECOLORUNIT  229 // сколько раз данный объект перекрашивали
+#define VID_RECOLORUNIT0 230 // 230 - 237 сколько раз данный объект армии 0 + i перекрашивали
+#define VID_COPY_VID     238 // копирует Vid, либо возвращает последний скопированный
+#define VID_SIZE_X       239 // размер по X
+#define VID_SIZE_Y       240 // размер по Y
+#define VID_SIZE_Z       241 // размер по Z
+#define VID_SCALE_X      242 // scale по Z * 1000
+#define VID_SCALE_Y      243 // scale по Z * 1000
+#define VID_SCALE_Z      244 // scale по Z * 1000
+#define VID_CHILD_X      260 // 260 - 291 смена координаты x точки рождения детки
+
+//sprite command constant
+#define COM_NONE        0 // спрайт не выполняет команду в данный момент
+            //команды нуждающиеся в установке goal, в качестве цели
+#define COM_MOVE        1 // двигаться к цели
+#define COM_MOVE3D      2 // двигаться к цели по всем 3 координатам
+#define COM_ATTACK      3 // подъехать и атаковать до уничтожения goal
+#define COM_ONEATTACK   4 // подъехать и однократно атаковать
+#define COM_DISTATTACK  5 // атаковать в направлении цели, не подъезжая к ней
+#define COM_NEARATTACK  6 // атаковать цель только если она в зоне досягаемости
+#define COM_ROTATE      7 // юнит вращается до Goal()->Direction()
+#define COM_FOLLOW      8 // следовать за Goal()
+#define COM_TARAN       9 // таран другого юнита
+//#define COM_PATROL      9 // патрулировать область до goal и обратно
+#define COM_STAND_FIRM 10 // удерживать координаты (var1, var2, var3), всегда возвращаться в них при случайном смещении
+            //команды не нуждающиеся в установке goal
+#define COM_BUILD      16 // для строительства юнитов заводами
+#define COM_PASSIVE    17 // для пассивных юнитов
+#define COM_PAUSE      18 // юнит стоит пока timer не обнулится
+#define COM_OTHER      31
+
+      //нужна R_DOT в качестве цели
+#define COM_ENGINE_MOVE      23 // двигается к точке
+#define COM_ENGINE_MINE      24 // двигается к точке и минирует ее
+#define COM_ENGINE_PATROL    25 // патрулирует от точки patrolto1 к patrolto2
+      //команды нуждающиеся в установке goal, в качестве цели
+#define COM_ENGINE_LINK      26 // сцепляется с goal
+#define COM_ENGINE_CLASH     27 // таранит goal
+#define COM_ENGINE_ATTACK    28 // подъезжает к goal на расстояние выстрела и атакует goal до уничтожения
+#define COM_ENGINE_ONEATTACK 29 // подъезжает к goal на расстояние выстрела и однократно стреляет
+
+//type for GetSprite,GetSpriteScr,FindNearestSprite
+//#define GETSPRITE_VID(v)  (v)          // v - nvid
+#define GETSPRITE_VID_FLAG         0   //+nvid
+//#define GETSPRITE_CLASS(b)(0x800 + (b))// b - B_XXX
+#define GETSPRITE_CLASS_FLAG 0x20000000//+B_XXX
+            // добавляемые к другим типы
+//#define GETSPRITE_ARMY(a)(0x1000<<(a)) // ищет спрайты с army == a
+#define GETSPRITE_ARMY0       0x1000   // ищет спрайты с army == 0
+#define GETSPRITE_ARMY1       0x2000   // ищет спрайты с army == 1
+#define GETSPRITE_ARMY2       0x4000   // ищет спрайты с army == 2
+#define GETSPRITE_ARMY3       0x8000   // ищет спрайты с army == 3
+#define GETSPRITE_ARMY4      0x10000   // ищет спрайты с army == 4
+#define GETSPRITE_ARMY5      0x20000   // ищет спрайты с army == 5
+#define GETSPRITE_ARMY6      0x40000   // ищет спрайты с army == 6
+#define GETSPRITE_ARMY7      0x80000   // ищет спрайты с army == 7
+#define GETSPRITE_ANYARMY    0xff000   // ищет спрайты с любой армией
+
+//#define GETSPRITE_TYPE(t)(0x100000*(t))// ищет спрайты с spriteType & t
+#define GETSPRITE_DUMMY     0x100000   // ищет спрайты с spriteType == U_DUMMY
+#define GETSPRITE_TERRAIN   0x200000   // ищет спрайты с spriteType == U_TERRAIN
+#define GETSPRITE_OBJECT    0x400000   // ищет спрайты с spriteType == U_OBJECT
+#define GETSPRITE_UNIT      0x800000   // ищет спрайты с spriteType == U_UNIT
+#define GETSPRITE_AVIA     0x1000000   // ищет спрайты с spriteType == U_AVIA
+#define GETSPRITE_MENU     0x2000000   // ищет спрайты с spriteType == U_MENU
+#define GETSPRITE_RAILWAY  0x4000000   // ищет спрайты с spriteType == U_RAILWAY
+#define GETSPRITE_REGION   0x8000000   // ищет спрайты с spriteType == U_REGION
+#define GETSPRITE_CANNON  0x20000000   // ищет спрайты с spriteType == U_CANNON
+#define GETSPRITE_SPRITE  0x40000000   // ищет спрайты с spriteType == U_SPRITE
+
+#define GETSPRITE_ENEMY    0x8000000   // ищет спрайты вражеских армий для указанной в GETSPRITE_ARMY
+#define GETSPRITE_HASH    0x10000000   // ищет спрайты с P_Hash(P_Map)
+#define GETSPRITE_FREE    0x80000000   // ищет спрайты с stateCommand == COM_NONE
+GETSPRITE_VID  (int nvid) { return nvid;                     }
+GETSPRITE_CLASS(int B_)   { return GETSPRITE_CLASS_FLAG + B_;}
+GETSPRITE_ARMY (int army) { return GETSPRITE_ARMY0  << army; }
+GETSPRITE_TYPE (int type) { return GETSPRITE_TERRAIN * type; }//ищет спрайты с spriteType & t
+
+//type for NetProperty
+#define NET_NO_PLAYERS       1 // возвращает количество игроков в сети
+#define NET_GAME_LIST        2 // возвращает список имен игр найденных после NET_GAME_FIND_HOSTS (они разделены \r\n)
+#define NET_GAME_EXIST       3 // проверяет есть ли данная игра на текущем хосте
+#define NET_IS_LOBBY         4 // запущена ли игра из внешнего сетевого lobby сервиса
+#define NET_IS_CONNECT       5 // игровая сессия установлена
+#define NET_IS_HOST          6 // данная машина - хост
+#define NET_NO_GAME          7 // возвращает количество игр  найденных после NET_GAME_FIND_HOSTS
+#define NET_N_LOCAL_PLAYER   8 // возвращает номер игрока на данной машине
+#define NET_SET_PLAYER_NAME  9 // установить имя игрока на данной машине
+#define NET_GAME_FIND_HOSTS 10 // начинает поиск имен игр открытых на данном хосте(поиcк идет синхронно поэтому NET_GAME_LIST , надо вызывать несколько секунд после этой команды)
+#define NET_PLAYER_LIST_IN_HOST 11 // возвращает список игроков в игре под номером GAME_LIST переданным в качестве параметра
+#define NET_PLAYER_NAME     20 // 20 - 29 имя игрока
+#define NET_IS_PLAYER_EXIST 30 // существует ли игрок с данной армией
+#define NET_SEND_CHAT       40 // переслать строку чата
+#define NET_GET_CHAT        41 // вернуть последние N строк чата(N не больше 256)
+#define NET_SET_CHAT_COLOR  50 // установить цвет в чате для игрока 0
+#define NET_SET_CHAT_COLOR7 57 // установить цвет в чате для игрока 7
+#define NET_GET_PINGLAG     60 // вернуть пинг с игроком 0
+#define NET_GET_PINGLAG7    67 // вернуть пинг с игроком 7
+//type for NetProperty
+#define NET_CREATE         130 // создать игру с таким именем
+#define NET_JOIN           131 // присоединится к существующей игре в строке GAME_LIST под номером  переданным в качестве параметра, return 0 если успешно
+#define NET_JOIN_BY_NAME   132 // присоединится к существующей игре с таким именем, return 0 если успешно
+#define NET_DISCONNECT     133 // отсоединится от игры
+#define NET_GAME_START     134 // начать игру, return 0 если успешно
+#define NET_GAME_END       135 // выйти из игры
+#define NET_NETWORK_ON     136 // включить работу с сетью
+#define NET_NETWORK_OFF    137 // выключить работу с сетью
+#define NET_DESTROY_PLAYER 138 // удалить игрока под номером переданным в качестве параметра
+
+//type for SetCursor
+#define CURSOR_OFF      -1  //выключить курсор
+#define CURSOR_NORMAL    0
+#define CURSOR_MOVE      2
+#define CURSOR_CLASH     3  //для таранящего движения
+#define CURSOR_ATTACK    5
+#define CURSOR_FIGHT     5
+#define CURSOR_FIGHT2    6
+#define CURSOR_SELECT    7
+#define CURSOR_NOTMOVE   8
+#define CURSOR_CYCLE     9  //зацикливание движения
+#define CURSOR_LINK      10 //сцепить вагоны
+#define CURSOR_UNLINK    11 //расцепить вагоны
+#define CURSOR_DELETE    15 //для удаления в MapEdit
+#define CURSOR_HARDWARE  256//переключить курсор в харварный режим отображения
+#define CURSOR_SOFTWARE  257//переключить курсор в спрайтовый режим отображения, будет использовааться объект 001
+
+//for Effect()
+#define EFF_NONE         0 //убрать все проигрываемые в данный момент эффекты
+#define EFF_NUKE         1 //вспышка цвета var1
+#define EFF_SCROLL       2 //плавный сдвиг окна в координаты var1,var2
+#define EFF_FADE         3 //плавное затенение экрана
+#define EFF_OPEN_WINDOW  4 //развертка экрана из var1,var2 к нормальному размеру
+#define EFF_ALPHAAPPEAR  5 //плавный переход через альфу от экрана, который был в
+                           //момент подачи команды Effect, к текущему экрану
+#define EFF_PIXELAPPEAR  6
+#define EFF_LINESHIFT    7
+#define EFF_SCALE_WINDOW 8 //масштабирование экрана из var1,var2 к нормальному размеру
+#define EFF_FADE_IN      9 //плавное затенение экрана
+#define EFF_FADE_OUT     10//плавное просветление экрана из темноты
+#define EFF_SHIFT_GAMMA  11//плавное смещение текущей гаммы к var1-гамме, за время duration
+#define EFF_SHIFT_SCALE  12//плавное смещение текущей screenScale гаммы к (var1, var2)/100 - scale, за время duration
+
+//for SetEnvironment()
+#define ENV_SHADOW     1
+#define ENV_LONGSHADOW 2
+#define ENV_EARTHQUAKE 4
+//#define ENV_SNOWSTORM  8
+#define ENV_FOG        32
+#define ENV_GROUND_SNOW 64    //снег на земле
+#define ENV_SQUALL     128    //временный порыв ветра
+#define ENV_FOGINV     0x0100 //инвертированный туман
+#define ENV_FOGAPPEAR  0x0200 //медленно рождающийся и исчезающий туман
+#define ENV_STOP_RAIN  0x0400 //медленная остановка дождя
+#define ENV_BORN_RAIN  0x0800 //медленное рождение дождя
+#define ENV_RAIN       0x0C00 //идет дождь
+#define ENV_MASK_RAIN  0x0C00 //маска для дождей
+#define ENV_STOP_SNOW  0x4000 //медленная остановка снега
+#define ENV_BORN_SNOW  0x8000 //медленное рождение снега
+#define ENV_SNOW       0xC000 //идет снег
+#define ENV_MASK_SNOW  0xC000 //маска для снега
+#define ENV_STOP       0x80000000
+#define ENV_STOPALL    0xFFFFFFFF
+
+//for ACT_SET_BEHAVE, ACT_GET_BEHAVE
+#define BEH_AGGRESSIVE  1         // когда враг находится в зоне действия оружия его атакуют
+#define BEH_ACTIVE      2         // когда объект атакуем или видит врага, но не может его атаковать он движется
+#define BEH_ACTIVE_AFTER_DAMAGE 4 // объект преследует врага только после того как ему нанесли повреждение
+#define BEH_RANDOM_MOVE 8         // объект в свободном состоянии случайно движется
+#define BEH_HAUNT       8         // когда объект видит врага, он все бросает и
+                                  // начинает его преследовать
+#define BEH_BIGFIRE     16        // возможность самостоятельной стрельбы из супер-оружия
+#define BEH_COWARDLY    32        // объект отбегает от игрока и от трупа сородича
+
+//дефайны для определения поведения текстов, for ACT_SET_BEHAVE, ACT_GET_BEHAVE
+#define BEH_LEFT            0 // выравнивание по левому краю
+#define BEH_CENTER_X        1 // выравнивание по центру
+#define BEH_RIGHT           2 // выравнивание по правому краю
+#define BEH_TOP             0 // выравнивание по верху
+#define BEH_BOTTOM          4 // выравнивание по низу
+#define BEH_CENTER_Y        8 // выравнивание по центру
+#define BEH_CENTER          (BEH_CENTER_X+BEH_CENTER_Y)
+#define BEH_LOAD_FROM       (16+32+64) //маска для типа загрузки
+#define BEH_NOT_LOAD        (0*16) // не загружает текст просто выводит строку text
+#define BEH_STRINGS_INI     (1*16) // загрузка из Strings.ini с keyword==text
+#define BEH_FILE            (2*16) // загрузка из файла с именем text
+#define BEH_SCRIPT_VARIABLE (3*16) // загрузка из переменной в скрипте с именем text
+#define BEH_SCRIPT_FILE     (4*16) // загрузка из переменной в скрипте с именем файла
+#define BEH_SCRIPT_STRINGS  (5*16) // загрузка из переменной в скрипте с keyword для strinfs.ini
+#define BEH_SCRIPT_UPDATED  (6*16) // загрузка из переменной в скрипте непрерывно а не при создании строки
+#define BEH_CURSOR          256    // после текста выводится мигающий курсор
+    
+
+//new
+#define U_DUMMY               1 // пустышки для рождения др. объектов, привязки скриптов
+#define U_TERRAIN             2 //земля, элементы ландшафта
+#define U_OBJECT              4
+#define U_UNIT                8 //наземные юниты, монстры
+#define U_AVIA               16 //летающие юниты
+#define U_MENU               32 //различные элементы меню
+#define U_RAILWAY            64 //рельсы, дорожки, трубы, ...
+#define U_REGION            128 //прямоугольные регионы воды, тумана, ...
+//следующие не выставляются в мапедите
+#define U_CANNON   512 //снаряды, дымы, ...
+#define U_SPRITE  1024 //в основном прилинкованные объекты
+
+//spriteClass
+#define B_TERRAIN    0
+#define B_OBJECT     1
+#define B_UNIT       2
+#define B_BUILDING   3
+#define B_AVIA       4
+#define B_CANNON     5
+#define B_PRIMITIVE  6 //максимально упрощенный, но самый быстро-обрабатываемый спрайт
+#define B_SPRITE     9
+#define B_FRAME     10
+#define B_LINKER    12
+#define B_TEXT      19
+#define B_CIV_ROBOT 20
+#define B_ENGINE    21
+#define B_RAIL      22
+#define B_REGION    23
+#define B_DEPO      24
+#define B_CREATURE  25
+#define B_BALLOON   26
+#define B_MISSILE   27
+
+
+//SPRITE::animation
+#define ANI_STAND             0 //нормальное состояние объекта
+#define ANI_STOP_MOVE         1 //процесс остановки движения
+#define ANI_BUILD             1 //процесс строительства дочернего юнита
+#define ANI_GO                2 //анимация движения юнита
+#define ANI_START_MOVE        3 //процесс начала движения юнита
+#define ANI_L_ROTATE          4
+#define ANI_R_ROTATE          5
+#define ANI_OPEN              6
+#define ANI_CLOSE             7
+#define ANI_HIT               7 //объект поврежден(ударен)
+#define ANI_FIGHT             8 //юнит атакует кого либо
+#define ANI_SALUT             9 //игрок кликнул на юнита
+#define ANI_STAND_OPEN       10
+#define ANI_LOAD             11
+#define ANI_CLASH_VERT       11 //столкновение с вертикальной стенкой
+#define ANI_LINK             11
+#define ANI_UNLOAD           12
+#define ANI_LAZY             12
+#define ANI_CLASH            12
+#define ANI_WOUND            13 //с юнита снята половина Hp
+#define ANI_BIRTH            14
+#define ANI_DEATH            15 //смерть юнита
+#define ANI_DEATH2           16 //смерть от повреждений больших половины maxHp за раз
+#define ANI_MENUSTAND         0
+#define ANI_MENUSTANDDOWN     0 //action for menu button
+#define ANI_MENUSTANDUP       1
+#define ANI_MENUSELECTDOWN    2
+#define ANI_MENUSELECTUP      3
+#define ANI_MENUPRESSDOWN     4
+#define ANI_MENUPRESSUP       5
+#define ANI_MENUDISABLE       6 //кнопка не работает
+#define ANI_MENUDISABLEDOWN   6 //кнопка не работает
+#define ANI_MENUDISABLEUP     7 //кнопка не работает
+#define ANI_FONT_NORMAL       0
+#define ANI_FONT_NEXT_CHAR    1 //вывод следующего символа
+#define ANI_FONT_NEXT_LINE    2 //переход к выводу следующей строки
+
+//SPRITE::Action(act)
+//команды для юнита
+#define ACT_ATTACK           32 //атака (SPRITE*)var1
+#define ACT_MOVE             33 //var1-x,var2-y,var3-z
+#define ACT_MOVE_TO          34 //var1-(SPRITE*)goal
+#define ACT_BUILD_UNIT       35 //var1-nvid for building unit (если 0 то один из items), var2,var3 -координаты где родится юнит, если 0 то родится в координатах родителя, если <0 то родится с случайным смещением от родителя
+#define ACT_PATROL           36 //var1-x,var2-y патрулировать до точки x,y и обратно
+#define ACT_COOR_ATTACK      37 //одиночный выстрел по координатам var1,var2
+#define ACT_RANDOM           38 //выполнить либо лэзи, либо просто повернуть голову, либо ничего не сделать
+#define ACT_STOP             39 //прекратить движение и выполнение любой команды, если var1 не равно 0, то немедленно затормозить
+#define ACT_PAUSE            40 //ничего не делать var1 + Random(var2) ms
+#define ACT_ROTATE           41 //повернуться в направлении var1
+//#define ACT_CLEAR_COMMAND    42 //прекратить выполнение текущей команды
+#define ACT_FLAGMAN_TRIGGER  43 //не продолжать выполнять команды стека пока Flagman(0)->NearestDistance(var1,var2) > var3
+#define ACT_MOVE_ACCURATELY  44  // прибыть абсолютно точно в точку назначения
+#define ACT_FOLLOW           45  // преследовать спрайт var1, если var1==0 то следовать за Flagman(0)
+#define ACT_STAND_FIRM       46  // удерживать координаты (var1, var2, var3), всегда возвращаться в них при случайном смещении
+//работа со списком vid-ов items
+#define ACT_NO_ITEMS         53 // возвращает количество вещей в списке items
+#define ACT_ADD_ITEM         54 //var1==nvid
+#define ACT_DELETE_ITEM      55 //удаляет var1==nvid, возвращает 0 если нет такого элемента
+#define ACT_HAVE_ITEM        56 //имеется вещь var1==nvid
+#define ACT_DELETE_ALL_ITEM  57 //очищает список items
+#define ACT_GET_ITEM         58 //возвращает вещь в слоте номер var1
+#define ACT_GET_ITEM_TYPE    59 //возвращает номер вида с (spriteType & var1), выбранный случайно из items, если var1==0 то с любым spriteType
+//
+#define ACT_CHANGE_DIRECTION 60 //var1=new direction
+#define ACT_CHANGE_ANIMATION 61 //var1=new animation
+#define ACT_CHANGE_VID       62 //изменить текущий vid для спрайта, var1- new vid, var2 - new animation, if var2==-1 animation not changed
+#define ACT_CHANGE_COOR      63 //var1-x,var2-y,var3-z
+//работа со стеком команд actionStack
+#define ACT_BACKUP_COMMAND   70 //поместить выполняемую в данный момент команду в actionStack
+#define ACT_GOTO_STACK       71 //переход в стэке комманд, var1-номер команды к которой нужно перейти
+#define ACT_CLEAR_STACK      72 //очистить actionStack, var1 - номер стека который надо очистить
+#define ACT_STOP_STACK       73 //данная команда останавливает выполнение дальнейших команд в стэке (нужно для building)
+#define ACT_RESTORE_COMMAND  74 //(act>>8)-command, var1-Goal(), for B_ENGINE: var2-goal(patrol2),var3-patrol1
+#define ACT_COPY_STACK_TO    75 //копирует стэк команд var1 другому спрайту (SPRITE*)var2, до ACT_STOP_STACK
+#define ACT_NO_STACK         76  // возвращает количество команд в стеке номер var1, если var2 != 0 то вернуть число невыполненных команд в стеке до ACT_STOP_STACK
+#define ACT_WHILE_NOT_QUEST  77  // не идет дальше пока состояние квеста var1 подквеста var2 не станет var3: 0 - неактивен, 1 - в процессе, 2 - выполнен, 3 - провален
+#define ACT_SET_QUEST        78  // меняет состояние квеста var1 подквеста var2 в var3: 0 - неактивен, 1 - в процессе, 2 - выполнен, 3 - провален
+#define ACT_WHILE_NOT_SCRIPT_VAR 79 // не идет дальше пока переменная ActionN, где N - var1 не станет равной var2
+//для Save(), Load()
+#define ACT_SAVE             80 //записать информацию относящуюся к данному спрайту в var1(STREAM*)
+#define ACT_RESTORE          81 //восстановить информацию относящуюся к данному спрайту из var1(STREAM*)
+
+#define ACT_GET_BIRTH_TIME   84  // возвращает время в которое родился спрайт
+//работа с hp
+#define ACT_DAMAGE           85 //var1-damage,var2-unit вызвавший damage,if return 1  then ремонт не нужен
+#define ACT_REPAIR           86 //полностью восстановить hp и снесенную башню
+#define ACT_GET_HP           87 //возвращает hp юнита
+#define ACT_SET_HP           88 //var1 - новое количество hp, var2 - количество hp в процентах от максимума(если var1==0)
+#define ACT_GET_PERCENT_HP   89 //возвращает hp юнита в процентах
+//Get и Set команды
+#define ACT_GET_GOAL         90 //возвращается цель для движения, атаки
+#define ACT_SET_GOAL_COOR    91 //создается новая goal с x=var1, y=var2, z=var3
+#define ACT_GET_AMMO         92 // вернуть количество снарядов
+#define ACT_ADD_AMMO         93 // var1-число добавляемых снарядов,return количество получившихся
+#define ACT_GET_BEHAVE       94 // return behave
+#define ACT_SET_BEHAVE       95 // var1 -new behave
+#define ACT_GET_ARMY         96 // return-narmy
+#define ACT_SET_ARMY         97 // var1-narmy
+#define ACT_SET_INVISIBLE    98 // var1 -  1-invisible, 0-visible
+#define ACT_SET_HASH         99 // изменяет состояние хэширования у спрайта (P_HASH,P_MAP в objects.ini), он не сможет находиться, повреждаться от взрывов, мешаться движению
+#define ACT_GET_BATTLE_RANGE 100// Возвращает Battlerange юнита (с учетом наличия link)
+#define ACT_GET_LINK         101// Возвращает спрайт прилинкованный к данному
+#define ACT_SET_LINK         102// Прилинковывает var1 к данному
+#define ACT_GET_UPLINK       103// Возвращает спрайт, к которому прилинкован к данный
+#define ACT_SET_UPLINK       104// Отлинковывает данный спрайт от родителя
+#define ACT_GET_TIMER        105// вернуть значение счетчика времени
+#define ACT_SET_TIMER        106// установить значение счетчика времени
+#define ACT_GET_ZSPEED       107 //return-zSpeed
+#define ACT_SET_ZSPEED       108 //var1-new zSpeed
+#define ACT_GET_SPEED        109 //return-speed
+#define ACT_SET_SPEED        110 //var1-new speed
+#define ACT_SET_IMPULSE_SPEED 137 // var1, var2, var3 -new impulseSpeed компоненты для смещения спрайта
+#define ACT_SET_MAX_SPEED    138 // var1-new max speed
+#define ACT_GET_COMMAND      111 //возвращает выполняемую в данный момент COM_XXX
+#define ACT_SET_COMMAND      112 //устанавливает новую команду var1-COM_XXX, var2-ссылка на goal
+#define ACT_SET_DEATH_TIMER  113 //устанавливает время через которое спрайт умрет, если 999999, то выключить таймер
+#define ACT_GET_DIALOG       114 // возвращает номер проигрываемогов данный момент диалога, если 0 то не диалог проигрывается
+#define ACT_SET_DIALOG       115 // устанавливает для данного спрайта режим проигрыания диалога номер var1
+#define ACT_SET_FLAGMAN_DIALOG 116 // устанавливает для управляемого спрайта режим проигрыания диалога номер var1
+#define ACT_GET_KILLER_ARMY  117 // return - номер армии юнита убившего данный
+#define ACT_SET_GAMMA        118 // var1 новая гамма данного спрайта, как кодировать см. GammaEncodeToDword / GAMMA::EncodeToDword
+#define ACT_SET_OBJECT_ID    119 // var1-object ID
+//Get и Set команды для класса STEXT
+#define ACT_SET_TEXT         120//var1-STRING *
+#define ACT_GET_TEXT_DESC    121//return-STRING * описание откуда грузится строка
+#define ACT_SET_TEXT_COUNT   122//var1=число выводимых в данный момент символов, если -1 то вернуть 1 когда закончится посимвольный вывод строки
+#define ACT_SET_FILE         123//var1-(STRING *)filename
+#define ACT_GET_TEXT         124 // return-STRING * 
+#define ACT_SET_TEXT_ROW     125 // var1=номер первой выводимой строки (считая с 0), var2 - номер последней выводимой строки считая с 0
+#define ACT_GET_GAMMA        126 // возвращает гамму спрайта, var1 - 0 ввиде DWORD, 1 - red, 2 - green, 3 - blue, 4 - alpha
+#define ACT_SET_TEXTURE_VID  127 // var1 - номер VID для текстуры окрашивающей, поверхность данного спрайта
+#define ACT_GET_SCALE        128 // var1 - 0:вернет x, 1:вернет y, 2:вернет z, возвращает (x, y, z) коэффициент масштабирование спрайта умноженный на 1000
+#define ACT_SET_SCALE        129 //  (var1, var2, var3) - (x, y, z) коэффициент масштабирование спрайта умноженный на 1000
+//прочие
+#define ACT_NEXT_COMMAND     130//вызывается каждый раз при окончании проигрывания анимации у спрайтов
+#define ACT_SCRIPT_VAR       131 // устанавливает в скриптах переменную Action#var1 в значение var2, если var3 = 1, то var2 прибавляется к предыдущему значению Action#var1
+#define ACT_UNDO_REMOVE      132//нужны для реализации Undo в MapEdit, они устанавливают
+#define ACT_UNDO_INSERT      133//либо удаляют юнит на экран не удаляя его реально
+#define ACT_DESTROY_UNIT     134 // var1-nvid уничтожаемого объекта (если -1 то убивает себя), var2,var3 -координаты где уничтожить, если (0,0) то где угодно
+#define ACT_PLAY_SFX         135//var1 - номер играемого sfx
+#define ACT_SCRIPT_EVENT     136 // вызывает скриптовую функцию с параметрами ScriptEvent#var1(this, var2, var3)
+#define ACT_SET_IMPULSE_SPEED 137 // var1, var2, var3 -new impulseSpeed компоненты для смещения спрайта
+#define ACT_SET_MAX_SPEED    138 // var1-new max speed
+//#define ACT_GET_MAX_SPEED    138 // var1-new max speed
+#define ACT_GET_ACCELERATION 139 // return текущее ускорение объекта,  если > 0 то он ускоряется, < 0 замедляется
+#define ACT_GET_NAME         140 //return- STRING* , имя спрайта под которым он помечен в MapEdit (GetName())
+#define ACT_SET_NAME         141 //var1-(STRING *)new name
+
+
+//#define ACT_SELECT         44 //вызывает на самом деле act_salut
+//#define ACT_CHANGECOOR_Z   69 //var1-z
+
+//#define ACT_SETBUILDTIME   77 //var1-buildtime
+//#define ACT_GETBUILDTIME   78 //return-buildtime
+
+//для паровозов
+#define ACT_LINK_ENGINE      150 //var1-engine
+#define ACT_CLASH_ENGINE     151 //таран var1-engine
+#define ACT_FORCELINK_ENGINE 152 //var1-engine для сцепки разцепленных составов
+#define ACT_TRAIN_BEHAVE     153 //установить тип поведения состава, var1-см. #define TRAINBEHAVE_XXX
+#define ACT_FIRST_ENGINE     154 // первый     энжин в составе
+#define ACT_LAST_ENGINE      155 // последний  энжин в составе
+#define ACT_NEXT_ENGINE      156 // следующий  энжин в составе
+#define ACT_IS_FIRST         157 // первый ли вагон в составе
+#define ACT_IN_TRAIN         158 // присутствует ли engine в составе (var1 - искомый engine)
+#define ACT_IS_TRAIN         159 // является ли спрайт паровозом
+
+#define ACT_NONE             255 //невыполняемая, пустая команда
+
+
+//некоторые вспомогательные функции
+
+//создает спрайт с текстом text, font_vid - обязательно с B_TEXT
+CreateText(int font_vid,int x,int y,int z,string text,int behave=0)
+{
+  int sprite;
+  sprite = CreateSprite(font_vid,x,y,z);
+  Action(sprite,ACT_SET_TEXT,&text);
+  Action(sprite,ACT_SET_BEHAVE,behave);
+  return sprite;
+}
+//создает спрайт и загружает в него текст из файла filename,, font_vid - обязательно
+//с B_TEXT, в файле ESCnn - означает смену фонта
+CreateTextFromFile(int font_vid,int x,int y,int z,string filename, int behave=0)
+{
+  int sprite;
+  sprite = CreateSprite(font_vid,x,y,z);
+  Action(sprite,ACT_SET_FILE,&filename);
+  Action(sprite,ACT_SET_BEHAVE,behave);
+  return sprite;
+}
+
+Abs(int a)
+{
+  if( a < 0 )
+    return -a;
+  return a;
+}
+
+// кодирует гамму в число, red, green, blue, alpha: от -255 до 255
+GammaEncodeToDword(int red, int green, int blue, int alpha = 255)
+{
+    int gamma, diffuse = 0, specular = 0;
+    if( alpha<-255) alpha      =-255;
+    if( alpha>255 ) alpha      = 255;
+    if( alpha<0   ) diffuse   |= (-alpha)<<24;
+    else            specular  |= alpha<<24;
+
+    if( red<-255 ) red         =-255;
+    if( red>255  ) red         = 255;
+    if( red<0    ) diffuse    |= (-red)<<16;
+    else           specular   |= red<<16;
+
+    if( green<-255 ) green     =-255;
+    if( green>255  ) green     = 255;
+    if( green<0    ) diffuse  |= (-green)<<8;
+    else             specular |= green<<8;
+
+    if(blue<-255 ) blue        = -255;
+    if(blue>255  ) blue        = 255;
+    if( blue<0   ) diffuse    |= -blue;
+    else           specular   |= blue;
+
+    gamma = (diffuse>>1) & 0x7f7f7f7f;
+    if( specular&0x000000FF ) gamma|=0x00000080 | ((~specular>>1)&0x0000007f);
+    if( specular&0x0000FF00 ) gamma|=0x00008000 | ((~specular>>1)&0x00007f00);
+    if( specular&0x00FF0000 ) gamma|=0x00800000 | ((~specular>>1)&0x007f0000);
+    if( specular&0xFF000000 ) gamma|=0x80000000 | ((~specular>>1)&0x7f000000);
+    return gamma;
+}
+
+DifferenceDirection(int dir1, int dir2)
+{
+    int delta1 = (dir1 - dir2)&0xff;
+    int delta2 = (dir2 - dir1)&0xff;
+    if ( delta1 < delta2 )
+        return delta1;
+    else
+        return delta1;
+}
+
+
+//возвращает код нажатой клавиши, спец коды см. #define VK_XXX, для игрока n_player (по умолчанию для игрока на данной машине)
+GetKey(int n_player = -1)
+{
+    return GetInputAction(IA_KEY, n_player);
+}
+
+
+//------------------------------------------------------------------------------------------
+#ifndef I_SENDCOMMANDCONST_H
+    #include "maps\iSendCommandConst.h"
+#endif
+
+//------------------------------------------------------------------------------------------
+Random(int max, int id)
+{
+    //Log("id = " + itoa(id));
+//  if(Z_DEBUG)
+//      return 0;
+//  else
+
+    //return Random_(max);
+    return SendCommand(EXT_RandomNetDbg, max, id);
+}

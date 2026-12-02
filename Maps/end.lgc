@@ -1,0 +1,34 @@
+#include "maps\export.lgc"
+
+
+main()
+{
+  string nextmap;
+  iff(1)
+  {
+    //PlayMusic( MUSIC_END );
+    MenuLoad("maps\\end.men");
+    SetCursor(CURSOR_NORMAL);
+  }
+  if( GetEffectState(EFF_FADE) > 45 )
+  {
+    if( nextmap=="buy" )
+      Exec(GetString("strings","FinalLink"));
+    if( nextmap!="" )
+    {
+      MenuRelease();//zmnew 2005Apr28 - wit said do this to delete "loading" sprite
+      Load("maps\\mainmenu.map");
+    }
+  }
+  if( MenuLClick() && MenuNVidUnderCursor()==956 )
+  {
+    Effect(EFF_FADE,0);
+    nextmap="buy";
+  }
+  else if( GetInputAction(IA_ANY_KEY) )
+    if ( GetKey() != VK_LEFT && GetKey() != VK_RIGHT && GetKey() != VK_DOWN && GetKey() != VK_UP )
+    {
+      Effect(EFF_FADE,0);
+      nextmap="continue";
+    }
+}

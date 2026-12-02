@@ -1,0 +1,808 @@
+#define COMMON_CHARSCREEN_H 1
+//----------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working with character-screens
+//        (changing and showing skills)
+
+//  @ingroup
+    
+//  (C) 2004    Sigma-Team
+//-----------------------------------------------------------------------------
+
+#ifndef COMMON_INVENTORY_H
+	#include "maps\common_inventory.lgc"
+#endif
+
+#ifndef HERO_H
+	#include "maps\hero.lgc"
+#endif
+
+#ifndef COMMON_STATEBAR_H
+	#include "maps\common_statebar.lgc"
+#endif
+
+#ifndef I_RPGBASEOBJECTCONST_H
+        #include "maps/iRPGBaseObjectConst.h"
+#endif
+
+
+#define NVID_SKILLLINES						714
+#define NVID_SKILLSCROLLS					715
+#define NVID_CHANGESKILL					719
+
+
+//-----------------------------------------------------------------------------------------
+#define CS_TEXTSCNT			28
+#define MAX_SKILL_LINE		CS_TEXTSCNT - 2
+
+#define PLAYER_NAME			100
+#define PLAYER_DEFENCE		101
+
+
+static int SKILL_FROM_BUTTON_NUM	[] =
+							{	RPGHERO_HEALTH,
+								RPGHERO_STRENGTH,
+								RPGHERO_SPEED,
+								RPGHERO_ACCURACY,
+								RPGHERO_INTELLIGENCE,
+								-1,
+								-777, //RPGHERO_ARMOR,
+								-777, //RPGHERO_GUNS,
+								-777, //RPGHERO_SHORTGUNS,
+								-777, //RPGHERO_AUTOGUNS,
+								-777, //RPGHERO_GRANADEGUNS,
+								-777, //RPGHERO_ENERGOGUNS,
+								RPGHERO_MONEY,
+								RPGHERO_SKILLSTOADD,
+								RPGHERO_FULLNAME,
+								RPGHERO_MAXHP,
+								RPGHERO_RANK,
+								RPGHERO_LEVEL,
+								RPGHERO_EXP,
+								RPGHERO_EXP,
+								RPGHERO_MONEY,
+								RPGHERO_MONEY,
+								RPGHERO_KILLS,
+								RPGHERO_PERK_QUICKSHOTRELOAD,
+								RPGHERO_PERK_HEALING,
+								RPGHERO_PERK_RESISTANCE,		//MAX_SKILL_LINE
+								PLAYER_NAME,
+								PLAYER_DEFENCE
+							};
+
+
+//-----------------------------------------------------------------------------------------
+static string SKILL_BTN_NAMES	[] =
+							{	"HEALTH",
+								"STRENGTH",
+								"SPEED",
+								"ACCURACY",
+								"INTELLIGENCE",
+								"PERK",
+								"ARMOR",
+								"GUNS",
+								"SHORTGUNS",
+								"AUTOGUNS",
+								"GRANADEGUNS",
+								"ENERGOGUNS",
+								"MONEYBASE",
+								"SKILLS_TO_ADD",
+								"Name",
+								"Health",
+								"Rank",
+								"Level",
+								"Exp",
+								"EXP",
+								"Money",
+								"MONEY",
+								"Kills",
+								"QUICKSHOT",
+								"HEALING",
+								"RESISTANCE",
+								"PlayerName",
+								"Defence"
+							};
+
+
+//-----------------------------------------------------------------------------------------
+//array with skill lines
+static int SkillLines[ CS_TEXTSCNT ];
+//num of items in SkillLines array
+static int SkillLinesNum = 0;
+
+//array with skill changers
+static int SkillScrolls[ CS_TEXTSCNT ];
+
+//array with skill texts
+static int SkillTexts[ CS_TEXTSCNT ];
+
+//info text
+static int CharScreenInfoText = 0;
+static int CharScreenSkillIcon = 0;
+static int PrevInfoVid = 777;
+
+//
+static bool gbHideOnNextTact = false;
+static int PrevCharScrType = CS_NONE;
+
+//-----------------------------------------------------------------------------------------
+//forward definitions
+ControlSkillScrolls();
+ResetSkillScrolls();
+
+
+//-----------------------------------------------------------------------------------------
+SearchForSkillLines()
+{
+	SkillLinesNum = 0;
+	int i;
+	for( i = 0; i < CS_TEXTSCNT; i++ )
+	{
+		int spr = MenuFind( NVID_SKILLLINES, i );
+		SkillLines[ SkillLinesNum ] = spr;
+		SkillLinesNum++;
+		//if( spr != 0 )
+		//{
+			//CreateText(3,ToScreenX(GetX(spr)),ToScreenY(GetY(spr),GetZ(spr))+5000,5000,
+			//			itoa(GetDirection(spr)) + " - " + itoa(i));
+		//}
+	}
+}
+
+
+//-----------------------------------------------------------------------------------------
+SearchForSkillScrolls()
+{
+	int i;
+	for( i = 0; i < CS_TEXTSCNT; i++ )
+	{
+		SkillScrolls[ i ] = MenuFindNamed( SKILL_BTN_NAMES[ i ] );
+		if( GetVid( SkillScrolls[ i ] ) != NVID_CHANGESKILL )
+			SkillScrolls[ i ] = 0;
+	}
+}
+
+
+//-----------------------------------------------------------------------------------------
+GetSkillFromBtnNum(int BtnNum)
+{
+	int ret = SKILL_FROM_BUTTON_NUM[ BtnNum ];
+	if( ret == -1 )
+		ret = SendCommandA( -1, EXT_GETPERKSKILL );
+	return ret;
+}
+
+
+//-----------------------------------------------------------------------------------------
+ControlSkillLines()
+{
+	int i, ParamNum, Val;
+	for( i = 0; i < SkillLinesNum; i++ )
+	if(SkillLines[i])
+	{
+		//get parameter number
+		ParamNum = GetSkillFromBtnNum( i );
+		//get values
+		Val = 0;
+		if( ParamNum >= 0 )
+			Val = SendCommand( EXT_GETSKILL, CurHeroID, ParamNum, 1 );
+		//
+		Val = 255 * Val / 200;
+		if( Val > 252 )		//standard hack
+			Val = 252;
+		Action( SkillLines[ i ], ACT_CHANGE_DIRECTION, Val );
+	}
+}
+
+
+//-----------------------------------------------------------------------------------------
+SearchForTexts()
+{
+	int i, j;
+	//
+	for( i = 0; i < CS_TEXTSCNT; i++ )
+		SkillTexts[ i ] = 0;
+	//
+	CharScreenInfoText = 0;
+	if( g_iCharScrCurType == CS_GAME )
+		CharScreenInfoText = MenuFindNamed( "CS_INFO" );
+	if( CharScreenInfoText )
+	{
+		int x = GetX( CharScreenInfoText );
+		int y = GetY( CharScreenInfoText );
+		CharScreenSkillIcon = FindNearestSprite( GETSPRITE_VID( 712 ), x, y, 100 );
+	}
+	//
+	for( j = 0; j < CS_TEXTSCNT; j++ )
+	{
+		SkillTexts[ j ] = MenuFindNamed( "MENU_" + SKILL_BTN_NAMES[ j ] );
+		//Log2("SkillTexts - " + itoa(j) + "   spr = " + itoa(SkillTexts[j]));
+		//if(SkillTexts[ j ])
+		//	Log2(itoa(GetX(SkillTexts[j])) + " , " + itoa(GetY(SkillTexts[j])) + " , " + itoa(GetZ(SkillTexts[j])));
+	}
+	//
+}
+
+
+//-----------------------------------------------------------------------------------------
+ControlInfoText()
+{
+	static int PrevDir = 0;
+	int CurVid = 0;
+	int CurDir = 0;
+	//
+	if( CharScreenInfoText )
+	{
+		CurVid = MenuNVidUnderCursor();
+		CurDir = MenuNDirUnderCursor();
+		//
+		if( CurVid != 712 && CurVid != 713 )
+			CurVid = 0;
+		//
+		if( CurVid != PrevInfoVid || CurDir != PrevDir )
+		{
+			string InfoText="";
+			//
+			if(CharScreenInfoText)
+			{
+				if( CurVid )
+					InfoText = SendCommand( EXT_GETINFOTEXT, CurVid, CurDir );
+				else
+					InfoText = SendCommand( EXT_GETBRIEFINGTEXT );
+				//
+				Action( CharScreenInfoText, ACT_SET_TEXT, &InfoText );
+			}
+
+			//
+			if( CharScreenSkillIcon )
+			{
+				if( CurVid )
+				{
+					if( CurVid != GetVid( CharScreenSkillIcon ) )
+						Action( CharScreenSkillIcon, ACT_CHANGE_VID, CurVid );
+					int dir = SendCommand( EXT_GETABSDIR, CurVid, CurDir );
+					Action( CharScreenSkillIcon, ACT_CHANGE_DIRECTION, dir );
+					//
+					Action( CharScreenSkillIcon, ACT_SET_INVISIBLE, 0 );
+				}
+				else
+					Action( CharScreenSkillIcon, ACT_SET_INVISIBLE, 1 );
+			}
+		}
+		//
+		PrevInfoVid = CurVid;
+		PrevDir = CurDir;
+	}
+}
+
+
+//-----------------------------------------------------------------------------------------
+ControlTexts()
+{
+	int i, ParamNum, Val;
+	string text;
+	//*zm2006Aug09 - ну вот, я же говорил, не слушали петружгу, теперь через попу тут буду делать, чтоб багов не внести
+	bool bNetPlayerSel = false;
+	#ifdef NET_GAME_RUN
+		if(g_iCharScrCurType == CS_CHARSELECT)
+			bNetPlayerSel = true;
+	#endif
+	//
+	int implant = 0;
+	if(bNetPlayerSel)
+	{
+		int sex = SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_SEX);
+		if(GameType == 0)	//0 - deathmatch
+		{
+			if(sex == SEX_MALE)
+				implant = SendCommandC(EXT_GetIdByName, "implant_deathmatch_NET");
+			else
+				implant = SendCommandC(EXT_GetIdByName, "implant_deathmatch_NET_fem");
+		}
+		else if(GameType == 1)	//1 - cooperative
+		{
+			if(sex == SEX_MALE)
+				implant = SendCommandC(EXT_GetIdByName, "implant_standfirm_male");
+			else
+				implant = SendCommandC(EXT_GetIdByName, "implant_standfirm_female");
+		}
+		else if(GameType == 2)	//2 - career
+			implant = 0;
+	}
+	//
+	for( i = 0; i < CS_TEXTSCNT; i++ )
+	{
+		if( SkillTexts[ i ] )
+		{
+			//get parameter number
+			ParamNum = GetSkillFromBtnNum(i);
+			//
+			if( ParamNum == PLAYER_DEFENCE )
+			{
+				int armor = SendCommandA( -1, EXT_GETARMORID );
+				text = itoa( SendCommand( EXT_GETSKILL, armor, RPGARMOR_DEFENCE ) ) + "%";
+				Action( SkillTexts[ i ], ACT_SET_TEXT, &text );
+			}
+			else
+			if( ParamNum == PLAYER_NAME )
+			{
+				string buf = GetCurUserName();
+				Action( SkillTexts[ i ], ACT_SET_TEXT, &buf );
+			}
+			else
+			if( ParamNum == RPGHERO_MAXHP )
+			{
+				int iHp = SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO__HP, 1 );
+				int MaxHp = SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO_MAXHP, 1 );
+				//
+				if(bNetPlayerSel)
+				{
+					if(implant)
+					{
+						int health = SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_HEALTH );
+						health = health + SendCommand(EXT_GETSKILL, implant, RPGHERO_HEALTH );
+						//
+						int strength = SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_STRENGTH );
+						strength = strength + SendCommand(EXT_GETSKILL, implant, RPGHERO_STRENGTH );
+						//
+						//Log2("aaa. health = "+itoa(health));
+						MaxHp = 2 * health + 1 * strength / 2;		//copy-pasted from hero.lgc
+					}
+					//
+					text = itoa( MaxHp );
+				}
+				else
+				if(g_iCharScrCurType == CS_SHOPSMALL || g_iCharScrCurType == CS_CHARSELECT)	//для меню continue
+					text = itoa( MaxHp ) + " / " + itoa( MaxHp );
+				else
+					text = itoa( iHp ) + " / " + itoa( MaxHp );
+				Action( SkillTexts[ i ], ACT_SET_TEXT, &text );
+			}
+			else
+			if( ParamNum == RPGHERO_RANK || ParamNum == RPGHERO_FULLNAME )// || ParamNum == RPGHERO_EXP )
+			{
+				text = SendCommand( EXT_GETCHARSKILL, CurHeroID, ParamNum, 1 );
+				if(ParamNum == RPGHERO_RANK && giMapType != MAP_TYPE_PLAYERMENU)
+					text = "<Font=22/>" + text;
+				Action( SkillTexts[ i ], ACT_SET_TEXT, &text );
+			}
+			else
+			if(ParamNum == RPGHERO_KILLS)
+			{
+				text = itoa(GetKillsValue());
+				Action( SkillTexts[ i ], ACT_SET_TEXT, &text );
+			}
+			else
+			{
+				//get value
+				Val = 0;
+				if(ParamNum >=0)
+					Val = SendCommand( EXT_GETSKILL, CurHeroID, ParamNum, 1 );
+				//
+				if(bNetPlayerSel && implant)	//*zm2006Aug09. мы не дураки, дураки не мы
+				{
+					if(ParamNum == RPGHERO_ACCURACY || ParamNum == RPGHERO_SPEED)
+						Val = Val + SendCommand(EXT_GETSKILL, implant, ParamNum);
+				}
+
+				//
+				if(ParamNum < RPGHERO_FOR_IMPLANTS_PARAMS_COUNT ||
+					ParamNum >= RPGHERO_PERK_HEALING && ParamNum <= RPGHERO_PERK_RESISTANCE)
+				{
+					Val = Val / VIS_SKILLS_DEC;
+				}
+				text = itoa(Val);
+
+				//change font if skill is increased by implantants
+				if( !bNetPlayerSel && ParamNum >=0 && SendCommand(EXT_IFINCREASEDBYIMPLANT, CurHeroID, ParamNum, 1) )
+					text = "<Font=09/>" + text;
+
+				//
+				if( ParamNum == RPGHERO_MONEY )
+					text = "$"+text;
+				else
+				if( ParamNum == RPGHERO_EXP && !g_iSurviveMode)
+				{
+					Val = SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO_NEXTLEVELEXP, 1 );
+					if(MenuStateMM!=MENU_SURVIVE)
+						text = text + "/" + itoa( Val );
+				}
+				//
+				Action( SkillTexts[i], ACT_SET_TEXT, &text );
+				//if(SkillTexts[i])
+				//	Log2("zzz - " + itoa(i) + " - " + text);
+			}
+		}
+	}
+}
+
+
+//-----------------------------------------------------------------------------------------
+ControlHeroFace()
+{
+	int HeroFace = FindNearestSprite( GETSPRITE_VID( 390 ), 0, 0, 10000000 );
+	if( HeroFace )
+		Action( HeroFace, ACT_CHANGE_DIRECTION, SendCommandA( -1, EXT_GETHEROFACEDIR ) );
+}
+
+
+//-----------------------------------------------------------------------------------------
+GoFromCharScreenOK()
+{
+	PD_AssignSkills(giCurArmy, true);
+	//gbHideOnNextTact = true;
+	//
+	if( g_iCharScrCurType == CS_SURVIVE )
+		SelectSurvWpn();
+}
+
+
+//-----------------------------------------------------------------------------------------
+ControlCharScreen( int bHeroIsDirty, int bInit )
+{
+	if( g_iCharScrCurType == CS_NONE )
+	{
+		PrevInfoVid = 777;
+		return;
+	}
+
+	if( bInit )
+	{
+		//current perk icon
+		if( !g_iSurviveMode && MenuStateMM != MENU_SURVIVE)
+		{
+			int PerkIconDir = SendCommandA( -1, EXT_GETPERKSKILL );
+			PerkIconDir = PerkIconDir - RPGHERO_PERK_HEALING;
+			PerkIconDir = SendCommand( EXT_GETABSDIR, 713, PerkIconDir );
+			MenuAction( 713, 999999, ACT_CHANGE_DIRECTION, PerkIconDir );
+		}
+		//
+		SearchForSkillLines();
+		SearchForSkillScrolls();
+		SearchForTexts();
+	}
+
+	//
+	if( bInit || bHeroIsDirty )
+	{
+		ControlHeroFace();
+		ControlSkillLines();
+		ControlTexts();
+	}
+	//
+	ControlInfoText();
+
+	//
+	if( g_iCharScrCurType != CS_NONE )
+	{
+		ControlSkillScrolls();
+		//
+		if( g_iCharScrCurType == CS_GAME || g_iCharScrCurType == CS_SURVIVE )
+		{
+			int btn = MenuLClick();
+			if( btn && MenuNVidUnderCursor() == 718 )
+			{
+				if( btn == MenuFindNamed( "BUTT_Ok" ) )
+				{
+					//OK button pressed
+					GoFromCharScreenOK();
+				}
+				else
+				if( btn == MenuFindNamed( "BUTT_Cancel" ) && g_iCharScrCurType == CS_GAME )
+				{
+					//Cancel button pressed
+					PD_RemoveSkillIncrease(giCurArmy, true);
+					gbHideOnNextTact = true;
+				}
+				else
+				if( btn == MenuFindNamed( "CS_BTN_CLOSE" ) && g_iCharScrCurType == CS_GAME )
+				{
+					//X button pressed
+					PD_RemoveSkillIncrease(giCurArmy, true);
+					gbHideOnNextTact = true;
+				}
+			}
+		}
+	}
+}
+
+
+//-----------------------------------------------------------------------------------------
+//return true if charscreen load new .men on showing
+bCreateNewMen( int iType )
+{
+	if( iType == CS_SHOPSMALL || iType == CS_CHARSELECT || iType == CS_GAME2 || iType == CS_SURVIVE )
+		return false;
+	else
+		return true;
+}
+
+
+//-----------------------------------------------------------------------------------------
+//show or hide inventory
+ShowCharScreen( int iType, bool bShow )
+{
+	//bool bInvAvtive = !bShow;
+	//if( iType == CS_SHOPSMALL && bShow )
+	//	bInvAvtive = true;
+	//SendCommandA( -1, EXT_INVENTORYSETACTIVE, bInvAvtive );
+	//
+	g_iCharScrCurType = iType;
+	if( !bShow )
+		g_iCharScrCurType = CS_NONE;
+	//
+	string FileName = "";
+	if( !bCreateNewMen( iType ) )
+	{
+	}
+	else
+	if( iType == CS_GAME )
+		FileName = "maps\\chargame.men";
+	else
+		FileName = "maps\\character.men";
+	//
+	if( FileName != "" )
+	{
+		Log2("Show men" + itoa(bShow) + " " + FileName);
+		if( bShow )
+			MenuLoad( FileName );
+		else
+		{
+			if( CharScreenSkillIcon )
+				Destroy( CharScreenSkillIcon );
+			MenuRelease( FileName );
+		}
+	}
+
+	//
+	if( bShow )
+	{
+		ControlCharScreen( 1, 1 );
+		ResetSkillScrolls();
+	}
+	else
+	{
+		//PD_RemoveSkillIncrease(-1, true);
+		PD_AssignSkills(giCurArmy, true);
+		SetScrollTypeEx( ST_DEFAULT );
+	}
+	SetMenuPause();
+}
+
+
+//-----------------------------------------------------------------------------------------
+HideCharScreen()
+{
+	ShowCharScreen( CS_NONE, false );
+}
+
+
+//-----------------------------------------------------------------------------------------
+ToggleCharScreen( int iType )
+{
+	bool bShow = ( g_iCharScrCurType == CS_NONE );
+	Log2("ShowCharScreen from ToggleCharScreen");
+	ShowCharScreen( iType, bShow );
+}
+
+
+//-----------------------------------------------------------------------------------------
+ToggleCharScreenEx()
+{
+	gbHideOnNextTact = false;
+	HideExpAddSprite();
+	//
+	//hide old charscreen if needed
+	if( !bCreateNewMen( g_iCharScrCurType ) )
+		ShowCharScreen( g_iCharScrCurType, 0 );
+
+	//show new charscreen if needed
+	if( giMapType == MAP_TYPE_LEVEL || giMapType == MAP_TYPE_PLAYERMENU )
+	{
+		if(g_iSurviveMode)
+			ToggleCharScreen( CS_SURVIVE );
+		else
+			ToggleCharScreen( CS_GAME2 );
+	}
+	else
+	if( giMapType == MAP_TYPE_LEVELSHOP || giMapType == MAP_TYPE_SHOP )
+		ToggleCharScreen( CS_SHOP );
+	else
+		ToggleCharScreen( CS_MENU );
+
+	//show old charscreen if needed
+	if( g_iCharScrCurType == CS_NONE && PrevCharScrType != CS_NONE )
+	{
+		Log2("ShowCharScreen( PrevCharScrType, 1 )");
+		ShowCharScreen( PrevCharScrType, 1 );
+	}
+	PrevCharScrType = g_iCharScrCurType;
+}
+
+
+//-----------------------------------------------------------------------------------------
+CharScreenTact()
+{
+	bool escape = GetKey()==VK_ESCAPE && g_iCharScrCurType == CS_GAME;
+	bool bCanProcessEscape = !escape;
+	//
+    bool bInpAct = GetInputAction(IA_SHOW_INVENTORY);//IA_SHOW_CHARSCREEN
+	//if( bInpAct && g_iCharScrCurType != CS_SURVIVE )	//разрешаем вырубать только CS_SURVIVE
+		bInpAct = false;
+	if(bInpAct)
+		LogToConsole("g_iCharScrCurType = " + itoa(g_iCharScrCurType));
+
+	//show/hide character screen
+	if( ( !g_iSurviveMode || g_iCharScrCurType == CS_SURVIVE ) &&
+		( giMapType != MAP_TYPE_SHOP && giMapType != MAP_TYPE_LEVELSHOP )
+		&&
+		(	bInpAct
+			&& giMapType != MAP_TYPE_MAINMENU && giMapType != MAP_TYPE_PERKSELECT
+			&& giMapType != MAP_TYPE_PLAYERMENU && giMapType != MAP_TYPE_BRIEFING
+			//|| escape
+			|| gbHideOnNextTact && g_iCharScrCurType != CS_NONE
+		) )
+	{
+		ToggleCharScreenEx();
+	}
+
+	//
+	ControlCharScreen( Hero_IsDirty[ giCurArmy ], 0 );
+
+	//control scrolling type
+	if( g_iCharScrCurType == CS_GAME )
+	{
+        if( GetInputAction(IA_SCREEN_MOUSE_X) <= ScreenX() / 2 )
+			SetScrollTypeEx( ST_MOUSEOVER_CHARSCREEN );
+		else
+			SetScrollTypeEx( ST_CHARSCREEN );
+	}
+	//
+	ControlPluses();
+	//
+	//zmNEW2006Feb08 - хакинг, аднака (wit сказал так сделать)
+	if(MenuNVidUnderCursor() == 713 )
+		MenuAction(713, 999999, ANI_MENUSTAND);
+
+	//
+	return bCanProcessEscape;
+}
+
+
+//-----------------------------------------------------------------------------------------
+GetClickedButtonNum()
+{
+	int ret = -1;
+	//
+	int btn;
+	if( btn = MenuLClick() )
+	{
+		if( MenuNVidUnderCursor() == NVID_CHANGESKILL )
+		{
+			int i;
+			for( i = 0; i < CS_TEXTSCNT; i++ )
+			{
+				if( SkillScrolls[ i ] == btn )
+				{
+					ret = i;
+					break;
+				}
+			}
+		}
+	}
+
+	return ret;
+}
+
+
+//-----------------------------------------------------------------------------------------
+ControlSkillScrolls()
+{
+	int BtnNum = GetClickedButtonNum();
+	if( BtnNum == -1 )
+		return;
+
+	//get parameter number
+	int ParamNum = GetSkillFromBtnNum(BtnNum);
+	//
+	if(ParamNum >= 0 )
+	{
+        if( ToScreenX( GetX(SkillScrolls[ BtnNum ]) ) < GetInputAction(IA_SCREEN_MOUSE_X) )
+			PD_AddSkill(giCurArmy, true, ParamNum, +1);
+		else
+			PD_AddSkill(giCurArmy, true, ParamNum, -1);
+		//
+		//плюсиками больше не мигаем
+		iPlusShowTime = 0;
+		Genocide(2230);	//уничтожаем плюсики
+	}
+	//
+	ResetSkillScrolls();
+}
+
+
+//-----------------------------------------------------------------------------------------
+ResetSkillScrolls()
+{
+	int i;
+	int cnt = MAX_SKILL_LINE;
+	//
+	for( i = 0; i < cnt; i++ )
+	{
+		if( SkillScrolls[ i ] )
+		{
+			//get parameter number
+			int ParamNum = GetSkillFromBtnNum(i);
+			//
+			int dir = 0;
+			if( ParamNum >= 0 )
+			{
+				if( SendCommandA(-1, EXT_PDCANINCSKILL, ParamNum ) )
+					dir += 1;
+				if( SendCommandA(-1, EXT_PDCANDECSKILL, ParamNum ) )
+					dir += 2;
+			}
+
+			int AbsDir = SendCommand( EXT_GETABSDIR, GetVid( SkillScrolls[ i ] ), dir );
+			Action( SkillScrolls[ i ], ACT_CHANGE_DIRECTION, AbsDir );
+		}
+	}
+}
+
+
+//-----------------------------------------------------------------------------------------
+PD_AssignSkills(int nArmy, bool bNetSend)
+{
+#ifndef NET_GAME_RUN
+	bNetSend = false;
+#endif
+	if(!bNetSend)
+		SendCommandA(nArmy, EXT_PDASSIGNSKILLS);
+	else
+		NetSend(NS_PDASSIGNSKILLS, 0);
+	//
+	Log2("PD_AssignSkills. narmy = " + itoa(nArmy));
+	if(bNetSend)
+		Log2("send");
+	else
+		Log2("receive");
+}
+
+
+//-----------------------------------------------------------------------------------------
+PD_RemoveSkillIncrease(int nArmy, bool bNetSend)
+{
+#ifndef NET_GAME_RUN
+	bNetSend = false;
+#endif
+	if(!bNetSend)
+		SendCommandA(nArmy, EXT_PDREMOVESKILLINCREASE);
+	else
+		NetSend(NS_PDREMOVESKILLINCREASE, 0);
+	//
+	Log2("PD_RemoveSkillIncrease. narmy = " + itoa(nArmy));
+	if(bNetSend)
+		Log2("send");
+	else
+		Log2("receive");
+}
+
+
+//-----------------------------------------------------------------------------------------
+PD_AddSkill(int nArmy, bool bNetSend, int ParamNum, int val)
+{
+#ifndef NET_GAME_RUN
+	bNetSend = false;
+#endif
+	if(!bNetSend)
+		SendCommandA(nArmy, EXT_PDADDSKILL, ParamNum, val );
+	else
+		NetSend(NS_PDADDSKILL, ParamNum*val);
+	//
+	Log2("PD_AddSkill. narmy = "+itoa(nArmy)+". ParamNum = "+itoa(ParamNum)+". val = "+itoa(val));
+	if(bNetSend)
+		Log2("send");
+	else
+		Log2("receive");
+}
+

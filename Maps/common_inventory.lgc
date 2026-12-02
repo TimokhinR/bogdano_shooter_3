@@ -1,0 +1,457 @@
+#define COMMON_INVENTORY_H 1
+
+//---------------------------------------------------------------------------
+//forward definitions
+AllignInventory();
+
+//массив с мигающими плюсиками
+#define PS_CNT	13
+static int PlusSprX[PS_CNT];
+static int PlusSprY[PS_CNT];
+static int PlusSprZ[PS_CNT];
+//время показа следующего плюса
+static int iPlusShowTime = 0;
+//номер последнего показанного плюса
+static int iPlusNum = 0;
+
+
+ControlMen();
+
+//-----------------------------------------------------------------------------------------
+#define ST_DEFAULT					0
+#define ST_INVENTORY				1
+#define ST_MOUSEOVER_INVENTORY		2
+#define ST_CHARSCREEN				3
+#define ST_MOUSEOVER_CHARSCREEN		4
+#define ST_VEHICLE					5
+
+#define DEFAULT_SCROLL_SIZE_X		640
+#define DEFAULT_SCROLL_SIZE_Y		480
+
+
+
+//-----------------------------------------------------------------------------------------
+SetScrollType_prvt( int iType, int iMinX, int iMinY, int iMaxX, int iMaxY )
+{
+	int MinX = ScreenX() - DEFAULT_SCROLL_SIZE_X;
+	int MinY = ScreenY() - DEFAULT_SCROLL_SIZE_Y;
+	int MaxX = DEFAULT_SCROLL_SIZE_X;
+	int MaxY = DEFAULT_SCROLL_SIZE_Y;
+	//
+	if( iMinX < MinX )
+		iMinX = MinX;
+	if( iMinY < MinY )
+		iMinY = MinY;
+	if( iMaxX > MaxX )
+		iMaxX = MaxX;
+	if( iMaxY > MaxY )
+		iMaxY = MaxY;
+	//
+	SetScrollType( iType, iMinX, iMinY, iMaxX, iMaxY );
+}
+
+
+//-----------------------------------------------------------------------------------------
+SetScrollTypeEx( int iType )
+{
+	//
+	if( iType == ST_DEFAULT )
+	{
+		SetScrollType_prvt( SCROLL_TO_FLAGMAN_WITH_DIRECTION, 0, 0, ScreenX(), ScreenY() );
+	}
+	else
+	if( iType == ST_INVENTORY || iType == ST_MOUSEOVER_INVENTORY ||
+		iType == ST_CHARSCREEN || iType == ST_MOUSEOVER_CHARSCREEN )
+	{
+		SetScrollType_prvt( SCROLL_NONE, 0, 0, ScreenX(), ScreenY() );
+		//SetScrollType( SCROLL_NONE );
+	}
+	/*else
+	if( iType == ST_INVENTORY )
+	{
+		SetScrollType_prvt( SCROLL_TO_FLAGMAN_WITH_DIRECTION, 0, 0, ScreenX() / 2, ScreenY() );
+	}
+	else
+	if( iType == ST_MOUSEOVER_INVENTORY )
+	{
+		int X, Y;
+		X = ScreenX() / 4;
+		Y = ScreenY() / 2;
+		SetScrollType_prvt( SCROLL_TO_FLAGMAN_WITH_DIRECTION, X - 20, Y - 20, X + 20, Y + 20 );
+	}
+	else
+	if( iType == ST_CHARSCREEN )
+	{
+		SetScrollType_prvt( SCROLL_TO_FLAGMAN_WITH_DIRECTION, ScreenX() / 2, 0, ScreenX(), ScreenY() );
+	}
+	else
+	if( iType == ST_MOUSEOVER_CHARSCREEN )
+	{
+		int X, Y;
+		X = ScreenX() * 3 / 4;
+		Y = ScreenY() / 2;
+		SetScrollType_prvt( SCROLL_TO_FLAGMAN_WITH_DIRECTION, X - 20, Y - 20, X + 20, Y + 20 );
+	}*/
+	else
+	if( iType == ST_VEHICLE )
+	{
+		SetScrollType_prvt( SCROLL_FLAGMAN_IN_CENTER, 0, 0, ScreenX(), ScreenY() );
+	}
+}
+
+
+//-----------------------------------------------------------------------------------------
+//show or hide inventory
+ShowInventory( int bShow )
+{
+	LogDbg("ShowInventory " + itoa(bShow));
+	if( bShow == g_bInventoryIsShown )
+		return;
+
+	if( bShow )
+	{
+		MenuLoad("maps\\inventory.men");
+		//allign inventories first to prevent blinking
+		AllignInventory();
+		//now, show inventory
+		SendCommandA( -1, EXT_PROC_SHOWINVENTORY, 1 );
+		SetScrollTypeEx( ST_INVENTORY );
+		//
+		FindScrollers(false);
+	}
+	else
+	{
+		MenuRelease("maps\\inventory.men");
+		if( giMapType != MAP_TYPE_LEVELSHOP )
+			SendCommandA( -1, EXT_PROC_SHOWINVENTORY, 0 );
+		SetScrollTypeEx( ST_DEFAULT );
+		Genocide(2230);	//уничтожаем плюсики
+		//
+		if(Scroller2[0])
+			Destroy(Scroller2[0]);
+		if(Scroller2[1])
+			Destroy(Scroller2[1]);
+	}
+
+	//if( giMapType != MAP_TYPE_LEVELSHOP )						//zm2005Oct10??
+	//	SendCommandA( -1, EXT_INVENTORYSETACTIVE, bShow );
+
+	g_bInventoryIsShown = bShow;
+	SetMenuPause();
+}
+
+
+//-----------------------------------------------------------------------------------------
+/*ToggleInventory()
+{
+	//LogToConsole("ddd");
+	if( g_bInventoryIsShown == 0 )
+		ShowInventory( 1 );
+	else
+		ShowInventory( 0 );
+}*/
+
+
+//-----------------------------------------------------------------
+AllignInventory()
+{
+	int i, InvNum;
+
+	//
+	int buf[ INV_CNT ];
+	for( InvNum = 0; InvNum < INV_CNT; InvNum++ )
+	{
+		buf[ InvNum ] = 0;
+		string InvName = SendCommand( EXT_GETINVNAME, InvNum );
+		i = MenuFindNamed( InvName );
+		if( i )
+		{
+			int x = ToScreenX( GetX( i ) ) - ScreenX() / 2;
+			int y = ToScreenY( GetY( i ), GetZ( i ) ) - ScreenY() / 2;
+			//
+			if( GetVid( i ) == 1637 )
+			{
+				x -= 27 / 2 + 1;
+				y -= 27 / 2;
+			}
+			else
+			if( GetVid( i ) == 720 )
+			{
+				x -= 37 / 2 + 1;
+				y -= 37 / 2;
+			}
+			else
+			{
+				int InvSizeX = SendCommandA( -1, EXT_GETINVSIZEX, InvNum );
+				int InvSizeY = SendCommandA( -1, EXT_GETINVSIZEY, InvNum );
+				//
+				if( InvNum == INV_ARMOR )		//zmHACK
+				{
+					x -= ( InvSizeX ) / 2 - 1;
+					y -= InvSizeY / 2 + 2;
+				}
+				else
+				{
+					x -= ( InvSizeX + 1 ) / 2;
+					y -= InvSizeY / 2 - 1;
+				}
+			}
+
+			SetInventoryCoord( InvNum, x, y );
+			//LogToConsole("Inv " + itoa( InvNum ) + " coord set to " + itoa( x ) + ", " + itoa( y ) );
+			if( GetVid( i ) == 720 || GetVid( i ) == 1637 )
+				Destroy( i );
+			else
+			if( GetVid( i ) == 722 )
+				Action( i, ACT_SET_INVISIBLE, 1 );
+			//
+			buf[ InvNum ] = 1;
+		}
+	}
+
+	//
+	for( i = 0; i < INV_CNT; i++ )
+	{
+		if( i != INV_OBJECTS2 && i != INV_OBJECTS3 && i != INV_OBJECTS4 )
+		{
+			if( buf[ i ] == 0 )
+			{
+				SetInventoryCoord( i, 2000, 2000 );	//move it from screen
+				//LogToConsole("Inv " + itoa( i ) + " coord set to 2000, 2000" );
+			}
+		}
+	}
+	//
+	ShowPluses();
+	ControlMen();
+}
+
+
+//-----------------------------------------------------------------
+ShowPluses()
+{
+	Log2("ShowPluses");
+	//
+	if( iPlusShowTime == GetTime() )	//уже показали
+		return;
+	//
+	int i;
+	for( i = 0; i < PS_CNT; i++ )
+	{
+		int spr = MenuFindNamed("INV_EFF_"+itoa(i));
+		if(!spr)
+		{
+			PlusSprX[i] = 0; PlusSprY[i] = 0; PlusSprZ[i] = 0;
+		}
+		else
+		{
+			iPlusShowTime = GetTime();
+			PlusSprX[i] = ToScreenX( GetX(spr) );
+			PlusSprY[i] = ToScreenY( GetY(spr), GetZ(spr) );
+			PlusSprZ[i] = GetZ(spr);
+			//
+			Destroy(spr);
+		}
+	}
+	//
+	iPlusNum = 0;
+	//если нечего добавлять герою - плюсики не рожать
+	if( SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO_SKILLSTOADD ) == 0 )
+		iPlusShowTime = 0;
+}
+
+
+//-----------------------------------------------------------------
+ControlPluses()
+{
+	//обрабатываем плюсики
+	if( (g_bInventoryIsShown || giMapType == MAP_TYPE_PLAYERMENU || giMenuState == MT_SURVMENU ) &&
+													 iPlusShowTime && GetTime() > iPlusShowTime )
+	{
+		iPlusShowTime += INV_PLUS_DELTA_TIME;
+		//
+		int antibug = 20;
+		while( !PlusSprX[iPlusNum] && !PlusSprY[iPlusNum] && !PlusSprZ[iPlusNum] && antibug > 0)
+		{
+			iPlusNum++;
+			if(iPlusNum >= PS_CNT)
+				iPlusNum = 0;
+			antibug--;
+		}
+		//
+		if( PlusSprX[iPlusNum] || PlusSprY[iPlusNum] || PlusSprZ[iPlusNum] )
+			CreateSprite( 2230, PlusSprX[iPlusNum], PlusSprY[iPlusNum]+PlusSprZ[iPlusNum], PlusSprZ[iPlusNum] );
+		//
+		iPlusNum++;
+		if(iPlusNum >= PS_CNT)
+			iPlusNum = 0;
+	}
+}
+
+
+//-----------------------------------------------------------------
+InventoryTact()
+{
+	bool bCanProcessEscape = true;
+	//zmNEW2006Mar06 - если в машине, то сначала выходим (если mapping`и совпадают), а инвентарь не показываем
+	bool bCarExit = false;
+	if(Flagman(giCurArmy) && !IsCharacter(Flagman(giCurArmy)) && GetInputAction(IA_SHOW_INVENTORY)
+		&& GetInputAction(IA_CAR_ESCAPE) )
+	{
+		bCarExit = true;
+	}
+
+	//show/hide inventory
+	if( Flagman( giCurArmy ) && !bCarExit
+		&& giMapType != MAP_TYPE_MAINMENU && giMapType != MAP_TYPE_PERKSELECT
+		&& giMapType != MAP_TYPE_PLAYERMENU && giMapType != MAP_TYPE_BRIEFING )
+	{
+        if( GetInputAction(IA_SHOW_INVENTORY) )
+		{
+			if( g_iSurviveMode && !GetSurvStandFirm(giCurLevSurv) )//карьера
+			{
+				if(giMenuState == MT_SURVMENU)	//закрываем меню survive
+				{
+					GoFromCharScreenOK();
+					CloseMenuWndAndAssign();
+				}
+				else
+				if( giMenuState != MT_NOMENU )	//закрываем опции
+					CloseMenuWndAndAssign();
+				else
+				if(!CanShowSurvMen())
+					LoadOptions();
+			}
+			else
+			if( giMenuState == MT_NOMENU)	
+			{
+				//*zm060720
+				//теперь в машинках ввобще ничего не показываем
+				if(Flagman(giCurArmy) && !IsCharacter(Flagman(giCurArmy)))
+				{
+				}
+				else
+				if(!g_iSurviveMode)	//не survive - *zm060706
+					CreateOptionsMenu(MT_INVMENU);
+				else
+					LoadOptions();
+			}
+			else
+			if( giMenuState == MT_PAUSEMENU || giMenuState == MT_INVMENU
+				|| giMenuState == MT_LOGSMENU || giMenuState == MT_SHOPMENU || giMenuState == MT_STATMENU)
+			{
+				CloseMenuWndAndAssign();
+			}
+		}
+	}
+	//
+	int btn = MenuLClick();
+	if( btn && MenuNVidUnderCursor() == 718 && btn == MenuFindNamed( "INV_BTN_CLOSE" ) )
+		CloseMenuWndAndAssign();	//ShowInventory( 0 );
+
+	//
+	if( g_bInventoryIsShown )
+	{
+        if( GetInputAction(IA_SCREEN_MOUSE_X) >= ScreenX() / 2 + 30 )
+			SetScrollTypeEx( ST_MOUSEOVER_INVENTORY );
+		else
+			SetScrollTypeEx( ST_INVENTORY );
+		//
+		int InvGrndSpr = FindNearestSprite( GETSPRITE_VID( 2224 ), 0, 0, 10000000 );
+		if( InvGrndSpr )
+		{
+			bool vis = SendCommand(EXT_bShowInvGrnd);
+			Action( InvGrndSpr, ACT_SET_INVISIBLE, !vis );
+		}
+	}
+	//
+	int iSpr = 0;
+	if(GetVidData(2223, VID_EXIST))
+		iSpr = MenuFind( 2223 , 999999 );
+	ControlLives(iSpr);
+	ControlPluses();
+	if( g_bInventoryIsShown || giMapType == MAP_TYPE_LEVELSHOP)
+		ControlMen();
+	//
+	if( giMapType != MAP_TYPE_LEVELSHOP && giMapType != MAP_TYPE_SHOP )
+		ControlScrollers(false);
+	//
+	return bCanProcessEscape;
+}
+
+
+//-----------------------------------------------------------------
+ControlMen()
+{
+	int iAmmoIdUnderMouse = 0;
+	//
+	int i;
+	for(i = 0; i < 5; i++)
+    {
+   		int vid = Call_ii(EXT_GetInvAmmoVid, i, 0);
+		int num = Call_ii(EXT_GetInvAmmoVid, i, 1);
+		int max = Call_ii(EXT_GetInvAmmoVid, i, 2);
+   		//
+    	//
+    	int spr = MenuFindNamed("SHOP_AMMO_"+itoa(i+1));
+    	if(spr)
+    	{
+			int x1 = ToScreenX(GetX(spr)) - 20;
+			int x2 = ToScreenX(GetX(spr)) + 20;
+			int y1 = ToScreenY(GetY(spr), GetZ(spr)) - 20;
+			int y2 = ToScreenY(GetY(spr), GetZ(spr)) + 20;
+			int x = ToScreenX(GetInputAction(IA_MOUSE_X));
+			int y = ToScreenY(GetInputAction(IA_MOUSE_Y));
+			bool bHit = (x >= x1 && x <= x2 && y >= y1 && y <= y2);
+			//
+    		if(vid == 0 || num == 0)
+    		{
+    			Action(spr, ACT_SET_INVISIBLE, 1);
+    			if(GetInputAction(IM_LBUTTONCLICK) && bHit)
+	    			SendCommand(EXT_ShowItemInfoById, Call_ii(EXT_GetInvAmmoVid, i, 5), 1);
+			}
+			else
+			{
+    			Action(spr, ACT_SET_INVISIBLE, 0);
+    			if(GetVid(spr) != vid)
+	    			Action(spr, ACT_CHANGE_VID, vid);
+				//
+				int dir = Call_ii(EXT_GetInvAmmoVid, i, 3);
+	   			dir = Call_ii(EXT_GETABSDIR, GetVid(spr), dir);
+   				Action(spr, ACT_CHANGE_DIRECTION, dir);
+				if(bHit)
+					iAmmoIdUnderMouse = Call_ii(EXT_GetInvAmmoVid, i, 4);
+			}
+    	}
+		//
+    	spr = MenuFindNamed("SHOP_AMMOBAR_"+itoa(i+1));
+    	if(spr)
+    	{
+    		int dir = 0;
+			if(vid != 0 && max)
+			{
+				if(num > max)
+					num = max;
+   				dir = (GetVidData(GetVid(spr), VID_NO_DIR)-1) * num / max;
+   				if(dir == 0 && num > 0)
+   					dir = 1;
+				dir = Call_ii(EXT_GETABSDIR, GetVid(spr), dir);
+			}
+   			//
+   			Action(spr, ACT_CHANGE_DIRECTION, dir);
+    	}
+    	//
+    	spr = MenuFindNamed("IF_WPN_"+itoa(i+1));
+    	if(spr)
+    	{
+    		//if(vid == 0 || num == 0)
+    			Action(spr, ACT_SET_INVISIBLE, 1);
+    		//else
+			//	Action(spr, ACT_SET_INVISIBLE, 0);
+    	}
+    }
+    //
+    //инфо выводим если надо
+	SendCommand(EXT_ShowItemInfoById, iAmmoIdUnderMouse, 0);
+}
+

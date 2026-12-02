@@ -1,0 +1,342 @@
+#define COMMON_COMPAIGN_H 1
+
+#include "maps\compaign_birth.lgc"
+#ifndef MONSTERS_H
+    #include "maps\monsters.lgc"
+#endif
+
+#ifndef UTIL_MUSIC_H
+    #include "maps\util_music.lgc"
+#endif
+
+#ifndef I_RPGBASEOBJECTCONST_H
+    #include "maps/iRPGBaseObjectConst.h"
+#endif
+
+#ifndef UTIL_SHOP_H
+    #include "maps\util_shop.lgc"
+#endif
+
+//------------------------------------------------------------------------------------------
+//коэффициенты дл€ полоски скачки информации
+
+//врем€ в msec, через кот. обрываетс€ закачка, если не было посылки event`а
+#define LOADINF_MAX_DELAY        300
+//длительность закачки
+#define LOADINF_LOAD_LEN         10000
+//рассто€ние полоски закачки от низа экрана
+#define LOADINF_SPR_DELTAY       170
+//рассто€ние текста об успешной закачке от низа экрана
+#define LOADINF_SPR_DELTAY_TEXT      150
+
+//------------------------------------------------------------------------------------------
+AdditionalCampaignTact();
+
+
+//------------------------------------------------------------------------------------------
+CompaignGameTact()
+{
+#ifndef Z_SURVIVE
+    AdditionalCampaignTact();
+#endif
+    //
+    if( !Flagman(0) )
+        return;
+
+    //music changing
+    if( Action1 != -1 )
+    {
+        PlayMusic( Action1, LOOP_TYPE_CUSTOM );
+
+        //delete flag
+        Action1 = -1;
+    }
+
+    //exp adding
+    if( Action2 != -1 )
+    {
+        SendCommandA( -2, EXT_ADDSKILL, RPGHERO_EXP, Action2, true );
+        //delete flag
+        Action2 = -1;
+    }
+
+    //money adding
+    if( Action3 != -1 )
+    {
+        SendCommandA( -2, EXT_ADDSKILL, RPGHERO_MONEY, Action3, true );
+        //delete flag
+        Action3 = -1;
+    }
+
+    //item adding
+    if( Action4 != -1 )
+    {
+        SendCommandA( -1, EXT_ADDITEMBYBASEID, Action4 );
+        //delete flag
+        Action4 = -1;
+    }
+
+    //killing some sprites
+    if( Action5 != -1 )
+    {
+        Log2("Action5 - " + itoa(Action5));
+        SendCommand( EXT_KILLOBJECTS, Action5 );
+        //delete flag
+        Action5 = -1;
+    }
+
+    //show shop
+    if( Action6 != -1 )
+    {
+        bLegalShop = true;
+        if( giMapType == MAP_TYPE_LEVEL )
+            CreateOptionsMenu(MT_SHOPMENU);//CreateShop();
+        //delete flag
+        Action6 = -1;
+    }
+
+    //win
+    if( Action8 != 0 )
+    {
+    	Log2("Action8 != 0");
+        Win(false);
+        //delete flag
+        Action8 = 0;
+    }
+
+    //instant win
+    if( Action9 != 0 )
+    {
+    	Log2("Action9 != 0");
+        InstantWin();
+        //delete flag
+        Action9 = 0;
+    }
+
+    //вырубать фонарик через 2000 msec
+    /*static int iTimeOff = 0;
+    iff( Action12 == 3 )
+        iTimeOff = GetTime();
+    if(iTimeOff && GetTime() - iTimeOff >= 2000 )
+    {
+        SpotLightOff(giCurArmy);
+        iTimeOff = 0;
+    }*/
+
+	//
+    if(Action50 == 2)
+    {
+    	if(!Flagman(0))
+    		Action50 = 3;
+		else
+		if(SizeTo(Flagman(0), giLastShopX, giLastShopY) > 70)
+    		Action50 = 3;
+    }
+	//
+    if(Action51 == 2)
+    {
+    	if(!Flagman(0))
+    		Action51 = 3;
+		else
+		if(SizeTo(Flagman(0), giLastShopX, giLastShopY) > 70)
+    		Action51 = 3;
+    }
+}
+
+
+/*#ifndef F770_14
+//------------------------------------------------------------------------------------------
+//выбрасывание динамита из инвентар€
+F770_14( int unit )
+{
+	//убираем динамит из инвента€р геро€
+	SendCommandA( -1, EXT_REMOVEITEMIFHAS, ITM_DYNAMITE );
+}
+#endif*/
+
+
+//провал миссий
+//------------------------------------------------------------------------------------------
+F1160_15( int unit ) { if(GetQuestLevNum(giCurLevCmpgn) != 9) FailCurQuest(); }
+F1160_16( int unit ){ F1160_15( unit ); }
+//------------------------------------------------------------------------------------------
+F1170_15( int unit ) { if(GetQuestLevNum(giCurLevCmpgn) != 9) FailCurQuest(); }
+F1170_16( int unit ){ F1170_15( unit ); }
+//------------------------------------------------------------------------------------------
+F1180_15( int unit ) { if(GetQuestLevNum(giCurLevCmpgn) != 9) FailCurQuest(); }
+F1180_16( int unit ){ F1180_15( unit ); }
+//------------------------------------------------------------------------------------------
+F1182_15( int unit ){ if(GetQuestLevNum(giCurLevCmpgn) != 9) FailCurQuest(); }
+F1182_16( int unit ){ F1182_15( unit ); }
+//------------------------------------------------------------------------------------------
+
+
+//------------------------------------------------------------------------------------------
+//проверка на наличие монстров на карте
+CheckMonstOnMap()
+{
+    int i;
+    int no_monster = 0;
+    for( i = 0; i < sizeof(MonstersVid)/4; i++ )
+        no_monster += GetVidData(MonstersVid[i],VID_COUNT1);
+    //
+    return no_monster;
+    //iff( !no_monster )
+    //      Win(false);
+}
+
+
+//------------------------------------------------------------------------------------------
+static int StartLoadTime = 0;
+static int LastLoadTime = 0;
+static int CompleteTime = 0;
+static int LoadInfUnit = 0;
+static int LoadedCnt = 0;
+//
+static int giLvl10CompleteTime = 0;
+//------------------------------------------------------------------------------------------
+ScriptEvent16( int unit, int var1, int var2 )
+{
+	if(!LastLoadTime)
+		StartLoadTime = GetTime();
+	LastLoadTime = GetTime();
+	LoadInfUnit = unit;
+}
+
+
+RefreshLoadInfSpr();
+//------------------------------------------------------------------------------------------
+AdditionalCampaignTact()
+{
+	if(GetQuestLevNum(giCurLevCmpgn) == 10)
+	{
+		//загрузка данных
+		if( LastLoadTime > 0 && GetTime() - LastLoadTime > LOADINF_MAX_DELAY )
+			LastLoadTime = 0;
+		if( LastLoadTime > 0 && GetTime() - StartLoadTime > LOADINF_LOAD_LEN )
+		{
+			//успешно завершили загрузку
+			if(LoadInfUnit)
+			{
+				//string name = SendCommand(EXT_GETSPRITENAME, LoadInfUnit);
+				//послать Ѕиру
+				//Action10=itoa(name);
+				//уничтожаем скрипт
+				Destroy(LoadInfUnit);
+				LoadInfUnit = 0;
+				LoadedCnt++;
+				//
+				Action19 = 1;
+			}
+			//помигать надписью
+			CompleteTime = GetTime();
+		}
+		if(GetTime() - CompleteTime >= 5000)
+			CompleteTime = 0;
+		RefreshLoadInfSpr();
+	}
+
+/*
+    //zm2006Feb06 - задержка 2 секунды
+    if( giLvl10CompleteTime && GetTime() - giLvl10CompleteTime >= 2000 )
+        SendCommand( EXT_SETQUESTSTATE, 1, 58, QS_BEGUN );
+    }
+
+    //
+    if( GetQuestLevNum(giCurLevCmpgn) == 9 )
+    {
+    //на начало квеста 1_56
+    int State = SendCommand( EXT_GETQUESTSSTATE, 0, 56, 1 );
+    iff( State & QS_BEGUN )
+    {
+        Log2("( EXT_GETQUESTSSTATE, 1, 56 )");
+        //
+        int i;
+        for( i=FirstSprite(); i; i=NextSprite() )
+        {
+        if( GetVid(i) == 3020 )
+        {
+            Log2("robot 3020 to army 3");
+            //3020 -> 3-€ арми€
+            Action( i, ACT_SET_ARMY, 3 );
+            //отменить все действи€
+            Action( i, ACT_SET_COMMAND, COM_NONE, 0 );
+        }
+        }
+    }
+    }
+    //
+    if(giCurLevCmpgnReal == 9 || Z_DEBUG2)	//уровень 7-3
+    {
+    	int num = SendCommand(EXT_GetNamedMonst, 1);
+    	iff(num == 0 && !Z_DEBUG2)
+    	{
+    		Action10 = 2;
+    		Log2("Action10 = 2");
+    		ForceSubQuestText = "";
+    	}
+    	//
+    	iff(Action10 == 1)
+    		ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 0, 100, 777);
+    }*/
+}
+
+
+//------------------------------------------------------------------------------------------
+DestrLev10Texts()
+{
+	if(InfSpr)
+		Destroy(InfSpr);
+	if(InfText)
+		Destroy(InfText);
+}
+
+
+//------------------------------------------------------------------------------------------
+RefreshLoadInfSpr()
+{
+    if(!LastLoadTime && InfSpr)
+    {
+			Destroy(InfSpr);
+			//*zm2006Jul26 - чтобы при смене надписи она удалилиась, т.к. координаты теперь разные
+			Destroy(InfText);
+		}
+    //
+    if(LastLoadTime && !InfSpr && giMenuState == MT_NOMENU)
+        InfSpr = CreateSprite(2240, ScreenX() / 2, ScreenY() - LOADINF_SPR_DELTAY + 5000, 5000);
+    //
+    if(!InfSpr && InfText && !CompleteTime)
+        Destroy(InfText);
+		//
+    if((InfSpr||CompleteTime) && !InfText && giMenuState == MT_NOMENU && !gbRadioDlg)
+    {
+    	int yy = LOADINF_SPR_DELTAY;
+    	if(CompleteTime)
+    		yy = LOADINF_SPR_DELTAY_TEXT;
+        InfText = CreateText(5, ScreenX() / 2, ScreenY() - yy + 20 + 5000, 5000, "", BEH_CENTER);
+		}
+    //
+    if(InfSpr)
+    {
+        int Progress = 256 * ( GetTime() - StartLoadTime ) / LOADINF_LOAD_LEN;
+        if( Progress > 252 )        //traditional hack
+            Progress = 252;
+        Action( InfSpr, ACT_CHANGE_DIRECTION, Progress );
+    }
+    if(InfText)
+    {
+        string text;
+        if(CompleteTime && !InfSpr)
+            text = GetString( "missions", "DataLoaded" );
+        else
+            text = GetString( "missions", "DataLoading" );
+        //мигаем
+        if( CompleteTime && (GetTime() - CompleteTime)%1000 >700 )
+            text = "";
+        //
+        Action(InfText,ACT_SET_TEXT,&text);
+    }
+}
+
+
+#include "maps\common_event.lgc"

@@ -1,0 +1,29 @@
+//----------------------------------------------------------------------------
+//  @brief
+//        file with constants for getting vehicle constants.
+
+//  @ingroup
+    
+//  2004Oct11 created. Zmanovsky Peter.
+//  (C) 2004    Sigma-Team
+//-----------------------------------------------------------------------------
+
+//---------------------------------------------------------------------------------------
+#define GET_VEHICLE_AIR_RESISTANCE					0
+#define GET_VEHICLE_FRICTION_RESISTANCE				1
+#define GET_VEHICLE_STIFFNESS_REAR					2
+#define GET_VEHICLE_STIFFNESS_FRONT					3
+#define GET_VEHICLE_MAX_GRIP						4
+#define GET_VEHICLE_ACCELERATION_FORCE				5
+#define GET_VEHICLE_MASS							6
+#define GET_VEHICLE_INERTIA							7
+#define GET_VEHICLE_MAX_SPEED						8
+#define GET_VEHICLE_FRONT_WHEELS_TO_CG_DIST			9
+#define GET_VEHICLE_REAR_WHEELS_TO_CG_DIST			10
+#define GET_VEHICLE_MAX_STEER_ANGLE					11
+#define GET_VEHICLE_STEER_SPEED						12
+
+
+//for scripts
+static int UnneededVariablexfvkjs54937sj;
+

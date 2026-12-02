@@ -1,0 +1,37 @@
+//---------------------------------------------------------------------------------------
+//опыт для достижения первого уровня
+#define FIRST_LEVEL_EXP                                          1000
+
+//опыт, после которого значение опыта следующего уровня не удваивается,
+//а увеличивается на DELTA_LEVEL_EXP
+#define EXTREMUM_LEVEL_EXP                                       512000
+
+//значение, на которое увеличивается опыт следующего уровня после EXTREMUM_LEVEL_EXP
+#define DELTA_LEVEL_EXP                                          256000
+
+//минимальное значение разброса для оружия
+#define AIM_RANGE_MIN_VAL                                        0
+
+//минимальное значение разброса для ShortGun'ов
+//если слишком большое, то аккуратность просто не влияет на ружья
+#define AIM_RANGE_SHORTGUN_MIN_VAL                               99999
+
+//коэффициент (в процентах), на кот. умножается DamageMin и DamageMax при максимальной точности
+#define DAMAGE_MULT_KOEFF                                         220
+//аналогично для "hand" weapon
+//#define DAMAGE_MULT_KOEFF_HAND                                     5
+
+//на сколько отличается в меньшую сторону DamageMin от DamageMax при максимальной точности
+#define DAMAGE_MIN_DELTA_FROM_DAMAGE_MAX                         1
+
+//минимальная защита брони, выставляемая в weapon.cfg
+//#define MIN_REAL_DEFENCE        10
+//максимальная защита брони, выставляемая в weapon.cfg
+//#define MAX_REAL_DEFENCE        90
+//защита брони при скилле героя Armor=200 для MIN_REAL_DEFENCE
+//#define MIN_ABS_DEFENCE            50
+//защита брони при скилле героя Armor=200 для MAX_REAL_DEFENCE
+//#define MAX_ABS_DEFENCE            99
+
+//ненужная скриптовая переменная. без неё не работает.
+static int UnnededVarknkgigihkj;
