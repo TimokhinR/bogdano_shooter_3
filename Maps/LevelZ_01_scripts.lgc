@@ -6,6 +6,9 @@
 //  (C) 2008    Sigma-Team
 //-----------------------------------------------------------------------------
 
+#define LEVEL1_BILLBOARD_VID 3504
+#define LEVEL1_ATB_TEXTURE_VID 3505
+
 //Action12 = 1 - подняли рацию
 //Action12 = 2 - посетили знак вопроса возле бензоколонки
 //Action11 = 1 - получили задание поднять динамит
@@ -43,6 +46,14 @@ LevelTact()
 LoadLevelScripts()
 {
 	int spr;
+	if(GetVidData(LEVEL1_ATB_TEXTURE_VID, VID_EXIST))
+	{
+		for(spr = FirstSprite(); spr; spr = NextSprite())
+		{
+			if(GetVid(spr) == LEVEL1_BILLBOARD_VID)
+				Action(spr, ACT_SET_TEXTURE_VID, LEVEL1_ATB_TEXTURE_VID);
+		}
+	}
 	//
 	//спрайт закладки динамита
 	g_spr01 = GetSprite(GETSPRITE_VID(1360), 3978, 1366);
