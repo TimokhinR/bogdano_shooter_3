@@ -1,0 +1,131 @@
+#define LEVELZ_14_SCRIPTS	aaa
+//----------------------------------------------------------------------------
+//  @brief
+//  @ingroup
+   
+//  (C) 2008    Sigma-Team
+//-----------------------------------------------------------------------------
+
+//Action11 = 1 - дали задание уничтожить колбы
+//Action11 = 2 - все колбы уничтожены
+
+//Action12 - для Бира запихиваем кол-во уничтоженных колб
+
+//Action16 - 1 - игрок male
+//Action16 - 2 - игрок female
+
+int g_spr01 = 0;	//колба1
+int g_spr02 = 0;	//колба1
+int g_spr03 = 0;	//колба1
+int g_spr04 = 0;	//колба1
+//int g_spr05 = 0;	//колба1
+
+
+//------------------------------------------------------------------------------------------
+LevelTact()
+{
+	iff(Action11 == 1)
+	{
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 14, 1);
+		ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 14, 2);
+        if ( SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_SEX) == SEX_MALE )
+            Action16 = 1;
+        else
+            Action16 = 2;
+	}
+	//
+	int cnt = 0;
+	if(!g_spr01)cnt++;
+	if(!g_spr02)cnt++;
+	if(!g_spr03)cnt++;
+	if(!g_spr04)cnt++;
+	//
+	iff(cnt == 1)
+	{
+		Action12 = cnt;
+		ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 14, 3);
+	}
+	iff(cnt == 2)
+	{
+		Action12 = cnt;
+		ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 14, 4);
+	}
+	iff(cnt == 3)
+	{
+		Action12 = cnt;
+		ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 14, 5);
+	}
+	iff(cnt == 4)
+	{
+		Action11 = 2;
+		Action12 = cnt;
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 14, 6);
+		ForceSubQuestText = "";
+	}
+	//
+	if(Z_DEBUG && GetKey() == 'y')
+	{
+		if(g_spr01) Log2("g_spr01");
+		if(g_spr02) Log2("g_spr02");
+		if(g_spr03) Log2("g_spr03");
+		if(g_spr04) Log2("g_spr04");
+		//if(g_spr05) Log2("g_spr05");
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadLevelScripts()
+{
+	int spr, spr01, spr02;
+	//стираем ненужные
+	//spr = GetSpriteByNameDelName("Obj005");
+	//
+	//
+	spr01 = GetSpriteByNameDelName("Obj001"); if(!spr01) Log2("!!!screrror 01");//вопросик
+	g_spr01 = GetSpriteByNameDelName("Obj002"); if(!g_spr01) Log2("!!!screrror 02");//колба
+	g_spr02 = GetSpriteByNameDelName("Obj003"); if(!g_spr02) Log2("!!!screrror 03");//колба
+	g_spr03 = GetSpriteByNameDelName("Obj004"); if(!g_spr03) Log2("!!!screrror 04");//колба
+	g_spr04 = GetSpriteByNameDelName("Obj005"); if(!g_spr04) Log2("!!!screrror 05");//колба
+	//g_spr05 = GetSpriteByNameDelName("Obj006"); if(!g_spr05) Log2("!!!screrror 06");//колба
+	spr02 = GetSpriteByNameDelName("Obj007"); if(!spr02) Log2("!!!screrror 07");//win
+	//
+	spr = spr01;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 40);
+        if ( SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_SEX) == SEX_MALE )
+    		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 14, 11);
+        else
+    		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 14, 1);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+		AddCommand(spr, ACT_SCRIPT_VAR, 11, 1);
+	}
+	//
+	spr = spr02;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		Action(spr, ACT_SET_INVISIBLE, 1);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 11, 2);
+		AddCommand(spr, ACT_SET_INVISIBLE, 0);
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 100);
+		AddCommand(spr, ACT_SCRIPT_VAR, 9, 1);		//InstantWin
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+F2375_DESTROY(int unit)
+{
+	if(g_spr01 == unit) g_spr01 = 0;
+	if(g_spr02 == unit) g_spr02 = 0;
+	if(g_spr03 == unit) g_spr03 = 0;
+	if(g_spr04 == unit) g_spr04 = 0;
+	//if(g_spr05 == unit) g_spr05 = 0;
+}
+

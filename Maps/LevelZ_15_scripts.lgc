@@ -1,0 +1,398 @@
+#define LEVELZ_15_SCRIPTS	aaa
+//----------------------------------------------------------------------------
+//  @brief
+//  @ingroup
+   
+//  (C) 2008    Sigma-Team
+//-----------------------------------------------------------------------------
+
+#include "maps\util_queen.lgc"
+
+//Action11 = 1 -
+//Action11 = 2 -
+
+//Action12 - 2 -
+//Action12 - 3 - когда босс 1-ой фазы умер - посылаем Биру
+
+//Action13 - 1 - врубается, когда игрок становится goal-ом для босса
+//Action13 - 2 - у босса 40% жизни
+//Action13 - 3 - у босса 4010 40% жизни
+
+//Action16 - 1 - игрок male
+//Action16 - 2 - игрок female
+
+//Action17 - 1 - родился 4013
+
+//Action18 - 1 - умер 4014
+//--------------Action18 - 3 - произносим секс зависимый диалог
+
+
+#define L015_PATHS_CNT		7
+#define NVID_SHIELD			4016
+#define KARLIK_SHIELD_Z		17
+
+int g_spr01 = 0;
+int giBigBoss = 0;
+int giBossKarlik = 0;
+//int giBossKarlikBehave = 0;
+//int giBossKarlikMoveMask = 0;
+//int giBossKarlikHP = 0;
+int giKarlikBattle = 0;
+int giKarlikShield = 0;
+int giKarlikNoShieldTime = 0;
+bool gbBigBossDeath = false;
+bool gbKarlikBossDeath = false;
+//
+#define MAX_KARL_PATH			500
+int g_iKarlikPathCnt = 0;
+int g_aKarlikPathX[MAX_KARL_PATH];
+int g_aKarlikPathY[MAX_KARL_PATH];
+int g_iCurKarlikPath = 0;
+int BossX, BossY, BossZ;
+
+
+
+
+
+//------------------------------------------------------------------------------------------
+FindKarlikPath()
+{
+	int i;
+	int spr = FindNearestSprite(GETSPRITE_VID(3858), 8489, 2952, 200);
+	if(spr)
+	{
+		g_iKarlikPathCnt = Call_ii(EXT_FindKarlikPath, spr, 0);
+		if(g_iKarlikPathCnt > MAX_KARL_PATH)
+			g_iKarlikPathCnt = MAX_KARL_PATH;
+		Log2(";------------g_aKarlikPath "+itoa(g_iKarlikPathCnt));
+		for(i = 0; i < g_iKarlikPathCnt; i++)
+		{
+			g_aKarlikPathX[i] = SendCommand(EXT_FindKarlikPath, spr, 1, i);
+			g_aKarlikPathY[i] = SendCommand(EXT_FindKarlikPath, spr, 2, i);
+			if(Z_DEBUG)
+				Log2(itoa(i) + ". x = " + itoa(g_aKarlikPathX[i]) + ". y = " + itoa(g_aKarlikPathY[i]));
+		}
+		Action(spr, ANI_DEATH);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+LevelTact()
+{
+	iff(1)
+	{
+		BossPrevPhaseHp = 0;
+		BossMaxHp = 0;
+		//
+		FindKarlikPath();
+        if ( SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_SEX) == SEX_MALE )
+            Action16 = 1;
+        else
+            Action16 = 2;
+	}
+
+
+	//
+	iff(GetVidData(2398,VID_COUNT) + GetVidData(2399,VID_COUNT) == 0)
+		giKarlikNoShieldTime = GetTime() + 9999999;
+	//
+	BossTact();
+	giBigBoss = FindNearestSprite(GETSPRITE_VID(4004), 0, 0, 100000);
+	//
+	int i;
+    iff(Action17 == 2)//уничтожаем босса 4013
+    {
+        Action(FindNearestSprite(GETSPRITE_VID(4013), 0, 0, 100000), ANI_DEATH);
+    }
+	iff(Action13 == 1)
+	{
+		Boss = giBigBoss;
+	    BossPrevPhaseHp = 0;
+	    if(Boss)
+		    BossMaxHp = GetVidData(GetVid(Boss), VID_MAXHP1);
+	}
+	iff(giBossKarlik && giKarlikBattle && Action12 == 4)
+	{
+		Boss = giBossKarlik;
+	    BossPrevPhaseHp = 0;
+	    if(Boss)
+		    BossMaxHp = GetVidData(GetVid(giBossKarlik), VID_MAXHP1);
+	}
+	//
+	iff(Boss && GetVid(Boss) == 4004 && Action(Boss, ACT_GET_HP) <= BossMaxHp * 40 / 100)
+	{
+		Action13 = 2;
+		Log2("Action13 = 2");
+	}
+    iff(Boss && GetVid(Boss) == 4010 && Action(Boss, ACT_GET_HP) <= BossMaxHp * 40 / 100)
+	{
+		Action13 = 3;
+		Log2("Action13 = 3");
+	}
+    iff( GetVidData(2398, VID_COUNT) == 0 && GetVidData(2399, VID_COUNT) == 0)
+    {
+		Action13 = 3;
+		Log2("Action13 = 3 second");
+	}
+	//
+	static int way = -1;
+	//
+	iff(0)//Z_DEBUG)
+		way = 6;
+	//
+	if(giBossKarlik && Action(giBossKarlik, ACT_GET_COMMAND) == COM_NONE)
+	{
+		static int g_path[L015_PATHS_CNT];
+		iff(1)
+		{
+			/*
+			for(i = 0; i < L015_PATHS_CNT; i++)
+			{
+				g_path[i] = GetSpriteByName(Printf("PATH_%d", i+1));
+				//Log2("PATH_"+itoa(i+1)+". x = " + itoa(GetX(g_path[i]))+". y = " + itoa(GetY(g_path[i])));
+			}//*/
+			//*
+			g_path[0] = CreateSprite(922, 11124, 4480, 0, 0);
+			g_path[1] = CreateSprite(922, 10518, 4986, 0, 0);
+			g_path[2] = CreateSprite(922, 10609, 4016, 0, 0);
+			g_path[3] = CreateSprite(922, 9887, 4526, 0, 0);
+			g_path[4] = CreateSprite(922, 9202, 3070, 0, 0);
+			g_path[5] = CreateSprite(922, 8667, 3473, 0, 0);
+			g_path[6] = CreateSprite(922, 8464, 2952, 0, 0);//*/
+		}
+		//
+		int next = -1;
+		iff(way == -1 && g_path[0] && g_path[1])
+		{
+			int s1 = SizeTo(giBossKarlik, GetX(g_path[0]), GetY(g_path[0]));
+			int s2 = SizeTo(giBossKarlik, GetX(g_path[1]), GetY(g_path[1]));
+			if(s1 < s2)
+				next = 0;
+			else
+				next = 1;
+		}
+		//
+		iff(way == 0 || way == 1)
+			next = way + 2;
+		//
+		iff(way == 2 || way == 3)
+			next = way + 2;
+		//
+		iff(way == 4 || way == 5)
+			next = 6;
+		//
+		iff(way == 6)
+		{
+			//Action(giBossKarlik, ACT_SET_BEHAVE, giBossKarlikBehave);
+		    //SetVidData(4010, VID_MOVE_MASK, giBossKarlikMoveMask);
+		    //Action(giBossKarlik, ACT_SET_HP, giBossKarlikHP);
+
+		    //Action(giBossKarlik, ACT_CHANGE_VID, 4010);
+		    int x = GetX(giBossKarlik);
+		    int y = GetY(giBossKarlik);
+		    int z = GetZ(giBossKarlik);
+			int dir = GetDirection(giBossKarlik);
+			Destroy(giBossKarlik);
+			giBossKarlik = CreateSprite(4010, x, y, z, dir);
+		    //
+		    giKarlikBattle = 1;
+		}
+		//
+		if(next >= 0 && next < L015_PATHS_CNT)
+		{
+			int x = GetX(g_path[next]);
+			int y = GetY(g_path[next]);
+			Action(giBossKarlik, ACT_MOVE, x, y, GetGroundZ(x, y));
+			way = next;
+			Log2("way = " + itoa(way));
+		}
+	}
+	//
+	if(giBigBoss)
+	{
+		int link = Action(giBigBoss, ACT_GET_LINK);
+		iff(link && Action(link, ACT_GET_GOAL) == Flagman(0))
+		{
+			Action13 = 1;
+			Log2("Action13 = 1");
+		}
+	}
+	//
+	if(giKarlikBattle)
+	{
+		//CreateEffectLink(giBossKarlik, NVID_SHIELD, 0);
+		//
+		if(GetTime() > giKarlikNoShieldTime)
+			giKarlikNoShieldTime = 0;
+		//
+		if(!giKarlikShield && !giKarlikNoShieldTime)
+			giKarlikShield = CreateEffectLink(giBossKarlik, NVID_SHIELD, KARLIK_SHIELD_Z);
+		//
+		if(giKarlikShield && giKarlikNoShieldTime)
+		{
+			DeleteEffectLink(giBossKarlik, NVID_SHIELD);
+			giKarlikShield = 0;
+		}
+	}
+	//
+	if(giKarlikBattle)
+	{
+		iff(1)
+			Action(giBossKarlik, ACT_SET_BEHAVE, 0);	//test
+		//
+		if(Action(giBossKarlik, ACT_GET_COMMAND) == COM_NONE)
+		{
+			static int prevAttack = -1;
+			if(/*giKarlikShield && */prevAttack != g_iCurKarlikPath)
+			{
+				Action(giBossKarlik, ACT_SET_COMMAND, COM_ONEATTACK, Flagman(0));
+				prevAttack = g_iCurKarlikPath;
+			}
+			else
+			{
+				Action(giBossKarlik, ACT_MOVE, g_aKarlikPathX[g_iCurKarlikPath], g_aKarlikPathY[g_iCurKarlikPath]);
+				g_iCurKarlikPath++;
+				if(g_iCurKarlikPath >= g_iKarlikPathCnt)
+					g_iCurKarlikPath = 0;
+			}
+		}
+	}
+	//
+	if(gbBigBossDeath)
+	{
+		static int deathTime = 0;
+		if(!deathTime)
+			deathTime = GetTime();
+		if(GetTime() - deathTime > 1)
+		{
+			Action(giBigBoss, ANI_DEATH);
+			giBigBoss = 0;
+		}
+		if(GetTime() - deathTime > 4000)	//чтоб доубивать монстров
+		{
+			gbBigBossDeath = false;
+		}
+		//
+		static int x = 0;
+		static int y = 0;
+		static int z = 0;
+		iff(1)
+		{
+			if(giBigBoss)
+			{
+				x = GetX(giBigBoss);
+				y = GetY(giBigBoss);
+			}
+			z = GetGroundZ(x, y);
+		    //CreateSprite(NVID_NUKE, x, y, z);
+		    Effect(EFF_NUKE, SURV_NUKE_GAMMA);
+		}
+		static int prevT = 0;
+		if(!prevT || GetTime() - prevT > 200)
+		{
+			DamageMonsters(x, y, 0, 4000, 500000);
+			prevT = GetTime();
+		}
+	}
+    if(gbKarlikBossDeath)
+	{
+		static int deathTime = 0;
+		if(!deathTime)
+			deathTime = GetTime();
+		if(GetTime() - deathTime > 4000)	//чтоб доубивать монстров
+		{
+			gbKarlikBossDeath = false;
+		}
+		static int prevT = 0;
+		if(!prevT || GetTime() - prevT > 200)
+		{
+			DamageMonsters(BossX, BossY, 0, 4000, 500000);
+			prevT = GetTime();
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadLevelScripts()
+{
+}
+
+
+//------------------------------------------------------------------------------------------
+/*F4004_15(int unit)
+{
+	iff(1)		Action12 = 3;
+}
+F4004_16(int unit) { F4004_15(unit);}*/
+
+//------------------------------------------------------------------------------------------
+F4018_14(int unit, int parent)
+{
+	giBossKarlik = unit;
+	CreateEffectLink(giBossKarlik, NVID_SHIELD, KARLIK_SHIELD_Z);
+/*	iff(1)
+	{
+		giBossKarlikBehave = Action(giBossKarlik, ACT_GET_BEHAVE);
+    	giBossKarlikMoveMask = GetVidData(4010, VID_MOVE_MASK);
+    	giBossKarlikHP = Action(giBossKarlik, ACT_GET_HP);
+	}
+	//
+	Action(giBossKarlik, ACT_SET_BEHAVE, 0);
+	SetVidData(4010, VID_MOVE_MASK, 0);
+	Action(giBossKarlik, ACT_SET_HP, 999999);*/
+}
+
+F4013_14(int unit, int parent)
+{
+    Action17 = 1;
+}
+
+//------------------------------------------------------------------------------------------
+F4004_DAMAGE(int iUnit, int iBeatingUnit, int iDamage)
+{
+	if(iUnit == giBigBoss && iDamage >= Action(iUnit, ACT_GET_HP))
+	{
+		gbBigBossDeath = true;
+		return 1;
+	}
+	return 0;
+}
+
+
+//------------------------------------------------------------------------------------------
+F4010_DAMAGE(int iUnit, int iBeatingUnit, int iDamage)
+{
+	if(giKarlikShield)
+		return 1;
+	return 0;
+}
+
+
+//------------------------------------------------------------------------------------------
+F2399_15(int unit)
+{
+	//if(!giKarlikNoShieldTime)
+		giKarlikNoShieldTime = GetTime() + 10000;
+	//else
+	//	giKarlikNoShieldTime += 10000;
+	//
+	int spr = FindNearestSprite(GETSPRITE_VID(116), GetX(unit), GetY(unit), 100);
+	if(spr)
+		Action(spr, ANI_DEATH);
+    Effect(EFF_NUKE,0xffd296);
+    EarthQuake(500);
+    gbKarlikBossDeath = true;
+    BossX = GetX(unit);
+    BossY = GetY(unit);
+    BossZ = GetZ(unit);
+}
+F2399_16(int unit) {F2399_15(unit);}
+
+F4014_15(int unit)
+{
+	iff(1)
+		Action18 = 1;
+}
+F4014_16(int unit) { F4014_15(unit);}

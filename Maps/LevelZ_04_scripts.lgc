@@ -1,0 +1,311 @@
+#define LEVELZ_04_SCRIPTS	aaa
+//----------------------------------------------------------------------------
+//  @brief
+//  @ingroup
+   
+//  (C) 2008    Sigma-Team
+//-----------------------------------------------------------------------------
+
+//Action12 = 1 - сработал триггер посадки в тележку1
+//Action12 = 3 - сработал триггер посадки в тележку2
+//Action12 = 5 - сработал триггер посадки в тележку3
+
+
+//Action11 = 1 - ворота открыты
+//Action11 = 2 - ворота открыты, вид заменен, можем садиться в тележку
+//Action11 = 3 - win
+
+//Action13 = 1 - задание "спасти солдат в шахте"
+//Action13 = 2 - удалить g_spr06
+
+//Action14 = 1 - дать ключ доступа
+//Action14 = 2 - можно применять карточку
+//Action14 = 3 - телепортироваться можно
+
+
+int g_spr01 = 0;	//тележка1
+int g_spr02 = 0;	//тележка2
+int g_spr03 = 0;	//вопрос, открывающий ворота
+int g_spr04 = 0;	//ворота
+int g_spr05 = 0;	//тележка3
+
+int g_spr06 = 0;	//вопросик, кот. надо удалить если пошли не тем путем
+int g_spr07 = 0;	//замок на двери
+
+static int g_iL04_Hero2Move = 0;
+
+//------------------------------------------------------------------------------------------
+F2697_2(int unit);
+F2698_2(int unit);
+
+
+//------------------------------------------------------------------------------------------
+LevelTact()
+{
+	iff(Action13 == 1)
+	{
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 4, 1);
+	}
+	//
+	iff(Action13 == 2)
+	{
+		if(g_spr06)
+			Action(g_spr06, ANI_DEATH);
+		g_spr06 = 0;
+	}
+	//
+	iff(Action14 == 1)
+	{
+		SendCommandA( -1, EXT_ADDITEMBYBASEID, SendCommandC( EXT_GetIdByName, "Obj_redkey" ) );
+	}
+	//
+	iff(Action14 == 2)
+	{
+		Action(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 106);
+		//
+		if(g_spr07)
+		{
+			Action(g_spr07, ACT_CLEAR_STACK, 0);
+			Action(g_spr07, ACT_CHANGE_VID, 423);
+		}
+	}
+	if(Action14 == 2)
+	{
+		static int t = 0;
+		if(!t)
+			t = GetTime();
+		if(GetTime()-t > 1000)
+			Action14 = 3;
+	}
+	//
+	iff(Action14 == 3)
+	{
+		//удаляем ключ-карту
+		SendCommandA( -1, EXT_ADDITEMBYBASEID, SendCommandC( EXT_GetIdByName, "Obj_redkey" ), 1 );
+	}
+	
+	//
+	if(Action12)
+	{
+		g_iNotAllowHeroDamage = 1;
+		g_iL04_Hero2Move = Flagman(0);
+	}
+	else
+	{
+		g_iNotAllowHeroDamage = 0;
+		g_iL04_Hero2Move = 0;
+	}
+	//
+	iff(Action11 == 1)
+	{
+		Action11 = 2;
+		Action(g_spr04, ANI_DEATH);
+		g_spr04 = 0;
+	}
+	//
+	iff(Action11 == 3)
+	{
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 4, 2);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadLevelScripts()
+{
+	int spr;
+	//
+	//вопросик
+	spr = GetSpriteByNameDelName("Obj001");
+	if(!spr)
+		Log2("!!!screrror 01");
+	else
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 40);
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 4, 4);
+		AddCommand(spr, ACT_SCRIPT_VAR, 13, 1);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+	}
+	//вопросик
+	g_spr06 = GetSpriteByNameDelName("Obj030");
+	spr = g_spr06;
+	if(!spr)
+		Log2("!!!screrror 0100");
+	else
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 40);
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 4, 1);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+	}
+	//
+	//вопросик
+	spr = GetSpriteByNameDelName("Obj011");
+	if(!spr)
+		Log2("!!!screrror 0101");
+	else
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 40);
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 4, 5);
+		AddCommand(spr, ACT_SCRIPT_VAR, 14, 1);
+		AddCommand(spr, ANI_DEATH);
+	}
+	//
+	//замок на двери
+	g_spr07 = GetSpriteByNameDelName("Obj013");
+	spr = g_spr07;
+	if(!spr)
+		Log2("!!!screrror 0102");
+	else
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		/*6*/AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 80);
+		/*5*/AddCommand(spr, ACT_GOTO_STACK, 0, 14, 1);
+		/*4*/AddCommand(spr, ACT_GOTO_STACK, 0, 14, 2);
+		/*3*/AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 105);
+		/*2*/AddCommand(spr, ACT_PAUSE, 5000);
+		/*1*/AddCommand(spr, ACT_GOTO_STACK, 6);
+		/*0*/AddCommand(spr, ACT_STOP_STACK);
+	}
+	//
+	//тележка 1
+	g_spr01 = GetSpriteByNameDelName("Obj002");
+	if(!g_spr01)
+		Log2("!!!screrror 02");
+	else
+	{
+		Action(g_spr01, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(g_spr01, ACT_FLAGMAN_TRIGGER, GetX(g_spr01)+TELEZHKA_X, GetY(g_spr01)+TELEZHKA_Y, 50);
+		//
+		AddCommand(g_spr01, ACT_SET_FLAGMAN_DIALOG, 4, 6);
+		//AddCommand(g_spr01, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+		//
+		//AddCommand(g_spr01, ACT_PAUSE, 1500);
+		//
+		AddCommand(g_spr01, ACT_SCRIPT_VAR, 12, 1);
+		AddCommand(g_spr01, ACT_MOVE, 11369, 3431);
+		AddCommand(g_spr01, ACT_SCRIPT_VAR, 12, 0);
+	}
+	//
+	//тележка 2
+	g_spr02 = GetSpriteByNameDelName("Obj003");
+	if(!g_spr02)
+		Log2("!!!screrror 03");
+	else
+	{
+		Action(g_spr02, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(g_spr02, ACT_FLAGMAN_TRIGGER, GetX(g_spr02)-TELEZHKA_Y, GetY(g_spr02)+TELEZHKA_X, 50);
+		AddCommand(g_spr02, ACT_SCRIPT_VAR, 12, 3);
+		AddCommand(g_spr02, ACT_MOVE, 8869, 6327);
+		AddCommand(g_spr02, ACT_SCRIPT_VAR, 12, 0);
+	}
+	//
+	//тележка 3
+	g_spr05 = GetSpriteByNameDelName("Obj006");
+	if(!g_spr05)
+		Log2("!!!screrror 06");
+	else
+	{
+		Action(g_spr05, ACT_CLEAR_STACK, 0);
+		//
+		//AddCommand(g_spr05, ACT_WHILE_NOT_SCRIPT_VAR, 11, 2);
+		AddCommand(g_spr05, ACT_FLAGMAN_TRIGGER, GetX(g_spr05)+TELEZHKA_X, GetY(g_spr05)+TELEZHKA_Y, 50);
+		AddCommand(g_spr05, ACT_SCRIPT_VAR, 12, 5);
+		AddCommand(g_spr05, ACT_MOVE, 12273, 9420);
+		AddCommand(g_spr05, ACT_SCRIPT_VAR, 12, 0);
+	}
+	//
+	//вопрос
+	spr = GetSpriteByNameDelName("Obj007");
+	if(!spr)
+		Log2("!!!screrror 07");
+	else
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 40);
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 4, 3);
+		AddCommand(spr, ACT_SCRIPT_VAR, 11, 3);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 4, 7);
+	}
+	//
+	//выход с уровня
+	spr = GetSpriteByNameDelName("Obj015");
+	if(!spr)
+		Log2("!!!screrror 08");
+	else
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		Action(spr, ACT_SET_INVISIBLE, 1);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 11, 3);
+		AddCommand(spr, ACT_SET_INVISIBLE, 0);
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 250);
+		AddCommand(spr, ACT_SCRIPT_VAR, 9, 1);
+	}
+	//
+	//вопрос, открывающий ворота
+	/*g_spr03 = GetSpriteByNameDelName("Obj004");
+	if(!g_spr03)
+		Log2("!!!screrror 04");
+	else
+	{
+		Action(g_spr03, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(g_spr03, ACT_FLAGMAN_TRIGGER, GetX(g_spr03), GetY(g_spr03), 70);
+		AddCommand(g_spr03, ACT_SET_FLAGMAN_DIALOG, 4, 2);
+		AddCommand(g_spr03, ACT_SET_FLAGMAN_DIALOG, 104, 0);
+		AddCommand(g_spr03, ACT_SCRIPT_VAR, 11, 1);
+	}*/
+}
+
+
+//------------------------------------------------------------------------------------------
+#define NN_MAX					50
+BlowBags(int x, int y)
+{
+	int arr[NN_MAX];
+	int nn = 0;
+	//
+	int spr = FirstInBox(x - 20, y - 20, x + 20, y + 20);
+	while(spr)
+	{
+		if(GetVid(spr) == 3314 && SizeTo(spr, x, y) < 40 && nn < NN_MAX)
+		{
+			arr[nn] = spr;
+			nn++;
+		}
+		//
+		spr = NextInBox();
+	}
+	//
+	int i;
+	for(i = 0; i < nn; i++)
+		Destroy(arr[i]);
+}
+
+
+//------------------------------------------------------------------------------------------
+F2698_2(int unit)
+{
+	// перемещение игрока с тележкой
+	if(g_iL04_Hero2Move == Flagman(0) && Flagman(0))
+	{
+		Action(Flagman(0), ACT_CHANGE_COOR, GetX(unit), GetY(unit), GetZ(unit) + 40);
+	}
+	BlowBags(GetX(unit), GetY(unit));
+}
+
+F2697_2(int unit) { F2698_2(unit); }
+

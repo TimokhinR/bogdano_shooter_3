@@ -1,0 +1,56 @@
+#define LEVELZ_08_SCRIPTS	aaa
+//----------------------------------------------------------------------------
+//  @brief
+//  @ingroup
+   
+//  (C) 2008    Sigma-Team
+//-----------------------------------------------------------------------------
+
+//Action11 = 1 - ...
+
+int g_spr01 = 0;	//свет мигающий
+int g_spr02 = 0;	//свет мигающий
+int g_spr03 = 0;	//свет мигающий
+
+
+//------------------------------------------------------------------------------------------
+LevelTact()
+{
+	iff(1)
+	{
+		Action(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 8, 1);
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 8, 1);
+	}
+	//
+	int b = (GetTime() % 1000 > 500);
+	if(g_spr01)
+		Action(g_spr01, ACT_SET_INVISIBLE, b);
+	if(g_spr02)
+		Action(g_spr02, ACT_SET_INVISIBLE, b);
+	if(g_spr03)
+		Action(g_spr03, ACT_SET_INVISIBLE, b);
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadLevelScripts()
+{
+	int spr, spr01;
+	//стираем ненужные
+	//spr = GetSpriteByNameDelName("Obj005");
+	//
+	//
+	g_spr01 = GetSpriteByNameDelName("Obj001"); if(!g_spr01) Log2("!!!screrror 01");
+	g_spr02 = GetSpriteByNameDelName("Obj003"); if(!g_spr02) Log2("!!!screrror 02");
+	g_spr03 = GetSpriteByNameDelName("Obj004"); if(!g_spr03) Log2("!!!screrror 03");
+	spr01 = GetSpriteByNameDelName("Obj002"); if(!g_spr01) Log2("!!!screrror 04");	//win
+	//
+	spr = spr01;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 250);
+		AddCommand(spr, ACT_SCRIPT_VAR, 9, 1);		//InstantWin
+	}
+}
+

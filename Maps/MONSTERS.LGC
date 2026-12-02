@@ -1,0 +1,671 @@
+#define MONSTERS_H  aaa
+//----------------------------------------------------------------------------
+//  @brief
+//        this file include procedures for working with monsters, their logic
+//        and reactions on different events
+
+//  @ingroup
+    
+//  (C) 2004    Sigma-Team
+//-----------------------------------------------------------------------------
+
+#ifndef UTIL_REDUCER_H
+    #include "maps\util_reducer.lgc"
+#endif
+
+#ifndef UTIL_FLAMETHROWER_H
+    #include "maps\util_flamethrower.lgc"
+#endif
+
+#ifndef UTILNPC_H
+    #include "maps\util_NPC.lgc"
+#endif
+
+#ifndef UTIL_STATISTICS_H
+    #include "maps\util_statistics.lgc"
+#endif
+
+#ifndef COMMONPERKS_H
+    #include "maps\common_perks.lgc"
+#endif
+
+
+//------------------------------------------------------------------------------------
+//высота, на которой рожаются предметы из ящиков
+#define Z_FOR_BORN_FROM_BOXES   8
+
+
+//------------------------------------------------------------------------------------
+IsBoxVid( int iVid )
+{
+    int ret = 0;
+    if( iVid == 1270 || iVid == 1272 || iVid == 1274 || iVid == 1276 || iVid == 1225 
+        || iVid == 1768 || iVid == 1259 || iVid == 2332 )
+    {
+        ret = 1;
+    }
+    return ret;
+}
+
+
+//---------------------------------------------------------------------------------
+AddBonusIfNeeded(int unit)
+{
+    int buf = SendCommand( EXT_GETRANDBONUSID, GetVid( unit ) );
+    if( !buf || !unit )
+        return;
+
+    //LogToConsole( "Add bonus to monster (campaign) " + itoa( buf ) );
+    Action( unit, ACT_ADD_ITEM, buf );
+}
+
+
+//---------------------------------------------------------------------------------
+SetRandomScale(int unit)
+{
+    //if( !g_iSurviveMode )
+    //  return;
+
+    //
+    int MinScale = GetMinScale( GetVid(unit) ) * 10;
+    int MaxScale = GetMaxScale( GetVid(unit) ) * 10;
+    //
+    if(MinScale == 1000 && MaxScale == 1000)
+    	return;
+    //
+    int CurScale = Action( unit, ACT_GET_SCALE, 0 );
+    if( CurScale == 1000 )  //if scale is not set in map editor
+    {
+        //change monster sizes from MinScale% to MaxScale%
+        CurScale = MinScale + Random( MaxScale - MinScale, 1009 );
+
+        //get current gamma
+        int r = Action( unit, ACT_GET_GAMMA, 1 );
+        int g = Action( unit, ACT_GET_GAMMA, 2 );
+        int b = Action( unit, ACT_GET_GAMMA, 3 );
+
+        //change monster color
+        if( CurScale > 1000 )
+        {
+            r += ( CurScale - 1000 ) * INC_RED_ON_MAX   / ( MaxScale - 1000 );
+            g += ( CurScale - 1000 ) * INC_GREEN_ON_MAX / ( MaxScale - 1000 );
+            b += ( CurScale - 1000 ) * INC_BLUE_ON_MAX  / ( MaxScale - 1000 );
+        }
+        else
+        if( CurScale < 1000 )
+        {
+            r += ( 1000 - CurScale ) * INC_RED_ON_MIN   / ( 1000 - MinScale);
+            g += ( 1000 - CurScale ) * INC_GREEN_ON_MIN / ( 1000 - MinScale);
+            b += ( 1000 - CurScale ) * INC_BLUE_ON_MIN  / ( 1000 - MinScale);
+        }
+        //set new gama
+        int gamma = GammaEncodeToDword( r, g, b );
+        //LogToConsole( "New Gamma - " + itoa(r) + "-" +itoa(g) + "-" +itoa(b)  );
+        Action( unit, ACT_SET_GAMMA, gamma );
+    }
+    //
+    MonsterScale( unit, CurScale, true, MinScale );
+}
+
+
+//---------------------------------------------------------------------------------
+Common_Born(int unit, int parent)
+{
+    if ( GameState == GAME_PREWIN || GameState == GAME_WIN )//для победного шествия монстров
+        return;
+	//SetRandomScale(unit);
+	//
+	bool bZacycl = (parent && Action(parent, ACT_HAVE_ITEM, -666));
+	//zmNEW2006Mar22 - при рождении из зацикленных генераторов, добавляем к максимуму
+	if(g_iSurviveMode || parent && bZacycl)
+	{
+		InitStatData[ VSTAT_MMONSTERSCNT ]++;
+	}
+	int no, i, ItemId;
+	//
+	//для многофазных монстров: добавление пердметов из предыдущей фазы
+	if(parent && !bZacycl)
+	{
+		no = Action(parent,ACT_NO_ITEMS);
+		//Log2("no = " + itoa(no));
+		if(no)
+		{
+			for(i = 0; i < no; i++)
+			{
+				ItemId = Action(parent,ACT_GET_ITEM, i);
+				Action(unit,ACT_ADD_ITEM, ItemId);
+			}
+		}
+	}
+	//
+	//zmtest
+	/*if(GetVid(unit) == 3785 && GetZ(unit) > 10 && parent)
+	{
+		Log2("3785 . parent: " + itoa(GetVid(parent)) + " - " + itoa(GetX(parent)) + " - " + itoa(GetY(parent)));
+	}*/
+	CommonSetBehaveOnBorn(unit);
+}
+
+
+//---------------------------------------------------------------------------------
+// добавление очков за убитый юнит
+AddScores(int unit)
+{
+	#ifdef Z_GUN_STAND
+	if(g_bGS_KillAllMonst)
+		return;
+	#endif
+	//
+    int MonstArmy = Action(unit, ACT_GET_ARMY);
+    //
+    int KillerArmy = Action(unit, ACT_GET_KILLER_ARMY);
+    //Log2("KILLER_ARMY - " + itoa(KillerArmy));
+	//
+	SendCommandA( KillerArmy, EXT_ADDSKILL, RPGHERO_KILLS, 1 );
+    //
+	bool bMnogofazVid = IsMonstMnogofazVid(GetVid(unit));
+    bool bExplKill = IsMonstExplodeKillVid(GetVid(unit)) && GetAnimation(unit) != ANI_DEATH;
+    //don't count rats and boxes. также не учитываем монстров 6-ой армии.
+    if(IsMonsterVid(GetVid(unit)) && (!bMnogofazVid || bExplKill))
+    {
+        if( Action(unit, ACT_GET_ARMY) == 6 )
+        {
+            //монстров 6-ой армии добавляем только если они убиты игроком
+            if( KillerArmy == 0 )
+            {
+                CurStatData[ VSTAT_MMONSTERSKILLED ]++;
+                InitStatData[ VSTAT_MMONSTERSCNT ]++;
+            }
+        }
+        else
+        {
+            CurStatData[ VSTAT_MMONSTERSKILLED ]++;
+            //zmTEMPaaa: for debug
+            /*/int i;
+            for( i = 0; i < sizeof( MonstersVid ) / sizeof( int ); i++ )
+            {
+                if( GetVid( unit ) == MonstersVid[ i ] )
+                {
+                    DebugKilledMonstersByVid[ i ]++;
+                    //zmTEMPaaa
+                    //Log2("VSTAT_killed:" + itoa(GetX(unit)) + "-" + itoa(GetY(unit)) + "-" + itoa(GetZ(unit)) );
+                }
+            }//*/
+        }
+    }
+   
+    //bool MustAdd = true;
+
+    //теперь логика такая:
+    //  1) в survive добавляем exp всегда
+    //  2) в campaign добавляем exp всегда кроме монстров убитых загипнотизированными монстрами
+    //*zm060711 - сейчас уже не совсем так
+
+  #ifndef NET_GAME_RUN
+    if( !g_iSurviveMode && KillerArmy != 0 && MonstArmy != 4 )
+        return;
+  #endif
+  #ifdef NET_GAME_RUN
+    if( !NetProperty( NET_IS_PLAYER_EXIST + KillerArmy ) )
+        return;
+  #endif
+
+	//if(MustAdd)
+	//{
+	    int MaxHp = GetVidData(GetVid(unit),VID_MAXHP);
+
+	    //zm2006Jan30 - теперь добавляем на смерть
+    	//if( Action(unit,ACT_GET_ARMY) == 4 )//не добавляем exp за загипнотизированных монстров
+	    //    MaxHp = 0;
+	    //
+		//if(Z_SAW_DEMO_VER)
+		//	MaxHp = GetSawScores(GetVid(unit));	//дебил, не там сделал :) *zm081031
+		//
+	    OnEnemyKill( KillerArmy, MaxHp );
+	//}
+}
+
+
+//---------------------------------------------------------------------------------
+//return true if kill of unit adds exp to hero
+MustAddExpForKill( int unit )
+{
+    int ret;
+    ret = false;
+    //
+    int Army;
+    Army = Action( unit, ACT_GET_ARMY );
+
+    //LogToConsole( itoa( GetVidData( GetVid( unit ), VID_SPRITETYPE ) ) );
+
+    if( Army == 1 || Army == 4 || Army == 6 )
+    {
+        //add points for kill of all entities of the 1st army (enemies)
+        ret = true;
+    }
+    else
+    if( ( Army == 2 || Army == 3 ) && ( GetVidData( GetVid( unit ), VID_SPRITETYPE ) == U_UNIT ) )
+    {
+        //add points for kill of only monsters of 2nd (neutrals, such as rats) and 3rd army (soldiers)
+        ret = true;
+    }
+
+    return ret;
+}
+
+
+//---------------------------------------------------------------------------------
+// При смерти юнита рождение его содержимого
+CreateItems( int unit, int delay)
+{
+    if ( GameState == GAME_PREWIN || GameState == GAME_WIN )//для победного шествия монстров
+        return;
+	//смена анимации, должна идти в самом начале!  *zm060704
+	int KillerrArmy = Action( unit, ACT_GET_KILLER_ARMY );
+	if(Flagman(KillerrArmy))
+	{
+	    //*zm2006Mar28. технология смены вида смерти
+	    //смотрим значение CurWeaponExpl
+		//-1 -не влияет, 0 - всегда выключать ANI_DEATH2, от 1 до 100 - вероятность включения ANI_DEATH2
+		int expl = CurWeaponExpl[KillerrArmy];
+		if(expl != -1)	//-1 -не влияет
+		{
+			//рэндом вызываем всегда, чтобы не было рассинхронизаций при разных режимах violence
+			int rand = 0;
+			if(expl != 0)
+				rand = 1+Random(99, 1094); //1..100
+			//
+			if(expl == 0 || VM_TURNOFF_DEATH2[GetRealViolenceMode()])	//0 - всегда выключать ANI_DEATH2
+			{
+				if(GetAnimation(unit) == ANI_DEATH2)
+		        {
+    		        Action(unit, ANI_DEATH);
+        		    return;
+		        }
+			}
+			else
+			if(expl != 0)
+	        {
+				if(GetAnimation(unit) == ANI_DEATH && expl >= rand)
+		        {	
+		        	//*zm2006Aug02
+		        	if(GetVidData(GetVid(unit), VID_CHILD + ANI_DEATH2))
+		        	{
+	    		        Action(unit, ANI_DEATH2);
+    	    		    return;
+					}
+		        }
+	        }
+		}
+	}
+
+    //надо проверить, вдруг монстр замороженный
+    bool Freezed = IsFreezed(unit);
+    if(Freezed)
+        Action( unit, ACT_DELETE_ITEM, -666 );//удаляем метку
+	bool bWasBoss = false;
+    if(Action(unit, ACT_HAVE_ITEM, -777))
+    {
+        Action( unit, ACT_DELETE_ITEM, -777 );//удаляем метку что босс
+        SetBossEnvGamma(false);
+        bWasBoss = true;
+        Log2("Boss killed. vid = " + itoa(GetVid(unit)));
+	}
+
+    //забрызгивание машинки кровью
+    BloodToCars(unit);
+    if(Z_SAW_DEMO_VER)
+    	SawKill(unit);
+
+    //добавление очков за убитый юнит
+    if( MustAddExpForKill( unit ) )
+    {
+        AddScores(unit);
+        giLastMonsterKillTime = GetTime();
+    }
+
+    //удаляем монстра из списка гипнотизируемых
+    if( Action( unit, ACT_HAVE_ITEM, -555 ) )
+        DeleteHypnMonster(unit);
+
+    //add bonuses in campaign mode
+    if( !g_iSurviveMode && !IsMonstExplodeKillVid(GetVid(unit)) )
+    {
+        //remove all items, invalid items can exist (saved in mapedit) (from old version of AS)
+        //*zm2009Feb02 - убрал, т.к. на картах выставляют теперь тоже
+        //if( !IsBoxVid( GetVid(unit) ) )
+        //    Action( unit, ACT_DELETE_ALL_ITEM );
+        AddBonusIfNeeded(unit);
+    }
+    //
+    //рождение вещей из монстра
+    int no_items = Action(unit,ACT_NO_ITEMS);
+    //Log2("no_items =" + itoa(no_items));
+    if(no_items && (!IsMonstExplodeKillVid(GetVid(unit)) || GetAnimation(unit) != ANI_DEATH))
+    {
+        int z = 5;
+        if(IsBoxVid(GetVid(unit)))
+            z = Z_FOR_BORN_FROM_BOXES;// приподнимать предметы для высоких ящиков
+
+        int ItemVid = 0;
+        int ItemId = 0;
+        if(no_items > 1)
+        	ItemId = Random(no_items-1, 1010);
+        ItemId = Action(unit,ACT_GET_ITEM,ItemId,0 );
+
+        //вдруг это Bonus_cur_ammo - конвертируем Id (или ещё чё-нибудь)
+        int karmy = KillerrArmy;
+        if(!Flagman(karmy))
+        	karmy = 0;
+        ItemId = SendCommandA( karmy, EXT_GETITEMVIDBYID, ItemId, 3 );
+        //
+        if(ItemId != 0) //ремонт брони мог вырубить
+            ItemVid = SendCommandA( -1, EXT_GETITEMVIDBYID, ItemId );
+		//Log2("ItemVid = " + itoa(ItemVid));
+		//
+	#ifdef NET_GAME_RUN
+		//в сетке не выкидываем некоторые супер-бонусы
+		if(ItemVid>=1683 && ItemVid<=1689)
+			ItemVid = 0;
+		//также не выкидываем жизни
+		if(ItemVid==1653)
+			ItemVid = 0;
+	#endif
+
+		if( ItemVid != 0 )
+		{
+			int jj, item;
+			int cnt = 1;
+			if(bWasBoss)
+			{
+				cnt = NetPlCnt;
+				//Log2("bWasBoss, cnt == " + itoa(cnt) + ", vid = " + itoa(ItemVid));
+			}
+			for(jj = 0; jj < cnt; jj++)
+			{
+				item = CreateSprite( ItemVid, GetX(unit), GetY(unit), GetZ(unit)+z, GetDirection(unit) );
+				Action( item, ACT_SET_OBJECT_ID, ItemId );
+				//
+				//if(Z_DEBUG)
+				//	Action( item, ACT_SET_DEATH_TIMER, 1000000 );
+				//
+				if(delay)
+				{
+					Action(item, ANI_SALUT);
+					Action(item, ACT_PAUSE, delay);
+				}
+			}
+		}
+    }
+    //
+    if(Freezed)
+    {
+        Destroy(unit);
+        return 1;
+    }
+}
+
+#include "maps\monsters_rats.lgc"
+
+
+//---------------------------------------------------------------------------------
+/*CommonCreateEffect(int unit, int parent)
+{
+    if ( GetVid(parent) == 1250 )//для рожденных телепортом
+    {
+        CreateSprite(1390, GetX(unit), GetY(unit) + 40, GetZ(unit) + 40);
+    }
+}*/
+
+
+//---------------------------------------------------------------------------------
+//Ящики
+F1155_15(int unit) { CreateItems(unit, 0); }
+F1155_16(int unit) { CreateItems(unit, 0); }
+F1270_15(int unit) { CreateItems(unit, ITEM_DELAY); }
+F1270_16(int unit) { CreateItems(unit, ITEM_DELAY); }
+F1272_15(int unit) { CreateItems(unit, ITEM_DELAY); }
+F1272_16(int unit) { CreateItems(unit, ITEM_DELAY); }
+F1274_15(int unit) { CreateItems(unit, ITEM_DELAY); }
+F1274_16(int unit) { CreateItems(unit, ITEM_DELAY); }
+F1225_15(int unit) { CreateItems(unit, ITEM_DELAY); }
+F1225_16(int unit) { CreateItems(unit, ITEM_DELAY); }
+//
+F1259_15(int unit) { CreateItems(unit, ITEM_DELAY); }
+F1259_16(int unit) { CreateItems(unit, ITEM_DELAY); }
+F2332_15(int unit) { CreateItems(unit, ITEM_DELAY); }
+F2332_16(int unit) { CreateItems(unit, ITEM_DELAY); }
+//
+F1276_15(int unit) { CreateItems(unit, 500); }
+F1276_16(int unit) { CreateItems(unit, 500); }
+F1768_15(int unit) { CreateItems(unit, ITEM_DELAY); }
+F1768_16(int unit) { CreateItems(unit, ITEM_DELAY); }
+
+//превращения пушек в атакующих
+F1290_0(int unit)//простая пушка
+{
+  int command;
+  if( !Action(unit,ACT_NO_STACK) )
+  {
+    command = Action(unit,ACT_GET_COMMAND);
+    if( command==COM_ONEATTACK || command==COM_ATTACK || command==COM_DISTATTACK )
+    {
+      Action(unit,ACT_CHANGE_VID, 1291, ANI_BIRTH);
+      Action(unit, ACT_SET_HP, Action(unit, ACT_GET_HP)*GetVidData(1291, VID_MAXHP)/GetVidData(1290, VID_MAXHP));
+    }
+  }
+}
+F1290_8(int unit)
+{
+  Action(unit,ACT_CHANGE_VID, 1291, ANI_BIRTH);
+  Action(unit, ACT_SET_HP, Action(unit, ACT_GET_HP)*GetVidData(1291, VID_MAXHP)/GetVidData(1290, VID_MAXHP));
+}
+
+//##########################################################################################################
+// если не выходит родить на смерть выхода подводника самого подводника
+/*F1066_COLLISION(int unit,int crushed_unit)
+{
+    int x = GetX(crushed_unit);
+    int y = GetY(crushed_unit);
+    int z = GetZ(crushed_unit);
+    int dir;// = GetDirection(unit);
+    int delit = 64;
+    int count;
+    do
+    {
+        count = 30;
+        delit = (delit * 2) / 3;
+        do
+        {
+            dir = Random(255, 31);
+        }
+        while ( --count > 0 && CanPlace(GetVid(crushed_unit), x + Sin(dir) / delit, y - Cos(dir) / delit, z) );
+Log("collision "+itoa(GetVid(unit)) + " "+itoa(GetVid(crushed_unit)) + " "+itoa(count) + " "+itoa(dir));
+    }
+    while ( count <= 0 && delit > 12 );
+Log("last collision "+itoa(GetVid(unit)) + " "+itoa(GetVid(crushed_unit)) + " "+itoa(count) + " "+itoa(dir));
+    if ( count > 0 )
+        Action(crushed_unit, ACT_CHANGE_COOR, x + Sin(dir) / delit, y - Cos(dir) / delit, z);
+}*/
+//##########################################################################################################
+// при псевдо рождении телепорта родить ему эффект рождения и вытолкнуть мешающих ему 
+F1250_9(int unit)
+{
+    if ( !Action(unit, ACT_HAVE_ITEM, -1) )
+    {
+        CreateSprite(1255, GetX(unit), GetY(unit), GetZ(unit) + 1, GetDirection(unit));
+        Action(unit, ACT_ADD_ITEM, -1);
+        int flagman = Flagman(0);
+        if ( Abs(GetX(flagman) - GetX(unit)) < (GetVidData(GetVid(flagman), VID_SIZE_X) + GetVidData(GetVid(unit), VID_SIZE_X) + 2)
+            && Abs(GetY(flagman) - GetY(unit)) < (GetVidData(GetVid(flagman), VID_SIZE_Y) + GetVidData(GetVid(unit), VID_SIZE_Y) + 2) )
+            {
+                int x = GetX(flagman);
+                int y = GetY(flagman);
+                int z = GetZ(flagman);
+                int dir;// = GetDirection(unit);
+                int delit = 64;
+                int count;
+                do
+                {
+                    count = 30;
+                    delit = (delit * 2) / 3;
+                    do
+                    {
+                        dir = Random(255, 31);
+                    }
+                    while ( --count > 0 && CanPlace(GetVid(flagman), x + Sin(dir) / delit, y - Cos(dir) / delit, z) );
+            Log("collision teleport "+itoa(GetVid(unit)) + " "+itoa(GetVid(flagman)) + " "+itoa(count) + " "+itoa(dir));
+                }
+                while ( count <= 0 && delit > 12 );
+            Log("last collision teleport "+itoa(GetVid(unit)) + " "+itoa(GetVid(flagman)) + " "+itoa(count) + " "+itoa(dir));
+                if ( count > 0 )
+                    Action(flagman, ACT_CHANGE_COOR, x + Sin(dir) / delit, y - Cos(dir) / delit, z);
+            }
+/*        for ( int spr = FirstInBox(GetX(unit) - 80, GetY(unit) - 80, GetX(unit) + 80, GetY(unit) + 80);
+              spr;
+              spr = NextInBox() )
+            if ( GetVidData(GetVid(spr), VID_CLASS) == B_MAN )*/
+    }
+}
+F1250_COLLISION(int unit,int crushed_unit)
+{
+    int x = GetX(crushed_unit);
+    int y = GetY(crushed_unit);
+    int z = GetZ(crushed_unit);
+    int dir = DirectionTo(unit, GetX(crushed_unit), GetY(crushed_unit));
+    Action(crushed_unit, ACT_CHANGE_COOR, x + Sin(dir) / 32, y - Cos(dir) / 32, z);
+}
+
+
+//------------------------------------------------------------------------------------------
+Common_Damage( int iUnit, int iBeatingUnit, int iDamage )
+{
+    int ret = 0;
+    int vid = GetVid(iUnit);
+	//
+   	//боссов и камикадзе не уменьшаем и не морозим
+   	//if(vid != )
+   	{
+        ret |= ReducingDamage( iUnit, iBeatingUnit, iDamage );
+        ret |= FreezeDamage( iUnit, iBeatingUnit, iDamage );
+	}
+	//
+	ret |= BurningDamage( iUnit, iBeatingUnit, iDamage );
+	SawDamage( iUnit, iBeatingUnit, iDamage );
+
+    //
+#ifndef NET_GAME_RUN
+    if( !ret && IsMonsterVid(vid) )
+    {
+        static int LastTime = 0;
+        if( LastTime != GetTime() )
+        {
+            CurStatData[ VSTAT_MACCURACY_NUM ] += iDamage;
+            LastTime = GetTime();
+        }
+    }
+#endif
+
+//zmNEW2006Jun28
+#ifdef NET_GAME_RUN
+	if(!ret && iBeatingUnit)
+	{
+	    int ExpToAdd = iDamage;
+	    int hp = Action(iUnit, ACT_GET_HP);
+	    if(ExpToAdd > hp)
+	    	ExpToAdd = hp;
+	    ExpToAdd = ExpToAdd * giScoresCoeff;
+    	SendCommandA( Action(iBeatingUnit, ACT_GET_ARMY), EXT_ADDSKILL, RPGHERO_EXP, ExpToAdd );
+	}
+#endif
+	//повреждаем машинку
+	if(!iBeatingUnit && Flagman(0) && IsCarVid(GetVid(Flagman(0))) 
+		&& SizeTo(Flagman(0), GetX(iUnit), GetY(iUnit)) < 200)
+	{
+		Action(Flagman(0), ACT_DAMAGE, 5);
+	}
+	//
+	if(iBeatingUnit && Action(iBeatingUnit, ACT_GET_ARMY) == 0)
+		CommonSetBehaveOnDamage(iUnit);
+	//
+    return ret;
+}
+
+
+//------------------------------------------------------------------------------------------
+//borning of soldier's corpse
+F1157_14(int unit)
+{
+    //int item = CreateSprite( 1607, GetX(unit), GetY(unit), GetZ(unit), GetDirection(unit) );
+    //SendCommand( EXT_FIND_ID_FOR_SPRITE, item );
+}
+
+
+//------------------------------------------------------------------------------------------
+//для бочки: надо, чтобы от бочек, взорванных игроком, добавлялся опыт.
+//      на смерть присваиваем армию убившего юнита-игрока (чтобы для сетки тоже)
+Barrel_Damage( int iUnit, int iBeatingUnit, int iDamage )
+{
+    int Army = 0;
+    if(iBeatingUnit)
+        Army = Action(iBeatingUnit, ACT_GET_ARMY);
+    //
+    if( !iBeatingUnit || !Flagman(Army) )   //если существует игрок такой армии
+        return 0;
+    //
+    int NewHp = Action( iUnit, ACT_GET_HP ) - iDamage;
+    if( NewHp <= 0 )
+        Action(iUnit, ACT_SET_ARMY, Army);
+    //
+    //Log2("Army - " + itoa(Army) + ". NewHp - " + itoa(NewHp));
+    //
+    return 0;
+}
+
+
+//------------------------------------------------------------------------------------------
+//список предметов, кот. при убийстве их героем добавляют экспу за убитых монстров
+//добавил бочку - добавь её и в CalcHeroDamage(..)
+F401_DAMAGE( int iUnit, int iBeatingUnit, int iDamage )
+{return Barrel_Damage( iUnit, iBeatingUnit, iDamage );}
+F402_DAMAGE( int iUnit, int iBeatingUnit, int iDamage )
+{return Barrel_Damage( iUnit, iBeatingUnit, iDamage );}
+F435_DAMAGE( int iUnit, int iBeatingUnit, int iDamage )
+{return Barrel_Damage( iUnit, iBeatingUnit, iDamage );}
+F1740_DAMAGE( int iUnit, int iBeatingUnit, int iDamage )
+{return Barrel_Damage( iUnit, iBeatingUnit, iDamage );}
+F2333_DAMAGE( int iUnit, int iBeatingUnit, int iDamage )
+{return Barrel_Damage( iUnit, iBeatingUnit, iDamage );}
+F3308_DAMAGE( int iUnit, int iBeatingUnit, int iDamage )
+{return Barrel_Damage( iUnit, iBeatingUnit, iDamage );}
+
+
+//------------------------------------------------------------------------------------------
+// шип
+F1810_0(int unit)
+{
+    if ( Action(unit, ACT_GET_GOAL) )
+        Action(unit, ANI_STAND_OPEN);
+}
+F1810_10(int unit)
+{
+    if ( !Action(unit, ACT_GET_GOAL) )
+        Action(unit, ANI_STAND);
+}
+//смерть шипа после атаки
+F1810_8(int unit)
+{
+    Action(unit,ANI_DEATH);
+}
+
+//##########################################################################################################
+// рождение мины игрока
+F446_14(int unit)
+{
+    Action(unit,ACT_SET_ARMY, 4);// делаем армию мине такую чтобы она атаковала врагов и игрок ее убивал
+}
+//смерть мины игрока при атаке
+F446_8(int unit)
+{
+    Action(unit,ANI_DEATH);
+}

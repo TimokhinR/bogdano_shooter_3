@@ -1,0 +1,171 @@
+#define LEVELZ_02_SCRIPTS	aaa
+//----------------------------------------------------------------------------
+//  @brief
+//  @ingroup
+   
+//  (C) 2008    Sigma-Team
+//-----------------------------------------------------------------------------
+
+//Action11 = 1 - генерал дал задание
+//Action11 = 2 - выполнили задание
+
+//Action12 = 1 - инженер дал задание
+//Action12 = 2 - подняли документы
+//Action12 = 3 - подошли к инженеру
+
+//Action13 = 1 - подняли ключ-карту
+//Action13 = 2 - удалить ключ-карту
+
+//Action14 = 1 - врубаем сигнализацию
+
+//Action19 = 1 - закончили закачку
+
+int g_spr01 = 0;	//некий телепорт
+int g_spr02 = 0;	//некий вопросик
+
+
+//------------------------------------------------------------------------------------------
+LevelTact()
+{
+	iff(1)
+		SendCommandA(-1, EXT_REMOVEITEMIFHAS, ITM_DOCS_06);
+	//
+	iff(Action11 == 1)
+	{
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 10, 1);
+		ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 10, 5);
+	}
+	iff(Action12 == 1)
+		ForceSubQuestText2 = SendCommand(EXT_GETQUESTNAME, 10, 2);
+	//
+	//поднятие документов
+	iff(SendCommandA(-1, EXT_IFHASITEM, ITM_DOCS_06))
+	{
+		ForceSubQuestText2 = SendCommand(EXT_GETQUESTNAME, 10, 3);
+		Action(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 10, 3);
+		Action12 = 2;
+	}
+	//
+	iff(Action12 == 3)
+		ForceSubQuestText2 = "";
+	//
+	iff(Action19 == 1)
+	{
+		Action11 = 2;
+		Action(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 10, 4);
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 10, 4);
+		ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 10, 6);
+	}
+	//
+	//поднятие ключ-карты
+	iff(SendCommandA(-1, EXT_IFHASITEM, ITM_DETAL_07))
+	{
+		Action13 = 1;
+		if(g_spr02)
+			Destroy(g_spr02);
+		g_spr02 = 0;
+	}
+	//
+	iff(Action13 == 2)
+	{
+		SendCommandA(-1, EXT_REMOVEITEMIFHAS, ITM_DETAL_07);
+	}
+	//
+	iff(Action14 == 1)
+	{
+		if(g_spr01)
+			Destroy(g_spr01);
+		g_spr01 = 0;
+	}
+	
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadLevelScripts()
+{
+	int spr, spr01, spr02, spr03, spr04, spr05;
+	//стираем ненужные
+	//spr = GetSpriteByNameDelName("Obj005");
+	//
+	//
+	spr01 = GetSpriteByNameDelName("Obj001"); if(!spr01) Log2("!!!screrror 01");//вопросик-генерал
+	spr02 = GetSpriteByNameDelName("Obj002"); if(!spr02) Log2("!!!screrror 02");//вопросик-инженер
+	spr03 = GetSpriteByNameDelName("Obj004"); if(!spr03) Log2("!!!screrror 03");//вопросик-закачка
+	spr04 = GetSpriteByNameDelName("Obj010"); if(!spr04) Log2("!!!screrror 04");//вопросик
+	spr05 = GetSpriteByNameDelName("Obj020"); if(!spr05) Log2("!!!screrror 05");//выход с уровня
+	g_spr01 = GetSpriteByNameDelName("Obj005"); if(!g_spr01) Log2("!!!screrror 06");//
+	//
+	spr = spr01;
+	if(spr)
+	{//вопросик-генерал
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 40);
+		AddCommand(spr, ACT_SCRIPT_VAR, 12, 1);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+    	AddCommand(spr, ACT_SCRIPT_VAR, 2, 500000);
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 10, 1);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 11, 2);	//скачали доки
+		AddCommand(spr, ACT_SET_INVISIBLE, 0);
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 40);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 10, 6);
+		//AddCommand(spr, ACT_SCRIPT_VAR, 8, 1);		//Win
+	}
+	//
+	spr = spr02;
+	if(spr)
+	{//вопросик-инженер
+		Action(spr, ACT_CLEAR_STACK, 0);
+    	Action(spr, ACT_SET_INVISIBLE, 1);
+        // 
+    	AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 12, 1);
+    	AddCommand(spr, ACT_SET_INVISIBLE, 0);
+		//
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 40);
+		AddCommand(spr, ACT_SCRIPT_VAR, 11, 1);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 10, 2);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 12, 2);	//подняли доки
+		/*AddCommand(spr, ACT_SET_INVISIBLE, 0);
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 40);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 10, 5);
+		AddCommand(spr, ACT_SCRIPT_VAR, 12, 3);*/
+	}
+	//
+	spr = spr03;
+	if(spr)
+	{
+		AddCommand(spr, ACT_SCRIPT_EVENT, 16);
+		AddCommand(spr, ACT_GOTO_STACK, 2);
+	}
+	//
+	spr = spr04;
+	g_spr02 = spr04;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 40);
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 105);
+		//AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 10, 7);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+	}
+	//
+	spr = spr05;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		Action(spr, ACT_SET_INVISIBLE, 1);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 11, 2);
+		AddCommand(spr, ACT_SET_INVISIBLE, 0);
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 200);
+		AddCommand(spr, ACT_SCRIPT_VAR, 9, 1);		//InstantWin
+	}
+}
+

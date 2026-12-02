@@ -1,0 +1,216 @@
+#include "maps\export.lgc"
+#include "maps\common_defs.lgc"
+
+#ifndef COMMON_MENU_H
+	#include "maps\common_menu.lgc"
+#endif
+
+//#include "maps\common_table.lgc"
+
+/*#ifndef HERO_H
+	#include "maps\hero.lgc"
+#endif*/
+
+#ifndef UTIL_MUSIC_H
+    #include "maps\util_music.lgc"
+#endif
+
+/*#ifndef UTIL_HEROSPRITE_H
+	#include "maps\util_herosprite.lgc"
+#endif*/
+
+//#include "maps\common.lgc"
+
+#define FADE_TIME 1000 //0 - по умолчанию
+
+int StartPublisherLogoTime = 0,
+    StartPublisherLogo2Time = 0,
+    StartLogoTime = 0,
+    StartLogoTeamTime = 0,//время начала проигрывания logo
+    StartNextFile = 0;
+int AviFile = 0;
+
+main()
+{
+	CommonTact();
+	//
+    iff( 1 )
+    {
+        SetMapTypeEx( MAP_TYPE_UNKNOWN, "" );
+        StopMusicEx();
+        SetCursor(CURSOR_OFF);
+    	//AssignNeededValues(true);
+        StartPublisherLogoTime = GetTime();
+        Effect(EFF_FADE,0,0,FADE_TIME);
+        SetVidData(1195, VID_RECOLORUNIT, (20<<16)+(20<<8)+110);// установить цвета солдатам
+        SetVidData(1196, VID_RECOLORUNIT, (20<<16)+(20<<8)+110);// установить цвета солдатам
+        //
+        SetGlobValI("MM_CanAnimateBtns", 1);
+    }
+    if ( StartPublisherLogoTime )
+    {
+        if ( GetEffectState(EFF_FADE) > 45 || GetEffectState(EFF_FADE) < 0 )
+        {
+            iff( 1 )
+            {
+                AviFile = FOpen("video\\publ_logo.avi");
+                FClose(AviFile);
+                if ( AviFile )    
+                {
+                    PlayMovie("video\\publ_logo.avi");
+                }
+                else if ( !CreateSprite(702,ScreenX()/2,ScreenY()/2,0) )
+                {
+                    StartPublisherLogo2Time = GetTime();
+                    StartPublisherLogoTime = 0;
+                }
+            }
+            if ( AviFile )
+            {
+                if ( !IsPlayMovie() || GetInputAction(IA_ANY_KEY) )
+                {
+                    AviFile = 0;
+                    StartPublisherLogo2Time = GetTime();
+                    StartPublisherLogoTime = 0;
+                    Effect(EFF_FADE,0,0,FADE_TIME);
+                }
+            }
+            else
+            {
+                if ( GetInputAction(IA_ANY_KEY) || (GetTime() - StartPublisherLogoTime) > 5000 )
+                {
+                    StartPublisherLogo2Time = GetTime();
+                    StartPublisherLogoTime = 0;
+                    Effect(EFF_FADE,0,0,FADE_TIME);
+                }
+            }
+        }
+        return;
+    }
+    if( StartPublisherLogo2Time )
+    {
+        if( GetEffectState(EFF_FADE) > 45 || GetEffectState(EFF_FADE) < 0 )
+        {
+            iff( 1 )
+            {
+                StopMovie();  
+                MenuRelease();
+                AviFile = FOpen("video\\publ_logo2.avi");
+                FClose(AviFile);
+                if ( AviFile )    
+                {
+                    PlayMovie("video\\publ_logo2.avi");
+                }
+                else if ( !CreateSprite(699,ScreenX()/2,ScreenY()/2,0) )
+                {
+                  StartLogoTime = GetTime();
+                  StartPublisherLogo2Time = 0;
+                }
+            }
+            if ( AviFile )
+            {
+                if ( !IsPlayMovie() || GetInputAction(IA_ANY_KEY) )
+                {
+                    AviFile = 0;
+                    StartLogoTime = GetTime();
+                    StartPublisherLogo2Time = 0;
+                    Effect(EFF_FADE,0,0,FADE_TIME);
+                }
+            }
+            else
+            {
+                if( GetInputAction(IA_ANY_KEY) || (GetTime() - StartPublisherLogo2Time) > 5000 )
+                {
+                  StartLogoTime = GetTime();
+                  StartPublisherLogo2Time = 0;
+                  Effect(EFF_FADE,0,0,FADE_TIME);
+                }
+            }
+        }
+        return;
+    }
+    if( StartLogoTime )
+    {
+      if( GetEffectState(EFF_FADE) > 45 || GetEffectState(EFF_FADE) < 0 )
+      {
+        iff( 1 )
+        {
+          StopMovie();  
+          MenuRelease();
+          if( !CreateSprite(700,ScreenX()/2,ScreenY()/2,0) )//логотип команды
+          {
+            StartLogoTeamTime = GetTime();
+            StartLogoTime = 0;
+          }
+          //else
+          //    PlayMusic("music\\intro.ogg");
+        }
+        if( GetInputAction(IA_ANY_KEY) || (GetTime() - StartLogoTime) > 5000 )
+        {
+          StartLogoTeamTime = GetTime();
+          StartLogoTime = 0;
+          Effect(EFF_FADE,0,0,FADE_TIME);
+        }
+      }
+      return;
+    }
+    if( StartLogoTeamTime )
+    {
+  /*    if( GetEffectState(EFF_FADE) > 45 || GetEffectState(EFF_FADE) < 0 )
+      {
+        iff( 1 )    
+        {
+  //        StopMusicEx();
+          MenuRelease();
+          PlayMovie("video\\logo.avi");
+        }
+        if ( !IsPlayMovie() || GetInputAction(IA_ANY_KEY) )
+        {
+            StopMovie();
+  //          if ( GetKey() != VK_ESCAPE )
+  //          { PlayMovie("video\\logo.avi"); return; }
+            StartLogoTeamTime = 0;
+            StartNextFile = GetTime();
+            Effect(EFF_FADE,0,0,FADE_TIME);
+            PlayMusic(MUSIC_MENU);
+        }
+      }
+      return;*/
+      if( GetEffectState(EFF_FADE) > 45 || GetEffectState(EFF_FADE) < 0 )
+      {
+        iff( 1 )
+        {
+          StopMovie();  
+          MenuRelease();
+          //PlayMusic( MUSIC_LOGO, LOOP_TYPE_ENDLESS );
+          if( !CreateSprite(701,ScreenX()/2,ScreenY()/2,0) )//логотип игры
+          {
+            StartLogoTeamTime = 0;
+            StartNextFile = GetTime();
+          }
+        }
+        iff( GetInputAction(IA_ANY_KEY) || (GetTime() - StartLogoTeamTime) > 8000 )
+        {
+          StartLogoTeamTime = 0;
+          StartNextFile = GetTime();
+          Effect(EFF_FADE,0,0,FADE_TIME);
+          //StopMusic(2000);
+        }
+      }
+      return;
+    }
+    if( StartNextFile )
+    {
+      iff( GetEffectState(EFF_FADE) > 45 )
+      {
+        StopMovie();
+        MenuRelease();//zmnew 2005Apr28 - wit said do this to delete "loading" sprite
+        Load("maps\\mainmenu.map");
+      }
+    }
+}
+
+
+//-----
+//затычки - чтобы не писало в лог, что не может найти функции
+OnGetExperience( int iHeroId, int iExp ) { return 0; }

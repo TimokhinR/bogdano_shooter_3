@@ -1,0 +1,346 @@
+#define LEVELZ_13_SCRIPTS	aaa
+//----------------------------------------------------------------------------
+//  @brief
+//  @ingroup
+   
+//  (C) 2008    Sigma-Team
+//-----------------------------------------------------------------------------
+
+//Action11 = 1 - подняли ключ-карту
+//Action11 = 2 - можно открывать двери и атаковать игрока роботами, включить счетчик
+//Action11 = 3 - открыть двери
+//Action11 = 4 - можно win
+
+//Action14 = 1 - для Бира
+//Action16 = 1 - для Бира
+//Action16 = 2 - для Бира
+
+
+int g_spr01 = 0;	//win
+//
+int g_iNewGamma = 0;
+bool g_bNewGamma = false;
+
+//------------------------------------------------------------------------------------------
+#define DYN_DEACTIVATION_TIME            4000        //  время разминирования динамита в msec
+#define FAILURE_COUNTER                  480         //  время
+#define MISSION_FAILURE_COUNTER_Y        80          //  высота на которой рисется счетчик времени 
+#define MISSION_FAILURE_COUNTER2_Y       120         //  высота на которой рисется счетчик времени 
+
+#define DYN_DEACT_SPR_VID                2242	//2240
+
+static int FailureMissionStartTime = 0;
+static int FailureMissionCounter = 0;
+static int FailureMissionCounter2 = 0;
+static int FailureMissionPrevCounterSec = 0;
+
+//кол-во деактивированных динамитов
+static int g_iDeact = 0;
+//время, оставшееся для деактивации (для показа на экране)
+static int g_iDeactShowTime = 0;
+static int g_iDeactBeginTime = 0;
+//
+//спрайт, который типа нюк заменяет
+static int g_iNukeSpr = 0;
+
+//------------------------------------------------------------------------------------------
+/*    static int siGasBaseId = 0;
+	if(siGasBaseId == 0)
+	{
+		siGasBaseId = SendCommandC( EXT_GetIdByName, "Obj_gasoline");
+		//Log2("Obj_gasoline = " + itoa(siGasBaseId));
+	}
+	int iii = SendCommandA(-1, EXT_IFHASITEM, siGasBaseId, 1);*/
+LevelTact()
+{
+	if(g_bNewGamma)
+	{
+		//SetGammaEx(0, g_iNewGamma);
+		Effect(EFF_SHIFT_GAMMA, g_iNewGamma, 0, 1000);
+		CurrentGamma = g_iNewGamma;
+		g_bNewGamma = false;
+	}
+	//
+	iff(Action16 == 2 || gbDebugCheat1)
+	{
+		FailureMissionStartTime = GetTime();
+		//
+		g_bNewGamma = true;
+		g_iNewGamma = 0x427F7F; //GammaEncodeToDword( , , );
+		//
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 13, 1);
+	}
+	//
+	if(FailureMissionStartTime && !IsPaused())
+	{
+		int sec = FAILURE_COUNTER - (GetTime() - FailureMissionStartTime) / 1000;
+		if(sec <= 0 || gbDebugCheat1)
+		{
+			Destroy(FailureMissionCounter);
+			FailureMissionCounter = 0;
+			//
+	int FASE_1_LEN = 750;
+	int FASE_2_LEN = 750;
+	int FASE_3_LEN = 1500;
+	int FASE_4_LEN = 2000;
+	int FULL_LEN = FASE_1_LEN + FASE_2_LEN + FASE_3_LEN + FASE_4_LEN;
+			//
+			static int iBegTime = 0;
+			if(!iBegTime)
+			{
+				iBegTime = GetTime();
+				PlaySFX(40);
+				EarthQuake(7000);
+				g_bNoEffectOnMissFail = true;
+			}
+			//
+			static int iEffSprBegTime = 0;
+			bool b = false;
+			if(GetTime() - iBegTime >= FULL_LEN)
+			{
+				//Log2("444 " + itoa(GetTime() - iBegTime));
+				FailureMissionStartTime = 0;
+				GameState = GAME_MISSION_FAILED;
+			}
+			else
+			if(GetTime() - iBegTime >= FASE_1_LEN+FASE_2_LEN+FASE_3_LEN)
+			{
+				//Log2("333 " + itoa(GetTime() - iBegTime));
+				iff(1)
+				{
+					int ggg = GammaEncodeToDword(-255,-255,-255);
+					Effect(EFF_SHIFT_GAMMA, ggg, 0, FASE_4_LEN);
+					CurrentGamma = ggg;
+				}
+				b = true;
+			}
+			else
+			if(GetTime() - iBegTime >= FASE_1_LEN+FASE_2_LEN)
+			{
+				//Log2("222 " + itoa(GetTime() - iBegTime));
+				b = true;
+				iff(1)
+					iEffSprBegTime = GetTime();
+			}
+			else
+			if(GetTime() - iBegTime >= FASE_1_LEN)
+			{
+				//Log2("111 " + itoa(GetTime() - iBegTime));
+				iff(1)
+				{
+					int ggg = GammaEncodeToDword(255,255,255);
+					Effect(EFF_SHIFT_GAMMA, ggg, 0, FASE_2_LEN+FASE_3_LEN);
+					CurrentGamma = ggg;
+				}
+			}
+			//
+			if(!g_iNukeSpr && b)
+			{
+				int x = ScreenX()/2;
+				int y = ScreenY()/2;
+				g_iNukeSpr = CreateSprite(761, x, y + 1000, 1000);
+			}
+			//
+			if(g_iNukeSpr)
+			{
+				int alpha = 0x00;
+				if(GetTime() - iEffSprBegTime < FASE_3_LEN)
+					alpha = CountAlpha(0x7F, 0x00, (GetTime() - iEffSprBegTime) * 255 / FASE_3_LEN);
+				Action(g_iNukeSpr, ACT_SET_GAMMA, alpha << 24);
+			}
+		}
+		else
+		if(sec != FailureMissionPrevCounterSec)
+		{
+			FailureMissionPrevCounterSec = sec;
+			string str = Printf("%d", sec/60) + ":" + Printf("%02d", sec % 60);
+			//
+			if(!FailureMissionCounter)
+				FailureMissionCounter = CreateText( 14, ScreenX() / 2, MISSION_FAILURE_COUNTER_Y, 0, str, BEH_CENTER );
+			else
+				Action(FailureMissionCounter, ACT_SET_TEXT, &str);
+		}
+	}
+	//
+	if(g_iDeactShowTime == 0 && FailureMissionCounter2)
+	{
+		Destroy(FailureMissionCounter2);
+		FailureMissionCounter2 = 0;
+	}
+	if(g_iDeactShowTime)
+	{
+		if(!FailureMissionCounter2)
+		{
+			//FailureMissionCounter2 = CreateText( 14, ScreenX() / 2, MISSION_FAILURE_COUNTER2_Y, 0, "", BEH_CENTER );
+			FailureMissionCounter2 = CreateSprite(DYN_DEACT_SPR_VID, ScreenX() / 2, ScreenY() - 170 + 1000, 1000);
+		}
+		//
+		//string str = Printf("%d", g_iDeactShowTime/60) + ":" + Printf("%02d", g_iDeactShowTime%60);
+		//if(FailureMissionCounter2)
+		//	Action(FailureMissionCounter2, ACT_SET_TEXT, &str);
+		if(FailureMissionCounter2)
+		{
+			//ddd нужно, т.к. F3852_0 раз в 6 тактов вызывается
+			int ddd = (DYN_DEACTIVATION_TIME - (GetTime() - g_iDeactBeginTime));
+			if(ddd < 0)
+				ddd = 0;
+			int noDir = GetVidData(DYN_DEACT_SPR_VID, VID_NO_DIR);
+			int dir = (noDir-1) * ddd / DYN_DEACTIVATION_TIME;
+			dir = Call_ii(EXT_GETABSDIR, DYN_DEACT_SPR_VID, dir);
+			//
+			Action(FailureMissionCounter2, ACT_CHANGE_DIRECTION, dir);
+		}
+	}
+	//
+	iff(g_iDeact == 1)
+		Action14 = 1;
+	iff(g_iDeact == 4)
+	{
+		FailureMissionStartTime = 0;
+		Destroy(FailureMissionCounter);
+		FailureMissionCounter = 0;
+		//
+		Action11 = 4;
+		Action16 = 1;
+		//
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 13, 2);
+	}
+	//
+	iff(Action16 == 1)
+	{
+		g_iNewGamma = CurrentGamma;
+		g_bNewGamma = true;
+	}
+    iff(Action17 == 1)
+    {
+        SendCommandA(-1, EXT_REMOVEITEMIFHAS, ITM_DETAL_07);
+    }
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadLevelScripts()
+{
+	int spr, spr01, spr02, spr03, spr04, spr05;
+	//стираем ненужные
+	spr = GetSpriteByNameDelName("Obj002");
+	spr = GetSpriteByNameDelName("Obj005");
+	spr = GetSpriteByNameDelName("Obj010");
+	spr = GetSpriteByNameDelName("Obj011");
+	spr = GetSpriteByNameDelName("Obj012");
+	spr = GetSpriteByNameDelName("Obj013");
+	//
+	spr01 = GetSpriteByNameDelName("Obj004"); if(!spr01) Log2("!!!screrror 01");//вопросик
+	spr02 = GetSpriteByNameDelName("Obj006"); if(!spr02) Log2("!!!screrror 02");//двери
+	spr03 = GetSpriteByNameDelName("Obj007"); if(!spr03) Log2("!!!screrror 03");//двери
+	spr04 = GetSpriteByNameDelName("Obj008"); if(!spr04) Log2("!!!screrror 04");//922
+	spr05 = GetSpriteByNameDelName("Obj009"); if(!spr05) Log2("!!!screrror 05");//двери
+	g_spr01 = GetSpriteByNameDelName("Obj014"); if(!g_spr01) Log2("!!!screrror 06");//win
+	//
+	spr = spr01;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 40);
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 13, 2);
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+        if ( SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_SEX) == SEX_MALE )
+    		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 13, 13);
+        else
+    		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 13, 3);
+		AddCommand(spr, ACT_SCRIPT_VAR, 11, 2);
+	}
+	//
+	spr = spr02;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 11, 2);
+		AddCommand(spr, ANI_DEATH);
+	}
+	//
+	spr = spr03;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 11, 2);
+		AddCommand(spr, ANI_DEATH);
+	}
+	//
+	spr = spr04;
+	if(spr)
+	{
+		AddCommand(spr, ACT_SCRIPT_VAR, 11, 3);
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 13, 4);
+	}
+	//
+	spr = spr05;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 11, 3);
+		AddCommand(spr, ANI_DEATH);
+	}
+	//
+	spr = g_spr01;
+	if(g_spr01)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		Action(spr, ACT_SET_INVISIBLE, 1);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 11, 4);
+		AddCommand(spr, ACT_SET_INVISIBLE, 0);
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 100);
+		AddCommand(spr, ACT_SCRIPT_VAR, 9, 1);		//InstantWin
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+//поднятие ключ-карты
+F1638_15(int unit)
+{
+	if(Action11 == 0 && GetDirection(unit) == 128)
+		Action11 = 1;
+}
+F1638_16(int unit) { F1638_15(unit); }
+
+
+//------------------------------------------------------------------------------------------
+static int g_iCurDyn = 0;	//текущий разминируемый динамит
+//------------------------------------------------------------------------------------------
+F3852_0(int unit)
+{
+	if(SizeTo(Flagman(0), GetX(unit), GetY(unit)) < 70)
+	{
+		g_iCurDyn = unit;
+		//
+		if(g_iDeactBeginTime == 0)
+			g_iDeactBeginTime = GetTime();
+		//
+		if(GetTime() - g_iDeactBeginTime >= DYN_DEACTIVATION_TIME)
+		{
+			g_iDeactBeginTime = 0;
+			Action(unit, ANI_DEATH2);
+			g_iDeact++;
+			g_iDeactShowTime = 0;
+			SendCommandA(-1, EXT_ADDSKILL, RPGHERO_EXP, 100000, 1);
+		}
+		else
+			g_iDeactShowTime = (DYN_DEACTIVATION_TIME - (GetTime() - g_iDeactBeginTime));
+	}
+	else
+	{
+		if(g_iCurDyn == unit)
+		{
+			g_iDeactBeginTime = 0;
+			g_iDeactShowTime = 0;
+		}
+	}
+}
+

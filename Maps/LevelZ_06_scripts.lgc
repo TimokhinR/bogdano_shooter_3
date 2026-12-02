@@ -1,0 +1,297 @@
+#define LEVELZ_06_SCRIPTS	aaa
+//----------------------------------------------------------------------------
+//  @brief
+//  @ingroup
+   
+//  (C) 2008    Sigma-Team
+//-----------------------------------------------------------------------------
+
+//Action11 = 1 - "взорвать здание завода"
+//Action11 = 2 - ворота открыты
+//Action12 = 1 - "найти динамит"
+//Action12 = 2 - не юзается
+//Action13 = 1 - "найти 3 части оружия"
+//Action14 = 1 - заложены все 4 динамита
+//Action14 = 2 - телепортнулись, через 3 секунды можно взрывать
+//Action14 = 3 - взрыв произошел, можно валить
+
+//Action15 = 1 - подобрали все 4 динамита
+
+
+int g_spr01 = 0;
+int g_spr02 = 0;
+int g_spr03 = 0;	//телепорт
+int g_spr04 = 0;	//триггер, кот. надо удалять, когда все динамиты заложены
+
+int g_iDynCnt = 0;
+int g_iDetCnt = 0;
+int g_iDynTaken = 0;
+//динамит
+int dynSpr[4];
+int g_L06_dyns[4] = {0, 0, 0, 0};
+
+//------------------------------------------------------------------------------------------
+LevelTact()
+{
+	iff(Action11 == 1)
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 6, 1);
+	iff(Action11 == 2)
+		Action(g_spr01, ANI_DEATH);
+	//
+	iff(Action12 == 1)
+		ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 6, 2);
+	iff(Action15 == 1)
+	{
+		ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 6, 4);
+		//SendCommand( EXT_SETQUESTSTATE, ..., QS_NOTACTUAL );
+	}
+	//
+	iff(Action13 == 1)
+		ForceSubQuestText2 = SendCommand(EXT_GETQUESTNAME, 6, 3);
+	//
+	iff(g_iDynCnt == 4)// || Z_DEBUG)
+	{
+		Action14 = 1;
+		Action17 = 2;
+		Action(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 6, 6);
+		//
+		if(g_spr04)
+		{
+			Action(g_spr04, ACT_CLEAR_STACK, 1);
+		}
+	}
+	//
+	static int siKillMonst = 0;
+	static int time = 0;
+	iff(Action14 == 2 && time == 0)
+		time = GetTime();
+	iff(Action14 == 2 && GetTime() - time >= 3000)
+	{
+		DynaimteEffect();
+		PlaySFX(25);
+		Action(g_spr02, ACT_SET_INVISIBLE, 0);
+		Action14 = 3;
+		//
+		if(g_spr03)
+			Action(g_spr03, ANI_DEATH);
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 6, 9);
+		ForceSubQuestText = "";
+		//
+		//*zm2009Apr30 - убиваем монстров в районе динамитов
+		siKillMonst = 1;
+	}
+	//
+	if(siKillMonst)
+	{
+		static int pp = 0;
+		if(!pp || GetTime()-pp < 1000)
+		{
+			int j;
+			for(j = 0; j < 4; j++)
+			{
+				if(g_L06_dyns[j])
+					DamageMonsters(GetX(g_L06_dyns[j]), GetY(g_L06_dyns[j]), 0, 1000, 500000);
+			}
+			pp = GetTime();
+		}
+	}
+	//
+	iff(g_iDetCnt == 1)
+	{
+		if(Action13)	//получали задание
+			ForceSubQuestText2 = SendCommand(EXT_GETQUESTNAME, 6, 6);
+		else
+			ForceSubQuestText2 = SendCommand(EXT_GETQUESTNAME, 6, 5);
+	}
+	iff(g_iDetCnt == 2)
+	{
+		if(Action13)	//получали задание
+			ForceSubQuestText2 = SendCommand(EXT_GETQUESTNAME, 6, 8);
+		else
+			ForceSubQuestText2 = SendCommand(EXT_GETQUESTNAME, 6, 5);
+	}
+	iff(g_iDetCnt == 3)
+	{
+		ForceSubQuestText2 = SendCommand(EXT_GETQUESTNAME, 6, 5);
+		//SendCommand( EXT_SETQUESTSTATE, ..., QS_NOTACTUAL );
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadLevelScripts()
+{
+	int spr, spr01, spr02, spr03, spr04, spr05, spr06;
+	//стираем ненужные
+	spr = GetSpriteByNameDelName("Obj005");
+	//
+	//
+	spr01 = GetSpriteByNameDelName("Obj001"); if(!spr01) Log2("!!!screrror 01");//вопросик
+	spr02 = GetSpriteByNameDelName("Obj002"); if(!spr02) Log2("!!!screrror 02");//вопросик
+	spr03 = GetSpriteByNameDelName("Obj004"); if(!spr03) Log2("!!!screrror 03");//триггер
+	spr04 = GetSpriteByNameDelName("Obj010"); if(!spr04) Log2("!!!screrror 05");//триггер
+	spr05 = GetSpriteByNameDelName("Obj011"); if(!spr05) Log2("!!!screrror 06");//телепорт
+	spr06 = GetSpriteByNameDelName("Obj030"); if(!spr06) Log2("!!!screrror 12");//телепорт
+	//
+	g_spr01 = GetSpriteByNameDelName("Obj003"); if(!g_spr01) Log2("!!!screrror 04");//ворота
+	g_spr02 = GetSpriteByNameDelName("Obj015"); if(!g_spr02) Log2("!!!screrror 10");//win
+	g_spr03 = GetSpriteByNameDelName("Obj016"); if(!g_spr03) Log2("!!!screrror 11");//телепорт
+	//динамит
+	dynSpr[0] = GetSpriteByNameDelName("Obj006"); if(!dynSpr[0]) Log2("!!!screrror 06");
+	dynSpr[1] = GetSpriteByNameDelName("Obj007"); if(!dynSpr[1]) Log2("!!!screrror 07");
+	dynSpr[2] = GetSpriteByNameDelName("Obj008"); if(!dynSpr[2]) Log2("!!!screrror 08");
+	dynSpr[3] = GetSpriteByNameDelName("Obj009"); if(!dynSpr[3]) Log2("!!!screrror 09");
+	//
+	spr = spr01;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+        if ( SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_SEX) == SEX_MALE )
+    		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 6, 11);
+        else
+    		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 6, 1);
+		AddCommand(spr, ACT_SCRIPT_VAR, 11, 1);
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 6, 2);
+		AddCommand(spr, ACT_SCRIPT_VAR, 12, 1);
+	}
+	//
+	spr = spr02;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 6, 3);
+		AddCommand(spr, ACT_SCRIPT_VAR, 13, 1);
+	}
+	//
+	spr = spr03;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 11, 1);
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 40);
+		AddCommand(spr, ACT_PLAY_SFX, 78);
+		AddCommand(spr, ACT_SCRIPT_VAR, 10, 1);	//лампочку грохаем
+		AddCommand(spr, ACT_SCRIPT_VAR, 11, 2);
+	}
+	//
+	spr = spr04;
+	if(spr)
+	{
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+		//AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 6, 4);
+	}
+	//
+	/*int i;
+	for(i = 0; i < 4; i++)
+	{
+		spr = dynSpr[i];
+		if(spr)
+		{
+			Action(spr, ACT_CLEAR_STACK, 0);
+			//
+			AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+			AddCommand(spr, ACT_BUILD_UNIT, 3852, GetX(spr), GetY(spr));
+			AddCommand(spr, ANI_DEATH);
+		}
+	}*/
+	//
+	spr = g_spr02;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		Action(spr, ACT_SET_INVISIBLE, 1);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 14, 3);
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 250);
+		AddCommand(spr, ACT_SCRIPT_VAR, 9, 1);		//InstantWin
+	}
+	//
+	spr = spr05;
+	g_spr04 = spr;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 1);
+		//
+		AddCommandEx(spr, STACK_1, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);	//4
+		AddCommandEx(spr, STACK_1, ACT_GOTO_STACK, 0, 14, 1);						//3
+		AddCommandEx(spr, STACK_1, ACT_SET_FLAGMAN_DIALOG, 6, 5);					//2
+		AddCommandEx(spr, STACK_1, ACT_GOTO_STACK, 4);								//1
+		AddCommandEx(spr, STACK_1, ACT_STOP_STACK);									//0
+	}
+	//
+	spr = spr06;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 1);
+		//
+		AddCommandEx(spr, STACK_1, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);	//4
+		AddCommandEx(spr, STACK_1, ACT_GOTO_STACK, 0, 15, 1);						//3
+		AddCommandEx(spr, STACK_1, ACT_SET_FLAGMAN_DIALOG, 6, 7);					//2
+		AddCommandEx(spr, STACK_1, ACT_GOTO_STACK, 4);								//1
+		AddCommandEx(spr, STACK_1, ACT_STOP_STACK);									//0
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+//подбор документов
+/*F1649_DESTROY(int unit)
+{
+	Action12 = 2;
+}*/
+
+
+//------------------------------------------------------------------------------------------
+//подбор деталек
+F1450_DESTROY(int unit)
+{
+	g_iDetCnt++;
+}
+
+
+//------------------------------------------------------------------------------------------------
+//место закладки динамита
+F1360_0(int unit)
+{
+	int t = -1;
+	int i;
+	for(i = 0; i < 4; i++)
+	{
+		if(unit==dynSpr[i])
+		{
+			t = i;
+			break;
+		}
+	}
+	//
+	if(t != -1)
+	{
+		int ret = Common1360Tact(unit, 3852);
+		if(ret)
+			g_iDynCnt++;
+		g_L06_dyns[t] = ret;
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+//поднятие динамита
+F1638_15(int unit)
+{
+	if(GetDirection(unit) == 0)
+	{
+		g_iDynTaken++;
+		if(g_iDynTaken == 4)
+			Action15 = 1;
+	}
+}
+F1638_16(int unit) { F1638_15(unit); }
+

@@ -1,0 +1,146 @@
+#include "maps\common.lgc"
+#include "maps\LevelZ_15_scripts.lgc"
+#include "maps\common_compaign.lgc"
+
+#define MUSIC_SLIDE     "music\\theme.ogg"
+#define NO_SLIDE            4
+#define FADE_SLIDE_TIME     5000
+#define TIME_FOR_ONE_SLIDE  100000
+#define TIME_FOR_AFTER_TEXT 4000
+#define TIME_AFTER_KEY      10000
+
+static int StartQuest = 0;
+static int StartSlideEffectTime = 0;
+
+
+//------------------------------------------------------------------------------------------
+main()
+{
+	iff(1)
+	{
+		SetMapTypeEx( MAP_TYPE_LEVEL, "Level_01" );
+		InitGame();
+		LoadLevelScripts();
+	}
+
+    iff( Action9 )//победа
+    {
+        StartQuest = GetTime();
+    }
+  if ( !StartQuest && !StartSlideEffectTime )
+  {
+    LevelTact();
+	if( GameTact() )
+		return;
+//
+	QuestsTact();
+	CompaignGameTact();
+
+  }
+
+    if ( StartQuest )
+    {
+        static int CurGameSlide = 0;
+        static int text = 0, text_count, old_time = 0;
+        static int pict = 0, pict_time = 0;
+        if( (GetTime() - StartQuest) <= 2000 )
+            return;
+        iff( (GetTime() - StartQuest) > 2000 )
+        {
+            Pause(1);
+            Effect(EFF_FADE,0,0,FADE_SLIDE_TIME);
+            StartSlideEffectTime = GetTime();
+  //          SetCursor(CURSOR_OFF);
+            PlayMusicFile(MUSIC_SLIDE);
+        }
+        if ( (GetTime() - StartQuest) > 7000 && GetInputAction(IA_ANY_KEY) && GetVid(MenuSpriteUnderCursor()) != 818 )
+        {
+//                SaveFame();
+            //Load( "maps\\mainmenu.map" );
+	        GameState = GAME_STATISTICS;
+	        IncRankIfNeed();
+	        LoadNextMap( "statistics2" );
+            GoToNextMap();
+            StartQuest = 0;
+            return;
+        }
+        if ( StartSlideEffectTime && GetEffectState(EFF_FADE) > 45 )
+        {
+            StartSlideEffectTime = 0;
+            {
+                MenuRelease();
+                text_count = 0;
+                old_time = GetTime();
+            	SetScrollType(SCROLL_NONE);
+                SetPosition(9471, 9742);
+                Pause(0);
+//                pict = MenuCreate(2250, CurGameSlide, ScreenX()/2, ScreenY()/2, 1000 );
+//                if( ScreenX() == 800)
+//                  Action(pict, ACT_SET_SCALE, 800000 / 1024 + 20, 800000 / 1024 + 20, 1000);
+
+//                text = CreateTextFromFile(20, ScreenX()/2 - 360, ScreenY() + 940, 1001, "Text\\end_0" + itoa(CurGameSlide++) + ".txt", BEH_LEFT + BEH_BOTTOM);
+    //                if ( CurGameSlide <= NO_SLIDE )
+    //                    text_count = 10000;
+//                Action(text, ACT_SET_TEXT_COUNT, text_count);
+            }
+        }
+        iff ( !pict && /*GetEffectState(EFF_FADE) < 0 && */old_time && (GetTime() - old_time) > 4000 )
+        {
+            pict_time = GetTime();
+            pict = MenuCreate(2253, 0, ScreenX()/2, ScreenY()/2, 1000 );
+//            Action(pict, ACT_SET_GAMMA, 0xff << 24);
+        }
+        if ( pict )
+        {
+// 			int time256 = DeltaTime * 256 / ( FlyTime - AlphaTime );
+//				iAlpha = CountAlpha( FLYITEM_ALPHA_DEFAULT, FLYITEM_ALPHA_MAX, time256 );
+            if ( pict_time )
+//                if ( (GetTime() - pict_time) < 2550 * 2 )
+//                    Action(pict, ACT_SET_GAMMA,  CountAlpha(0, 127, (GetTime() - old_time)/20) << 24  );//GammaEncodeToDword(0, 0, 0, (GetTime() - old_time)/10 - 256));
+                if ( (GetTime() - pict_time) < 1270 * 4 )
+                    Action(pict, ACT_SET_GAMMA,  (127 - (GetTime() - pict_time)/40) << 24  );//GammaEncodeToDword(0, 0, 0, (GetTime() - old_time)/10 - 256));
+                else
+                {
+                    pict_time = 0;
+                    Action(pict, ACT_SET_GAMMA, 0);
+                    MenuCreate(818, 1, ScreenX()/2, ScreenY()/2 + 130, 1001 );// 80
+                }
+            if ( (GetTime() - old_time) > 30000 )
+            {
+                Destroy(pict); pict = 0;
+                Destroy(MenuFind(818));
+            }
+            if ( GetVid(MenuLClick()) == 818 )
+            {
+                Exec(GetString("strings","FinalLink"));
+                return;
+            }
+        }
+/*        if ( GetKey() == VK_ESCAPE && CurGameSlide < NO_SLIDE - 1)//|| (GetInputState() & INPUT_RCLICK) )
+        {
+            CurGameSlide = NO_SLIDE - 1;
+            old_time = GetTime() - TIME_FOR_ONE_SLIDE - 2000;
+        }
+        else if ( !StartSlideEffectTime )
+            if ( GetInputAction(IA_ANY_KEY) || (GetTime() - old_time) > TIME_FOR_ONE_SLIDE )//|| (text_count && (GetTime() - old_time) > 5000))
+                if ( text_count )
+                {
+                    Effect(EFF_FADE,0,0,FADE_SLIDE_TIME);
+                    StartSlideEffectTime = GetTime();
+                }
+                else
+                {
+                    text_count = 10000;
+                    Action(text, ACT_SET_TEXT_COUNT, text_count);
+                    old_time = GetTime() - TIME_FOR_ONE_SLIDE + TIME_AFTER_KEY;
+        //            Action(text, ACT_SET_FILE, "Text\\addon_story_0" + itoa(CurGameSlide) + ".txt");
+                }
+            else if ( !text_count && Action(text, ACT_SET_TEXT_COUNT, -1) )
+            {// когда текст напечатан ждем еще TIME_FOR_AFTER_TEXT ms и обновляемся
+                text_count = 10000;
+                old_time = GetTime() - TIME_FOR_ONE_SLIDE + TIME_FOR_AFTER_TEXT;
+            }*/
+    }
+
+}
+

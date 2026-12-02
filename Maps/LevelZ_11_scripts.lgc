@@ -1,0 +1,175 @@
+#define LEVELZ_11_SCRIPTS	aaa
+//----------------------------------------------------------------------------
+//  @brief
+//  @ingroup
+   
+//  (C) 2008    Sigma-Team
+//-----------------------------------------------------------------------------
+
+//Action11 = 1 - найти вход
+
+//Action12 = 1 - удалить найденные документы
+
+//Action13 = 1 - вопросик погасили
+
+int g_spr01 = 0;	//тележка
+
+
+//------------------------------------------------------------------------------------------
+LevelTact()
+{
+	if(Action12)
+		g_iNotAllowHeroDamage = 1;
+	else
+		g_iNotAllowHeroDamage = 0;
+	//
+	iff(Action11 == 1)
+	{
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 11, 3);
+		ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 11, 2);
+	}
+	//
+	iff(Action12 == 1)
+	{
+		Call_ii(EXT_AddBonuses, 11, 1);
+		SendCommandA(-1, EXT_ADDITEMBYBASEID, SendCommandC(EXT_GetIdByName, "Obj_ZS_Lev06_Documenty"), 1, 3);
+		ForceSubQuestText2 = "";
+	}
+	//
+	iff(SendCommandA(-1, EXT_IFHASITEM, ITM_DOCS_06))
+	{
+		ForceSubQuestText2 = SendCommand(EXT_GETQUESTNAME, 11, 4);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadLevelScripts()
+{
+	int spr, spr01, spr02, spr03, spr04, spr05, spr06;
+	//стираем ненужные
+	spr = GetSpriteByNameDelName("Obj009");
+	//
+	spr01 = GetSpriteByNameDelName("Obj001"); if(!spr01) Log2("!!!screrror 01");//вопросик возле генерала
+	spr02 = GetSpriteByNameDelName("Obj002"); if(!spr02) Log2("!!!screrror 02");//стрелка
+	spr03 = GetSpriteByNameDelName("Obj003"); if(!spr03) Log2("!!!screrror 03");//стрелка
+	spr04 = GetSpriteByNameDelName("Obj007"); if(!spr04) Log2("!!!screrror 04");//win
+	spr05 = GetSpriteByNameDelName("Obj005"); if(!spr05) Log2("!!!screrror 05");//вопросик у тележки
+	g_spr01 = GetSpriteByNameDelName("Obj006"); if(!g_spr01) Log2("!!!screrror 06");//тележка
+	spr06 = GetSpriteByNameDelName("Obj030"); if(!spr05) Log2("!!!screrror 07");//вопросик возле инженера
+	//
+	spr = spr06;
+	if(spr)
+	{//вопросик возле инженера
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+  		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+   		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 11, 2);
+   		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+  		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+		AddCommand(spr, ACT_SCRIPT_VAR, 12, 1);
+
+/*		if(SendCommandA(-1, EXT_IFHASITEM, ITM_DOCS_06))
+		{
+    		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+			AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 11, 2);
+			AddCommand(spr, ACT_SET_INVISIBLE, 1);
+			AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+			AddCommand(spr, ACT_SCRIPT_VAR, 12, 1);
+		}
+		else
+			Action(spr, ACT_SET_INVISIBLE, 1);*/
+	}
+	spr = spr01;
+	if(spr)
+	{//вопросик возле генерала
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+   		Action(spr, ACT_SET_INVISIBLE, 1);
+    	AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 12, 1);	//радиодиалог
+   		AddCommand(spr, ACT_SET_INVISIBLE, 0);
+        // 
+		if(SendCommandA(-1, EXT_IFHASITEM, ITM_DOCS_06))
+		{
+    		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+        	AddCommand(spr, ACT_SCRIPT_VAR, 2, 200000);
+    		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 11, 1);
+    		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+    		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+    		AddCommand(spr, ACT_SCRIPT_VAR, 11, 1);
+		}
+		else
+		{
+    		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+        	AddCommand(spr, ACT_SCRIPT_VAR, 2, 200000);
+            if ( SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_SEX) == SEX_MALE )
+        		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 11, 13);
+            else
+         		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 11, 3);
+       		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+    		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+    		AddCommand(spr, ACT_SCRIPT_VAR, 11, 1);
+		}
+/*		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 11, 1);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+		AddCommand(spr, ACT_SCRIPT_VAR, 11, 1);*/
+	}
+	//
+	spr = spr02;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		Action(spr, ACT_SET_INVISIBLE, 1);
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 11, 1);
+		AddCommand(spr, ACT_SET_INVISIBLE, 0);
+	}
+	//
+	spr = spr03;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		Action(spr, ACT_SET_INVISIBLE, 1);
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 11, 1);
+		AddCommand(spr, ACT_SET_INVISIBLE, 0);
+	}
+	//
+	spr = spr04;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 150);
+		AddCommand(spr, ACT_SCRIPT_VAR, 9, 1);		//InstantWin
+	}
+	//
+	spr = spr05;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+		AddCommand(spr, ACT_SCRIPT_VAR, 13, 1);
+	}
+	//
+	spr = g_spr01;
+	if(spr)
+	{
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 13, 1);
+		//AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr)+TELEZHKA_X, GetY(spr)+TELEZHKA_Y, 50);
+		AddCommand(spr, ACT_SCRIPT_VAR, 12, 1);
+		AddCommand(spr, ACT_MOVE, 390, 4679);
+		AddCommand(spr, ACT_SCRIPT_VAR, 12, 0);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+F2698_2(int unit)
+{
+	// перемещение игрока с тележкой
+	Action(Flagman(0), ACT_CHANGE_COOR, GetX(unit), GetY(unit), GetZ(unit) + 40);
+}
+
+F2699_2(int unit) { F2698_2(unit); }
+

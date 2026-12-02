@@ -1,0 +1,144 @@
+#define MONSTERS_LIST_H  aaa
+//----------------------------------------------------------------------------
+//  @brief
+
+//  @ingroup
+    
+//  (C) 2008    Sigma-Team
+//-----------------------------------------------------------------------------
+
+Common_Born(int unit, int parent);
+//CommonCreateEffect(int unit, int parent);
+CreateItems(int unit, int delay);
+Common_Damage( int iUnit, int iBeatingUnit, int iDamage );
+On3958Death(int unit);
+
+//------------------------------------------------------------------------------------------
+//многофазные монстры теперь тоже в общем списке!!
+
+//список vid'ов монстров
+static int MonstersVid[]  = { 1050, 1810, 3625, 3785, 3786, 3787, 3800, 3805, 3812, 3820, 3824,
+                              3828, 3830, 3835, 3839,
+                              3950, 3954, 3958, 3962, 3972, 3976, 3980, 3984, 3988, 3992, 3996, 4004 };
+//список vid'ов, кот. нужно учитывать при подсчете монстров на карте (они рожают монстров - генераторы, дыры и т.п.)
+//многофазных тут не указывать! их надо указывать в общем списке
+static int MonsterParentsVid[0];//  = {};
+
+//список vid'ов, кот. нужно считать убитыми, если они умирают второй смертью (т.к. во 2-ую фазу не переходят)
+//очевидно, что тут могут присутствовать только многофазные монстры
+static int MonstExplodeKillVid[]  = {3785, 3786, 3828};
+
+//список многофазных монстров (может не совпадать с MonstExplodeKillVid, если есть многофазные монстры, которые
+//даже второй смертью переходят во вторую фазу)
+static int MonstMnogofazVid[]  =    {3785, 3786, 3828};
+
+//---------------------------------------------------------------------------------
+//3625 - зомби-рандомный - ему только рождение, чтоб бонусы добавить, описано в util_zombies.lgc
+//для 1050 отдельно рождени прописано в util_zombies.lgc
+
+//---------------------------------------------------------------------------------
+F1810_14(int unit, int parent) { Common_Born(unit,parent); }
+F3785_14(int unit, int parent) { Common_Born(unit,parent); }
+F3786_14(int unit, int parent) { Common_Born(unit,parent); }
+F3787_14(int unit, int parent) { Common_Born(unit,parent); }
+F3800_14(int unit, int parent) { Common_Born(unit,parent); }
+F3805_14(int unit, int parent) { Common_Born(unit,parent); }
+F3812_14(int unit, int parent) { Common_Born(unit,parent); }
+F3820_14(int unit, int parent) { Common_Born(unit,parent); }
+F3824_14(int unit, int parent) { Common_Born(unit,parent); }
+F3828_14(int unit, int parent) { Common_Born(unit,parent); }
+F3830_14(int unit, int parent) { Common_Born(unit,parent); }
+F3835_14(int unit, int parent) { Common_Born(unit,parent); }
+F3839_14(int unit, int parent) { Common_Born(unit,parent); }
+F3950_14(int unit, int parent) { Common_Born(unit,parent); }
+F3954_14(int unit, int parent) { Common_Born(unit,parent); }
+F3958_14(int unit, int parent) { Common_Born(unit,parent); }
+F3962_14(int unit, int parent) { Common_Born(unit,parent); }
+F3972_14(int unit, int parent) { Common_Born(unit,parent); }
+F3976_14(int unit, int parent) { Common_Born(unit,parent); }
+F3980_14(int unit, int parent) { Common_Born(unit,parent); }
+F3984_14(int unit, int parent) { Common_Born(unit,parent); }
+F3988_14(int unit, int parent) { Common_Born(unit,parent); }
+F3992_14(int unit, int parent) { Common_Born(unit,parent); }
+F3996_14(int unit, int parent) { Common_Born(unit,parent); }
+F4004_14(int unit, int parent) { Common_Born(unit,parent); }
+
+//---------------------------------------------------------------------------------
+F1050_15(int unit) { CreateItems(unit, 0); }
+F1810_15(int unit) { CreateItems(unit, 0); }
+F3785_15(int unit) { CreateItems(unit, 0); }
+F3786_15(int unit) { CreateItems(unit, 0); }
+F3787_15(int unit) { CreateItems(unit, 0); }
+F3800_15(int unit) { CreateItems(unit, 0); }
+F3805_15(int unit) { CreateItems(unit, 0); }
+F3812_15(int unit) { CreateItems(unit, 0); }
+F3820_15(int unit) { CreateItems(unit, 0); }
+F3824_15(int unit) { CreateItems(unit, 0); }
+F3828_15(int unit) { CreateItems(unit, 0); }
+F3830_15(int unit) { CreateItems(unit, 0); }
+F3835_15(int unit) { CreateItems(unit, 0); }
+F3839_15(int unit) { CreateItems(unit, 0); }
+F3950_15(int unit) { CreateItems(unit, 0); }
+F3954_15(int unit) { CreateItems(unit, 0); }
+F3958_15(int unit) { CreateItems(unit, 0); On3958Death(unit);}
+F3962_15(int unit) { CreateItems(unit, 0); }
+F3972_15(int unit) { CreateItems(unit, 0); }
+F3976_15(int unit) { CreateItems(unit, 0); }
+F3980_15(int unit) { CreateItems(unit, 0); }
+F3984_15(int unit) { CreateItems(unit, 0); }
+F3988_15(int unit) { CreateItems(unit, 0); }
+F3992_15(int unit) { CreateItems(unit, 0); }
+F3996_15(int unit) { CreateItems(unit, 0); }
+F4004_15(int unit) { CreateItems(unit, 0); iff(1) Action12 = 3;}
+
+//---------------------------------------------------------------------------------
+F1050_16(int unit) { CreateItems(unit, 0); }
+F1810_16(int unit) { CreateItems(unit, 0); }
+F3785_16(int unit) { CreateItems(unit, 0); }
+F3786_16(int unit) { CreateItems(unit, 0); }
+F3787_16(int unit) { CreateItems(unit, 0); }
+F3800_16(int unit) { CreateItems(unit, 0); }
+F3805_16(int unit) { CreateItems(unit, 0); }
+F3812_16(int unit) { CreateItems(unit, 0); }
+F3820_16(int unit) { CreateItems(unit, 0); }
+F3824_16(int unit) { CreateItems(unit, 0); }
+F3828_16(int unit) { CreateItems(unit, 0); }
+F3831_16(int unit) { CreateItems(unit, 0); }
+F3835_16(int unit) { CreateItems(unit, 0); }
+F3839_16(int unit) { CreateItems(unit, 0); }
+F3950_16(int unit) { CreateItems(unit, 0); }
+F3954_16(int unit) { CreateItems(unit, 0); }
+F3958_16(int unit) { CreateItems(unit, 0); On3958Death(unit);}
+F3972_16(int unit) { CreateItems(unit, 0); }
+F3976_16(int unit) { CreateItems(unit, 0); }
+F3980_16(int unit) { CreateItems(unit, 0); }
+F3984_16(int unit) { CreateItems(unit, 0); }
+F3988_16(int unit) { CreateItems(unit, 0); }
+F4004_16(int unit) { CreateItems(unit, 0); iff(1) Action12 = 3;}
+
+//---------------------------------------------------------------------------------
+F1050_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F1810_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3785_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3786_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3787_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3800_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3805_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3812_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3820_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3824_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3828_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3830_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3835_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3839_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3950_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3954_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3958_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3962_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3972_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3976_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3980_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3984_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3988_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3992_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}
+F3996_DAMAGE( int iUnit, int iBeatingUnit, int iDamage ){return Common_Damage( iUnit, iBeatingUnit, iDamage );}

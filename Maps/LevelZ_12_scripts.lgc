@@ -1,0 +1,324 @@
+#define LEVELZ_12_SCRIPTS	aaa
+//----------------------------------------------------------------------------
+//  @brief
+//  @ingroup
+   
+//  (C) 2008    Sigma-Team
+//-----------------------------------------------------------------------------
+
+//Action11 = 1 - подошли к вопросику1
+//Action11 = 2 - грохнуть комп
+
+//Action12 = 1 - включили хрень, полезли зомбаки
+//Action12 = 2 - настреляли достаточно
+
+//Action13 = 1 - подняли динамит
+//Action14 = 1 - монстры сдохли, можно валить с уровня
+
+//Action15 = 1 - подощли к компу: для Бира
+
+//Action17 = 1 - сели в робота
+
+int g_spr01 = 0;	//клавкомп
+//двери
+int g_iDoorX[4];
+int g_iDoorY[4];
+//
+int g_spr02 = 0;	//лифт1
+int g_spr03 = 0;	//лифт2
+//
+int g_spr04 = 0;	//стена
+
+
+//------------------------------------------------------------------------------------------
+LevelTact()
+{
+	iff(1)
+	{
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 12, 1);
+	}
+	//
+	iff(Action11 == 1)
+	{
+		ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 12, 2);
+	}
+	//
+	iff(Action11 == 2)
+	{
+		//if(g_spr01)
+		//	Action(g_spr01, ANI_DEATH);
+		//g_spr01 = 0;
+		//
+        TryEscapeFromCar(0, false, true);
+        //
+        ForceSubQuestText = "";
+        //
+        PlaySFX(43);
+	}
+	//
+	if(Action12 == 1)
+	{
+		static int time = 0;
+		if(time == 0)
+			time = GetTime();
+		if(GetTime() - time >= 3000)
+			Action12 = 2;
+	}
+	//
+	iff(Action12 == 2)
+	{
+		//AddCommand(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 12, 2);
+	}
+	//
+	iff(Action13 == 1)
+	{
+		//AddCommand(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 12, 3);
+        ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 12, 4);
+	}
+	//
+	iff(1)//SendCommand(EXT_GetNamedMonst, 1) == 0)
+		Action14 = 1;
+	//
+	iff(Action15 == 3)
+		g_bFlushWater = true;
+	static bool bPrevFlushWater = false;
+	iff(bPrevFlushWater && !g_bFlushWater)
+		Action15 = 4;
+	bPrevFlushWater = g_bFlushWater;
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadLevelScripts()
+{
+	int spr, spr01, spr02, spr03, spr04, spr05, spr06, spr07, spr08;
+	//стираем ненужные
+	spr = GetSpriteByNameDelName("Obj022");
+	//
+	spr01 = GetSpriteByNameDelName("Obj020"); if(!spr01) Log2("!!!screrror 01");//вопросик1
+	spr02 = GetSpriteByNameDelName("Obj003"); if(!spr02) Log2("!!!screrror 02");//вопросик2
+	g_iNeededVeh = GetSpriteByNameDelName("Obj004"); if(!g_iNeededVeh) Log2("!!!screrror 03");
+	spr03 = GetSpriteByNameDelName("Obj005"); if(!spr03) Log2("!!!screrror 04");//вопросик3
+	g_spr01 = GetSpriteByNameDelName("Obj006"); if(!g_spr01) Log2("!!!screrror 05");//
+	//
+	spr = GetSpriteByNameDelName("Obj024"); if(!spr) Log2("!!!screrror 06");//
+	g_iDoorX[0] = GetX(spr); g_iDoorY[0] = GetY(spr);
+	spr = GetSpriteByNameDelName("Obj025"); if(!spr) Log2("!!!screrror 07");//
+	g_iDoorX[1] = GetX(spr); g_iDoorY[1] = GetY(spr);
+	spr = GetSpriteByNameDelName("Obj026"); if(!spr) Log2("!!!screrror 08");//
+	g_iDoorX[2] = GetX(spr); g_iDoorY[2] = GetY(spr);
+	spr = GetSpriteByNameDelName("Obj027"); if(!spr) Log2("!!!screrror 09");//
+	g_iDoorX[3] = GetX(spr); g_iDoorY[3] = GetY(spr);
+	//
+	g_spr02 = GetSpriteByNameDelName("Obj021"); if(!g_spr02) Log2("!!!screrror 10");//
+	g_spr03 = GetSpriteByNameDelName("Obj023"); if(!g_spr03) Log2("!!!screrror 11");//
+	//
+	spr04 = GetSpriteByNameDelName("Obj010"); if(!spr04) Log2("!!!screrror 12");//
+	spr05 = GetSpriteByNameDelName("Obj008"); if(!spr05) Log2("!!!screrror 13");//
+	spr06 = GetSpriteByNameDelName("Obj012"); if(!spr06) Log2("!!!screrror 14");//указатель на динамит
+	spr07 = GetSpriteByNameDelName("Obj009"); if(!spr07) Log2("!!!screrror 15");//место закладки динамита
+	//
+	g_spr04 = GetSpriteByNameDelName("Obj015"); if(!g_spr04) Log2("!!!screrror 16");//
+	spr08 = GetSpriteByNameDelName("Obj016"); if(!spr08) Log2("!!!screrror 17");//win
+	//
+	spr = spr01;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 40);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+        if ( SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_SEX) == SEX_MALE )
+    		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 12, 11);
+        else
+    		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 12, 1);
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+		AddCommand(spr, ACT_SCRIPT_VAR, 11, 1);
+		//
+		if(1)//!Z_DEBUG)
+			AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 11, 2);
+		//
+		if(g_spr03)
+			AddCommand(spr, ACT_SET_GOAL_COOR, GetX(g_spr03), GetY(g_spr03));
+		if(g_spr02)
+		{
+			AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(g_spr02), GetY(g_spr02), 250);
+			AddCommand(spr, ACT_PLAY_SFX, 74);
+			AddCommand(spr, ACT_SCRIPT_EVENT, 13);
+		}
+	}
+	//
+	spr = spr02;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		Action(spr, ACT_SET_INVISIBLE, 1);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 11, 1);
+		AddCommand(spr, ACT_SET_INVISIBLE, 0);
+		//
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 40);	//4
+		AddCommand(spr, ACT_SCRIPT_EVENT, 15, 3040, 32);				//3
+		AddCommand(spr, ACT_SCRIPT_VAR, 17, 1);							//2
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 51, 3);				//1
+		AddCommand(spr, ACT_GOTO_STACK, 4);								//0
+	}
+	//
+	spr = spr03;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 40);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+		AddCommand(spr, ACT_SCRIPT_VAR, 11, 2);
+		AddCommand(spr, ACT_SCRIPT_VAR, 15, 1);
+	}
+	//
+	spr = spr04;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 12, 2);
+		AddCommand(spr, ACT_PAUSE, 300);	//чтоб диалог показался
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+		AddCommand(spr, ANI_DEATH);
+	}
+	//
+	spr = spr05;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		Action(spr, ACT_SET_INVISIBLE, 1);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 12, 2);
+		AddCommand(spr, ACT_PAUSE, 300);	//чтоб диалог показался
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+		AddCommand(spr, ACT_SET_INVISIBLE, 0);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 13, 1);	//подняли динамит
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+	}
+	//
+	spr = spr06;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 13, 1);
+		AddCommand(spr, ANI_DEATH, 0);
+	}
+	//
+	/*spr = spr07;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 13, 1);
+	}*/
+	//
+	spr = spr08;
+	if(spr)
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		Action(spr, ACT_SET_INVISIBLE, 1);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 14, 1);
+		AddCommand(spr, ACT_SET_INVISIBLE, 0);
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 100);
+		AddCommand(spr, ACT_SCRIPT_VAR, 9, 1);		//InstantWin
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+Lev12DoorOpenTact(int unit)
+{
+	if(GetAnimation(unit) == ANI_DEATH || GetAnimation(unit) == ANI_DEATH2)
+		return;
+	//
+	if(Action11 == 2)
+	{
+		int i;
+		for(i = 0; i < 4; i++)
+		{
+			if(g_iDoorX[i] == GetX(unit) && g_iDoorY[i] == GetY(unit))
+			{
+				if(SizeTo(Flagman(0), g_iDoorX[i], g_iDoorY[i]) < 100)
+					Action(unit, ANI_DEATH);
+				break;
+			}
+		}
+	}
+}
+F2605_0(int unit) { Lev12DoorOpenTact(unit); }	//дверь закрытая
+
+
+//------------------------------------------------------------------------------------------
+F2606_14(int unit)	//дверь открытая
+{
+	int i;
+	for(i = 0; i < 4; i++)
+	{
+		if(g_iDoorX[i] == GetX(unit) && g_iDoorY[i] == GetY(unit))
+		{
+			Action(unit, ACT_SET_DEATH_TIMER, 3000);
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+F2627_0(int unit)	//лифт
+{
+	if((Action11 == 2 /*|| Z_DEBUG*/) && SizeTo(Flagman(0), GetX(unit), GetY(unit)) < 150)
+	{
+		Action(unit, ANI_DEATH);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+//поднятие динамита
+F1638_15(int unit)
+{
+	Action13 = 1;
+}
+F1638_16(int unit) { F1638_15(unit); }
+
+
+//------------------------------------------------------------------------------------------------
+//место закладки динамита
+F1360_0(int unit)
+{
+	if(Action13 == 0)
+		return;
+	//
+	int ret = Common1360Tact(unit, 770);
+}
+
+
+//------------------------------------------------------------------------------------------
+//взрыв динамита
+F770_15(int unit)
+{
+	DynaimteEffect();
+	//
+	if(g_spr04)
+	{
+		CreateSprite(1798, GetX(g_spr04), GetY(g_spr04), GetZ(g_spr04), 95);
+		Action(g_spr04, ANI_DEATH);
+		ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 12, 5);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+//при смерти робота делать MissionFailure
+F3040_15(int unit)
+{
+	g_bL12Fail = true;
+	FailCurQuest();
+}
+F3040_16(int unit){ F3040_15(unit); }
+

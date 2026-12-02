@@ -1,0 +1,260 @@
+#define LEVELZ_05_SCRIPTS	aaa
+//----------------------------------------------------------------------------
+//  @brief
+//  @ingroup
+   
+//  (C) 2008    Sigma-Team
+//-----------------------------------------------------------------------------
+
+//Action11 = 1 - бейкер договорил диалог
+
+//Action12 = 1 - начали стрелять из пушки
+//Action12 = 2 - постреляли достаточно
+//Action12 = 3 - подошли к вопросу
+
+//Action13 = 1 - подошли к вопросу возле танка
+
+int g_spr01 = 0;	//вопросик, появляющийся после того как бейкер договорил диалог
+int g_spr02 = 0;	//стац. пулемет
+int g_spr03 = 0;	//важный триггер
+int g_spr04 = 0;	//пустышка для удаления
+int g_spr05 = 0;	//пустышка для удаления
+int g_spr06 = 0;	//пустышка для удаления
+//int g_spr07 = 0;	//пустышка для удаления
+int g_spr08 = 0;	//вопросик
+int g_spr09 = 0;	//вопросик
+int g_spr10 = 0;	//место героя при стрельбе
+
+
+//------------------------------------------------------------------------------------------
+LevelTact()
+{
+	iff(1)
+	{
+		//удаляем ключ-карту с 4-го уровня
+		SendCommandA( -1, EXT_ADDITEMBYBASEID, SendCommandC( EXT_GetIdByName, "Obj_redkey" ), 1 );
+	}
+	//начали стрелять из пушки
+	iff(Action51 == 1)
+		Action12 = 1;
+	//
+	iff(Action11 == 1)
+	{
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 5, 1);
+		if(g_spr01)
+			Action(g_spr01, ACT_SET_INVISIBLE, 0);
+	}
+	//
+	static int time = 0;
+	static int prevTime = 0;
+	if(Action12 == 1)
+	{
+		if(prevTime == 0)
+			prevTime = GetTime();
+		//
+		if(Action51 == 1)
+			time += (GetTime() - prevTime);
+		//
+		prevTime = GetTime();
+		//
+		if(SendCommand(EXT_GetNamedMonst, 1) == 0 || Z_DEBUG && time > 5000)
+		{
+			Action12 = 2;
+			Action15 = 1;
+		}
+	}
+	//
+	iff(Action12 == 2)
+	{
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 5, 2);
+		Action(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 5, 2);
+		//
+		int spr = CreateSprite(1361, GetX(g_spr03), GetY(g_spr03), 5);
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+		AddCommand(spr, ACT_SCRIPT_VAR, 12, 3);
+		if(Action11 == 0)
+		{
+			AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 5, 1);
+			AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+		}
+        if ( SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_SEX) == SEX_MALE )
+    		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 5, 13);
+        else
+    		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 5, 3);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+		//
+		if(g_spr03)
+			Destroy(g_spr03);
+		g_spr03 = 0;
+	}
+	//
+	iff(Action12 == 3)
+	{
+        if ( SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_SEX) == SEX_MALE )
+    		Action(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 5, 13);
+        else
+    		Action(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 5, 3);
+		ForceQuestText = "";
+		Action12 = 4;
+	}
+	//
+	iff(Action12 == 4 && Action7 == 0)	//закончили радиодиалог
+	{
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 5, 3);
+		if(g_spr04)
+		{
+			//Action(g_spr04, ANI_DEATH);
+			Action(g_spr04, ACT_CHANGE_DIRECTION, 110);
+		}
+		if(g_spr05)
+			Action(g_spr05, ANI_DEATH);
+		if(g_spr06)
+			Action(g_spr06, ANI_DEATH);
+		//if(g_spr07)
+		//	Action(g_spr07, ANI_DEATH);
+		g_spr04 = 0;
+		g_spr05 = 0;
+		g_spr06 = 0;
+		//g_spr07 = 0;
+		Action(g_spr08, ACT_SET_INVISIBLE, 0);
+		Action(g_spr09, ACT_SET_INVISIBLE, 0);
+	}
+	//
+	/*iff(Action13 == 1)
+	{
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 5, 4);
+	}*/
+	//
+	static int iPrevAction51 = 1;
+	if(Action51 != 1)
+	{
+		if(iPrevAction51 == 1 && GetScrollType() == SCROLL_NONE)
+			SetScrollTypeEx(ST_DEFAULT);
+	}
+	else
+	{
+		int X, Y;
+		X = 200;
+		Y = 200;
+        if ( GetScrollType() == SCROLL_TO_FLAGMAN_WITH_DIRECTION )
+    		SetScrollType(SCROLL_TO_FLAGMAN_WITH_DIRECTION, X - 100, Y - 100, X + 100, Y + 100);
+	}
+	iPrevAction51 = Action51;
+	//
+	iff(Flagman(0) && GetVid(Flagman(0))==3630)	//сели в танк
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 5, 4);
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadLevelScripts()
+{
+	int spr;
+	//стираем ненужные
+	spr = GetSpriteByNameDelName("Obj001");
+	spr = GetSpriteByNameDelName("Obj018");
+	spr = GetSpriteByNameDelName("Obj005");
+	//
+	g_spr03 = GetSpriteByNameDelName("Obj002");
+	if(!g_spr03)
+		Log2("!!!screrror 01");
+	else
+	{
+		Action(g_spr03, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(g_spr03, ACT_FLAGMAN_TRIGGER, GetX(g_spr03), GetY(g_spr03), 70);
+		AddCommand(g_spr03, ACT_SET_FLAGMAN_DIALOG, 5, 1);
+		AddCommand(g_spr03, ACT_SET_INVISIBLE, 1);
+		AddCommand(g_spr03, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+		AddCommand(g_spr03, ACT_SET_FLAGMAN_DIALOG, 5, 5);
+		AddCommand(g_spr03, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+		AddCommand(g_spr03, ACT_SCRIPT_VAR, 11, 1);
+	}
+	//
+	g_spr01 = GetSpriteByNameDelName("Obj030");
+	if(!g_spr01)
+		Log2("!!!screrror 02");
+	else
+		Action(g_spr01, ACT_SET_INVISIBLE, 1);
+	//
+	//место героя при стрельбе
+	g_spr10 = GetSpriteByNameDelName("Obj033");
+	spr = g_spr10;
+	if(!spr)
+		Log2("!!!screrror 09");
+	else
+	{
+	}
+	//
+	g_spr02 = GetSpriteByNameDelName("Obj004");
+	if(!g_spr02)
+		Log2("!!!screrror 03");
+	else
+	{
+		AddCommand(g_spr02, ACT_FLAGMAN_TRIGGER, GetX(g_spr10), GetY(g_spr10), 20);
+		AddCommand(g_spr02, ACT_SET_FLAGMAN_DIALOG, 5, 7);
+		AddCommand(g_spr02, ACT_SCRIPT_EVENT, 15, 3010, 38);
+		AddCommand(g_spr02, ACT_WHILE_NOT_SCRIPT_VAR, 51, 3);
+		AddCommand(g_spr02, ACT_GOTO_STACK, 4, 0);
+	}
+	//
+	g_spr04 = GetSpriteByNameDelName("Obj014");
+	g_spr05 = GetSpriteByNameDelName("Obj015");
+	g_spr06 = GetSpriteByNameDelName("Obj016");
+	//g_spr07 = GetSpriteByNameDelName("Obj017");
+	if(!g_spr04 || !g_spr05 || !g_spr06/* || !g_spr07*/)
+		Log2("!!!screrror 04");
+	//
+	g_spr08 = GetSpriteByNameDelName("Obj031");
+	g_spr09 = GetSpriteByNameDelName("Obj032");
+	if(!g_spr08 || !g_spr09)
+		Log2("!!!screrror 05");
+	else
+	{
+		Action(g_spr08, ACT_SET_INVISIBLE, 1);
+		Action(g_spr09, ACT_SET_INVISIBLE, 1);
+	}
+	//
+	spr = GetSpriteByNameDelName("Obj013");
+	if(!spr)
+		Log2("!!!screrror 06");
+	else
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);		//7
+		AddCommand(spr, ACT_GOTO_STACK, 1, 12, 4);							//6
+		AddCommand(spr, ACT_GOTO_STACK, 1, 12, 4);							//5
+		AddCommand(spr, ACT_GOTO_STACK, 1, 12, 4);							//4
+        if ( SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_SEX) == SEX_MALE )
+    		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 5, 16);						//3
+        else
+    		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 5, 6);						//3
+		AddCommand(spr, ACT_GOTO_STACK, 7);									//2
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 5, 4);						//1
+		AddCommand(spr, ACT_STOP_STACK);									//0
+	}
+	//
+	/*spr = GetSpriteByNameDelName("Obj006");
+	if(!spr)
+		Log2("!!!screrror 07");
+	else
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+		AddCommand(spr, ACT_SCRIPT_VAR, 13, 1);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 5, 4);
+	}*/
+	//выход
+	spr = GetSpriteByNameDelName("Obj010");
+	if(!spr)
+		Log2("!!!screrror 08");
+	else
+	{
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 250);
+		AddCommand(spr, ACT_SCRIPT_VAR, 9, 1);		//InstantWin
+	}
+}
+

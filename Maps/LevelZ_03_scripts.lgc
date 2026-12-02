@@ -1,0 +1,378 @@
+#define LEVELZ_03_SCRIPTS	aaa
+//----------------------------------------------------------------------------
+//  @brief
+//  @ingroup
+   
+//  (C) 2008    Sigma-Team
+//-----------------------------------------------------------------------------
+
+//Action11 = 1 - показать задание "найти бензин"
+//Action11 = 2 - игрок подошел к люку, теперь можно не затрахивать его сообщениями о том, что нужно подойти к люку
+//Action11 = 3 - игрок подошел к ящику с автоматом
+
+
+//Action12 = 1 - начало первой скриптовой сценки
+//Action12 = 3 - бочки взорвались
+
+
+//Action13 = 1 - игрок подошел к какому-то триггеру, после чего другой триггер может начать работать
+
+//Action14 = 1 - показать взрыв бочек
+
+//пля, пипец винигретушко. дурдом, мля!
+//Action15 = 1 - взят газолин
+
+//int g_spr01 = 0;	//люк вниз
+//int g_spr02 = 0;	//рождаемая нами пустышка для преграждения пути
+//int g_spr03 = 0;	//дед
+//int g_spr04 = 0;	//спрайт для скриптовой сценки, к которому подходит игрок
+//int g_spr05 = 0;	//бочка
+int g_spr06 = 0;	//семафор
+int g_spr07 = 0;	//машинка
+//
+int g_iCarPath = 0;
+
+//------------------------------------------------------------------------------------------
+LevelTact()
+{
+	iff(g_spr07 && !Z_DEBUG)
+	{
+		//int car = FindNearestSprite(GETSPRITE_VID( 712 ), x, y, 100);
+		TryBecomeAFlagman(g_spr07, 5000, false);
+	}
+
+	iff(Action11 == 0)
+	{
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 2, 3);
+		Action(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 3, 1);
+	}
+
+	iff(Action11 == 1)
+	{
+		//ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 3, 2);
+		//g_spr02 = CreateSprite(1799, 1630, 3502, 0, 64);
+		//if(!g_spr02)
+			//Log2("!!!screrror 99");
+		//
+		//g_spr03 = CreateSprite(3637, 1318, 3045, 0);
+		ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 3, 4);
+		//
+		g_bCanUseCar = false;
+	}
+
+	//один раз напоминаем найти бензин
+	/*if(Action11 == 1)
+	{
+		static int iFirstTime = 0;
+		if(iFirstTime == 0)
+			iFirstTime = GetTime();
+		//
+		iff(GetTime() - iFirstTime >= 30000)
+		{
+			//Action(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 3, 3);
+		}
+	}*/
+
+	//
+	iff(Action11 == 3)
+	{
+		g_bCanUseCar = true;
+		//if(g_spr02)
+		//	Action(g_spr02, ANI_DEATH);
+		//g_spr02 = 0;
+		ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 3, 3);
+	}
+	//
+	/*iff(Action12 == 1)
+	{
+		SetPlayerControl(0, PLAYERCONTROL_NONE);
+		//
+        Action(Flagman(0), ANI_STAND);
+        Action(Flagman(0), ACT_STOP, 0);
+        Action(Flagman(0), ACT_SET_COMMAND, 0);
+        //
+		AddCommand(Flagman(0), ACT_MOVE, GetX(g_spr04), GetY(g_spr04), GetZ(g_spr04));
+		//AddCommand(Flagman(0), ACT_SCRIPT_VAR, 12, 2);
+	}*/
+	/*iff(Action12 == 3)
+	{
+		int spr = GetSpriteByNameDelName("Obj014");
+		if(spr)
+			Action(spr, ANI_DEATH);
+		//
+		ForceSubQuestText = "";
+		//Action(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 3, 4);
+	}*/
+	//
+	/*iff(Action12 == 3 && Action7 == 0)	//Action7 - радиодиалог
+	{
+		//родить стрелку
+	}*/
+	//
+	/*iff(Action13 == 1)
+	{
+		//Log2("Action13");
+		if(g_spr02)
+		{
+			if(g_spr02)
+				Action(g_spr02, ANI_DEATH);
+			g_spr02 = 0;
+		}
+	}*/
+	//
+	if(g_spr06)
+	{
+		if(GetTime() % 1000 > 500)
+			Action(g_spr06, ACT_SET_INVISIBLE, 1);
+		else
+			Action(g_spr06, ACT_SET_INVISIBLE, 0);
+	}
+	//
+	/*iff(Action14 == 1)
+	{
+		DynaimteEffect();
+	}*/
+	//
+	iff(IsCarVid( GetVid(Flagman(0)) ) && !Z_CAR_REC/* && !Z_DEBUG*/)
+	{
+		g_iCarPath = 1;
+		//if(Z_DEBUG)
+		//	g_iCarPath = 2;
+		Call_ii(EXT_CarUtils, 2, g_iCarPath);
+		g_bCanEscapeFromCar = false;
+//   		g_bDontShowVehMsgSpr = true;
+		DisableCarInput(true);
+	}
+	//
+	static int s_ttt = 0;
+	static int s_iStopTime = 0;
+	if(Call_v(EXT_GetCarUtilsState) != 0)
+		s_iStopTime = 0;
+	else
+	if(g_iCarPath && !Z_CAR_REC)
+	{
+		if(!s_iStopTime)
+			s_iStopTime = GetTime();
+		//
+		//обработка
+		if(g_iCarPath == 1)
+		{
+			if(IsCarVid( GetVid(Flagman(0)) ) && GetTime() - s_iStopTime > 3000)
+			{
+				g_iCarPath++;
+				Call_ii(EXT_CarUtils, 2, g_iCarPath);
+			}
+		}
+		else
+		if(g_iCarPath == 2)
+		{
+			iff(1)
+			{
+				g_bCanEscapeFromCar = true;
+//        		g_bDontShowVehMsgSpr = false;
+				g_bCanUseCar = false;
+				Action11 = 1;
+				//
+				//высаживаем игрока в 1241, 2969
+				TryEscapeFromCar( 0, false, false );
+				if(Flagman(0) && IsCharacter(Flagman(0)))
+				{
+					Destroy(Flagman(0));
+					int heroSprite = CreateSprite(GetFlagmanVid(0), 1241, 2969, GetGroundZ(1241, 2969) );
+					SetFlagman(0, heroSprite);
+				}
+			}
+			iff(Action15 == 1)
+				g_bCanUseCar = true;
+			if(IsCarVid( GetVid(Flagman(0)) ) && g_bCanUseCar)
+			{
+				g_iCarPath++;
+				Call_ii(EXT_CarUtils, 2, g_iCarPath);
+				//удаляем газолин
+				SendCommandA(-1, EXT_ADDITEMBYBASEID, SendCommandC(EXT_GetIdByName, "Obj_gasoline"), 1);
+				ForceSubQuestText = "";
+			}
+		}
+		else
+		if(g_iCarPath == 3)
+		{
+			iff(1)
+			{
+				TryEscapeFromCar( 0, false, false );
+				g_bCanUseCar = false;
+			}
+			if(!IsCarVid( GetVid(Flagman(0)) ) && GetTime() - s_iStopTime > 2000 && Action17 == 1)
+			{
+				g_iCarPath++;
+				SendCommand(EXT_CarUtils, 2, g_iCarPath, g_spr07);
+				g_bNoDmgByCar = true;
+				s_ttt = GetTime();
+			}
+		}
+		else
+		if(g_iCarPath == 4 && g_spr07 && Call_i(EXT_GetCarUtilsState, g_spr07) == 0)
+		{
+			Action(g_spr07, ACT_CHANGE_COOR, 3500, 0, 0);
+		}
+	}
+	//
+	if(g_bNoDmgByCar && s_ttt && GetTime() - s_ttt > 15000)
+		g_bNoDmgByCar = false;
+	//
+	if(Call_v(EXT_GetCarUtilsState) != 0)
+		g_bDontShowVehMsgSpr = true;
+	else
+		g_bDontShowVehMsgSpr = false;
+	//
+	static int siGasBaseId = 0;
+	if(siGasBaseId == 0)
+	{
+		siGasBaseId = SendCommandC( EXT_GetIdByName, "Obj_gasoline");
+		//Log2("Obj_gasoline = " + itoa(siGasBaseId));
+	}
+	int iii = SendCommandA(-1, EXT_IFHASITEM, siGasBaseId, 1);
+	//Log2("iii - " + itoa(iii) + itoa(siGasBaseId));
+	iff(SendCommandA(-1, EXT_IFHASITEM, siGasBaseId, 1))
+	{
+		Action15 = 1;
+		Log2("zzz - Obj_gasoline");
+		ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 3, 5);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadLevelScripts()
+{
+	int spr;
+	//стираем ненужные
+	spr = GetSpriteByNameDelName("Obj002");
+	g_spr07 = GetSpriteByNameDelName("Obj007");
+	//
+	//триггер мало бензина
+	spr = GetSpriteByNameDelName("Obj001");
+	if(!spr)
+		Log2("!!!screrror 01");
+	else
+	{
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 3, 2);
+	}
+	//
+	//вопросик
+	spr = GetSpriteByNameDelName("Obj003");
+	if(!spr)
+		Log2("!!!screrror 02");
+	else
+	{
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 150);
+		AddCommand(spr, ACT_SCRIPT_VAR, 11, 1);
+		//AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 3, 3);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+	}
+	//
+	//люк
+	/*g_spr01	 = GetSpriteByNameDelName("Obj004");
+	if(!g_spr01)
+		Log2("!!!screrror 03");
+	else
+	{
+		AddCommand(g_spr01, ACT_FLAGMAN_TRIGGER, GetX(g_spr01), GetY(g_spr01), 100);
+		AddCommand(g_spr01, ACT_SCRIPT_VAR, 11, 2);
+	}*/
+	//
+	//ящик с автоматом
+	spr = GetSprite(GETSPRITE_VID(1361), 7578, 9020);
+	if(!spr)
+		Log2("!!!screrror 04");
+	else
+	{
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+		AddCommand(spr, ACT_SCRIPT_VAR, 11, 3);
+	}
+	//
+	//вопросик возле бейкера
+	spr = GetSpriteByNameDelName("Obj009");
+	if(!spr)
+		Log2("!!!screrror 05");
+	else
+	{
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+		//AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 3, 4);
+		AddCommand(spr, ACT_SET_INVISIBLE, 1);
+	}
+	//
+	//выход
+	spr = GetSpriteByNameDelName("Obj010");
+	if(!spr)
+		Log2("!!!screrror 06");
+	else
+	{
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 250);
+		AddCommand(spr, ACT_SCRIPT_VAR, 9, 1);		//InstantWin
+	}
+	//
+	//значок на подбирание чего-то
+	spr = GetSpriteByNameDelName("Obj012");
+	if(!spr)
+		Log2("!!!screrror 07");
+	else
+	{
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+		//AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 3, 7);
+		//AddCommand(spr, ACT_SCRIPT_VAR, 14, 1);
+	}
+	//
+	//начало первой скриптовой сценки
+	spr = GetSpriteByNameDelName("Obj019");
+	if(!spr)
+		Log2("!!!screrror 08");
+	else
+	{
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+		AddCommand(spr, ACT_SCRIPT_VAR, 12, 1);
+	}
+	//спрайт для скриптовой сценки, к которому подходит игрок
+	/*g_spr04 = GetSpriteByNameDelName("Obj013");
+	if(!g_spr04)
+		Log2("!!!screrror 09");
+	else
+	{
+	}*/
+	//бочка
+	/*g_spr05 = GetSpriteByNameDelName("Obj011");
+	if(!g_spr05)
+		Log2("!!!screrror 10");
+	else
+	{
+	}*/
+	//
+	//триггер
+	/*spr = GetSpriteByNameDelName("Obj015");
+	if(!spr)
+		Log2("!!!screrror 11");
+	else
+	{
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 200);
+		//AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 3, 8);
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+		AddCommand(spr, ACT_SCRIPT_VAR, 13, 1);
+	}*/
+	//
+	//триггер
+	/*spr = GetSpriteByNameDelName("Obj020");
+	if(!spr)
+		Log2("!!!screrror 12");
+	else
+	{
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+		//AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 3, 9);
+	}*/
+	//семафор
+	g_spr06 = GetSpriteByNameDelName("Obj008");
+	if(!g_spr06)
+		Log2("!!!screrror 13");
+	else
+	{
+	}
+}
+

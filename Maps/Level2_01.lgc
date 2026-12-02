@@ -1,0 +1,29 @@
+//scale экрана при посадке в машину на данной карте
+#define CAR_SCREEN_SCALE                        80
+
+//особые константы для данного уровня
+#define VEH_1206_MAX_SPEED                  300
+#define VEH_1206_ACCELERATION_FORCE         6
+
+#include "maps\common.lgc"
+#include "maps\LevelZ_02_scripts.lgc"
+#include "maps\common_compaign.lgc"
+
+
+//------------------------------------------------------------------------------------------
+main()
+{
+	iff(1)
+	{
+		SetMapTypeEx( MAP_TYPE_LEVEL, "Level_01" );
+		InitGame();
+		LoadLevelScripts();
+	}
+	LevelTact();
+	if( GameTact() )
+		return;
+//
+	QuestsTact();
+	CompaignGameTact();
+}
+

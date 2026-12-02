@@ -1,0 +1,160 @@
+//----------------------------------------------------------------------------
+//  @brief
+//        this file include logic of rats
+//        
+
+//  @ingroup
+    
+//  2004Sep08 created. Zmanovsky Peter.
+//  (C) 2004    Sigma-Team
+//-----------------------------------------------------------------------------
+
+
+//------------------------------------------------------------------------------
+TryMove( int iUnit, int iGoalX, int iGoalY, int iGoalZ )
+{
+	int ret;
+	ret = 0;
+	if( !CanPlace( GetVid( iUnit ), iGoalX, iGoalY, iGoalZ ) )
+	{
+		Action( iUnit, ACT_MOVE, iGoalX, iGoalY, iGoalZ );
+		ret = 1;
+	}
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------
+TryMoveOpposite( int unit, int FlagmanX, int FlagmanY )
+{
+	int UnitX, UnitY, UnitZ;
+	UnitX = GetX( unit );
+	UnitY = GetY( unit );
+	UnitZ = GetZ( unit );
+
+	int ret;
+	ret = TryMove( unit, 2 * UnitX - FlagmanX,  2 * UnitY - FlagmanY, UnitZ );
+	if( !ret )
+		ret = TryMove( unit, 2 * UnitX - FlagmanX,  FlagmanY, UnitZ );
+	if( !ret )
+		ret = TryMove( unit, FlagmanX,  2 * UnitY - FlagmanY, UnitZ );
+
+	return ret;
+}
+
+
+//------------------------------------------------------------------------------
+//крыса
+F1800_0(int unit)
+{
+	if ( Action(unit,ACT_NO_STACK) )
+		return;
+	int Processed = 0;
+	//
+	int UnitX = GetX( unit );
+	int UnitY = GetY( unit );
+	int UnitZ = GetZ( unit );
+	int hero = FindNearestFlagman( UnitX, UnitY, 0 );
+
+	//обрабатывем приближение героя
+	if( hero )
+	{
+		int FlagmanX = GetX( hero );
+		int FlagmanY = GetY( hero );
+
+		int size = SizeTo( hero, UnitX, UnitY );
+		if( size < 50 )
+		{
+			//пытаемся направить крыс куда попало
+			TryMove( unit, UnitX + Random( 100, 1012 ) - 50, UnitY + Random( 100, 1013 ) - 50, UnitZ );
+			Processed = 1;
+		}
+		else
+		if( size < 200 )
+		{
+			//пытаемся направить крыс в противоположную от героя сторону
+			TryMoveOpposite( unit, FlagmanX, FlagmanY );
+
+           	Processed = 1;
+		}
+	}
+
+	if( !Processed )
+	{
+		if( !Random( 30, 1014 ) && !Action(unit,ACT_NO_STACK) )
+		{
+			int len = 20;
+			Action( unit, ACT_MOVE, UnitX + Random( len*2, 1015 ) - len, UnitY + Random( len*2, 1016 ) - len, UnitZ );
+		}
+		else
+		if( !Random( 20, 1017 ) )
+		{
+			if( GetAnimation( unit ) != ANI_STAND_OPEN )
+				Action( unit, ACT_CHANGE_ANIMATION, ANI_STAND_OPEN );
+		}
+	}
+}
+
+
+//------------------------------------------------------------------------------
+//крыса бежит
+F1800_2(int unit)
+{
+	if( !Random( 30, 1018 ) )
+	{
+		if( Action(unit, ACT_GET_SPEED ) != 0 || Action(unit,ACT_NO_STACK) )
+			Action(unit,ACT_STOP);
+	}
+}
+
+
+//------------------------------------------------------------------------------
+//выход из состояния STAND_OPEN
+F1800_10(int unit)
+{
+	if( !Random( 30, 1019 ) )
+		Action( unit, ACT_CHANGE_ANIMATION, ANI_STAND );
+}
+
+
+//------------------------------------------------------------------------------
+//рождение
+F1800_14(int unit)
+{
+	//каждой 3-ей крысе размер меняем случайным образом
+//	if( !Random( 3 ) )
+//	{
+//		int x;
+//		x = 600 + Random( 400 );
+		//Action( unit, ACT_SET_SCALE, x, x, x );
+//	}
+}
+
+//------------------------------------------------------------------------------
+//смерть
+F1800_15(int unit)
+{
+	//add exp and create items if needed
+	CreateItems(unit, 0);
+
+	//нужно сказать окружающим крысам, чтобы разбежались
+
+	int UnitX = GetX( unit );
+	int UnitY = GetY( unit );
+	int UnitZ = GetZ( unit );
+
+	int rat = 0;
+	while( rat = FindNearestSprite( GETSPRITE_VID(1800), UnitX, UnitY, 150, rat ) )
+	{
+		//разбегаемся в сторону, противоположную месту смерти
+		TryMoveOpposite( rat, UnitX, UnitY );
+	}
+}
+
+
+//------------------------------------------------------------------------------
+//ужасная смерть
+F1800_16(int unit)
+{
+	F1800_15( unit );
+}

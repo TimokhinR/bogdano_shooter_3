@@ -1,0 +1,184 @@
+#define LEVELZ_01_SCRIPTS	aaa
+//----------------------------------------------------------------------------
+//  @brief
+//  @ingroup
+   
+//  (C) 2008    Sigma-Team
+//-----------------------------------------------------------------------------
+
+//Action12 = 1 - подняли рацию
+//Action12 = 2 - посетили знак вопроса возле бензоколонки
+//Action11 = 1 - получили задание поднять динамит
+//Action11 = 2 - подняли динамит
+//Action11 = 3 - взорвали динамит
+
+int g_spr01 = 0;	//спрайт закладки динамита
+int g_spr02 = 0;	//бочка для взрыва закрывающей дорогу пустышки
+int g_spr03 = 0;	//заграждение, взрываемое бочкой
+int g_spr04 = 0;	//заграждение, взрываемое бочкой - машинка
+
+//------------------------------------------------------------------------------------------
+LevelTact()
+{
+	iff(Action12 == 1)
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 1, 2);
+	iff(Action12 == 2)
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 1, 3);
+	iff(Action11 == 1)
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 1, 4);
+	iff(Action11 == 2 && g_spr01)
+	{
+		Action(g_spr01, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(g_spr01, ACT_FLAGMAN_TRIGGER, GetX(g_spr01), GetY(g_spr01), 70);
+		AddCommand(g_spr01, ACT_BUILD_UNIT, 770, GetX(g_spr01), GetY(g_spr01));
+		AddCommand(g_spr01, ANI_DEATH);
+		//
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 1, 5);
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadLevelScripts()
+{
+	int spr;
+	//
+	//спрайт закладки динамита
+	g_spr01 = GetSprite(GETSPRITE_VID(1360), 3978, 1366);
+	if(!g_spr01)
+		Log2("!!!screrror 01");
+	else
+	{
+		Action(g_spr01, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(g_spr01, ACT_FLAGMAN_TRIGGER, GetX(g_spr01), GetY(g_spr01), 70);
+		AddCommand(g_spr01, ACT_SET_FLAGMAN_DIALOG, 1, 3);
+		AddCommand(g_spr01, ACT_SCRIPT_VAR, 11, 1);
+		AddCommand(g_spr01, ACT_PAUSE, 7000);
+		AddCommand(g_spr01, ACT_GOTO_STACK, 4);
+	}
+	//рация
+	spr = GetSprByVid(1452);
+	if(!spr)
+		Log2("!!!screrror 02");
+	else
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), AUTOTAKING_DIST);
+		AddCommand(spr, ACT_SCRIPT_VAR, 12, 1);
+		AddCommand(spr, ANI_DEATH2);
+	}
+	//знак вопроса возле рации
+	spr = GetSprite(GETSPRITE_VID(1361), 608, 2120);
+	if(!spr)
+		Log2("!!!screrror 03");
+	else
+	{
+		Action(spr, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 12, 1);
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 1, 1);
+		AddCommand(spr, ANI_DEATH);
+	}
+	//знак вопроса возле бензоколонки
+	spr = GetSprite(GETSPRITE_VID(1361), 3630, 615);
+	if(!spr)
+		Log2("!!!screrror 04");
+	else
+	{
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 1, 2);
+		AddCommand(spr, ACT_SCRIPT_VAR, 12, 2);
+		AddCommand(spr, ANI_DEATH);
+	}
+	//при подходе к огню
+	spr = CreateSprite(922, 4066, 455, 0);
+	AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 70);
+	AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 1, 2);
+	AddCommand(spr, ACT_PAUSE, 7000);
+	AddCommand(spr, ACT_GOTO_STACK, 3);
+	//
+	//при подходе к "путь закрыт"
+	//g_spr03 = GetSprite(GETSPRITE_VID(3634), 2182, 1901);
+	g_spr03 = GetSpriteByNameDelName("Obj001");
+	if(!g_spr03)
+		Log2("!!!screrror 05");
+	else
+	{
+		AddCommand(g_spr03, ACT_SET_FLAGMAN_DIALOG, 100);
+		AddCommand(g_spr03, ACT_PAUSE, 5100);
+		AddCommand(g_spr03, ACT_GOTO_STACK, 3);
+	}
+	//
+	//"взорви бочки"
+	spr = GetSprite(GETSPRITE_VID(922), 1715, 2206);
+	if(!spr)
+		Log2("!!!screrror 06");
+	else
+	{
+		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 1, 4);
+		AddCommand(spr, ACT_PAUSE, 10000);
+		AddCommand(spr, ACT_GOTO_STACK, 3);
+	}
+	//
+	//g_spr02 = GetSprite(GETSPRITE_VID(401), 2093, 1953);
+	g_spr02 = GetSpriteByNameDelName("Obj002");
+	if(!g_spr02)
+		Log2("!!!screrror 07");
+	//
+	g_spr04 = GetSpriteByNameDelName("Obj003");
+	if(!g_spr04)
+		Log2("!!!screrror 08");
+}
+
+
+//------------------------------------------------------------------------------------------
+//поднятие динамита
+F1638_15(int unit)
+{
+	Action11 = 2;
+	int spr = GetSprite(GETSPRITE_VID(1363), 7797, 646);
+	if(spr)
+		Action(spr, ANI_DEATH);
+	Action(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 1, 5);
+}
+F1638_16(int unit) { F1638_15(unit); }
+
+
+//------------------------------------------------------------------------------------------
+//взрыв динамита
+F770_15(int unit)
+{
+	DynaimteEffect();
+	int spr = FindNearestSprite(GETSPRITE_VID(3718), GetX(unit), GetY(unit), 200);
+	if(spr)
+		Action(spr, ANI_DEATH);
+	ForceQuestText = SendCommand(EXT_GETQUESTNAME, 1, 6);
+	Action11 = 3;
+}
+
+
+//------------------------------------------------------------------------------------------
+//взрыв бочки
+F401_DESTROY(int unit)
+{
+	if(unit == g_spr02)
+	{
+		if(g_spr03)
+			Destroy(g_spr03);
+		g_spr03 = 0;
+		if(g_spr04)
+			Destroy(g_spr04);
+		g_spr04 = 0;
+	}
+}
+
+
+//------------------------------------------------------------------------------------------
+F1712_0(int unit)
+{
+	iff(SizeTo(Flagman(0),GetX(unit),GetY(unit)) < 150 )
+		InstantWin();
+}

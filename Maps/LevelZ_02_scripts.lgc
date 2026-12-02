@@ -1,0 +1,385 @@
+#define LEVELZ_02_SCRIPTS	aaa
+//----------------------------------------------------------------------------
+//  @brief
+//  @ingroup
+   
+//  (C) 2008    Sigma-Team
+//-----------------------------------------------------------------------------
+
+#define ZAKLADKA_SCALE                        60
+
+//Action12 = 1 - проигрывали диалог 2_4
+
+//Action11 = 1 - подходили к деду, он дал задание найти деталь
+//Action11 = 2 - деталь подобрана
+//Action11 = 3 - деталь отдали
+//Action11 = 4 - ворота закрыты
+//Action11 = 5 - подошли к генератору, ворота открыты
+
+//Action13 - 3 - 4bear - на взрыв первого динамита
+
+//Action15 - 1 - 4bear - на взрыв второго динамита
+
+int g_spr01 = 0;	//вопросик возле деда
+int g_spr02 = 0;	//машинка
+int g_spr03 = 0;	//машинка-пустышка
+int g_spr04 = 0;	//пустышка-преграда
+int g_spr05 = 0;	//пустышка-преграда
+int g_spr06 = 0;	//пустышка-преграда
+int g_spr07 = 0;	//вопрос возле закрытых ворот
+int g_spr08 = 0;	//триггер возле генератора
+int g_spr09 = 0;	//стрелка
+//
+int g_spr10 = 0;	//колючая проволока
+int g_spr11 = 0;	//колючая проволока
+
+int g_iCarPath = 0;
+
+ZombAttackDed();
+
+
+//------------------------------------------------------------------------------------------
+SetCustom_L02_Scale(bool bZakladka)
+{
+	if(bZakladka)
+		Effect(EFF_SHIFT_SCALE, ZAKLADKA_SCALE, ZAKLADKA_SCALE, SCREEN_SCALE_TIME);
+	else
+		Effect(EFF_SHIFT_SCALE, CAR_SCREEN_SCALE, CAR_SCREEN_SCALE, SCREEN_SCALE_TIME);
+}
+
+
+//------------------------------------------------------------------------------------------
+LevelTact()
+{
+	iff(!Z_CAR_REC && IsCarVid(GetVid(Flagman(0))))
+	{
+		DisableCarInput(true);
+		g_bCanEscapeFromCar = false;
+	}
+	//
+	iff(Action11 == 1)
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 2, 1);
+	iff(Action11 == 2)
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 2, 2);
+	iff(Action11 == 3)
+	{
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 2, 3);
+		g_bCanUseCar = true;
+		//
+		int x = GetX(g_spr03);
+		int y = GetY(g_spr03);
+		int z = GetZ(g_spr03);
+		int d = GetDirection(g_spr03);
+		Destroy(g_spr03);
+		//
+		Action(g_spr02, ACT_CHANGE_COOR, x, y, z);
+		Action(g_spr02, ACT_CHANGE_DIRECTION, d);
+		ControlHeadLight(g_spr02);
+		//
+		if(g_spr04)
+			Destroy(g_spr04);
+		if(g_spr05)
+			Destroy(g_spr05);
+		if(g_spr06)
+			Destroy(g_spr06);
+		//
+		if(g_spr10)
+			Destroy(g_spr10);
+		if(g_spr11)
+			Destroy(g_spr11);
+		//
+		SendCommandA(-1, EXT_REMOVEITEMIFHAS, ITM_TANKSHELL);
+		//
+		Action(g_spr01, ACT_SET_INVISIBLE, 1);
+	}
+	iff(Action11 == 4)
+		ForceSubQuestText = SendCommand(EXT_GETQUESTNAME, 2, 4);
+	iff(Action11 == 5)
+	{
+		//ForceQuestText = SendCommand(EXT_GETQUESTNAME, 2, 5);
+		Action(g_spr07, ACT_SET_INVISIBLE, 1);
+		Action(g_spr07, ACT_CLEAR_STACK, 0);
+		ForceSubQuestText = "";
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 2, 6);
+	}
+	//
+	iff(Action11 == 5 && !IsCharacter(Flagman(0)))
+	{
+		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 2, 7);
+	}
+	//
+	static int iPrevStateT = 0, iPrevCarT = 0;
+	if(!Z_CAR_REC && Call_v(EXT_GetCarUtilsState) == 0)
+	{
+		if(g_iCarPath == 4 && IsCarVid(GetVid(Flagman(0))) && Action15 == 1)
+		{
+			g_iCarPath++;
+			Call_ii(EXT_CarUtils, 2, g_iCarPath);
+			SetCustom_L02_Scale(false);
+		}
+		//
+		if(g_iCarPath == 3 && IsCarVid(GetVid(Flagman(0))) && Action11 == 5)
+		{
+			g_iCarPath++;
+			Call_ii(EXT_CarUtils, 2, g_iCarPath);
+			g_bCanEscapeFromCar = false;
+		}
+		//
+		if(g_iCarPath == 2 && iPrevStateT && GetTime()-iPrevStateT > 3000)
+		{
+			g_iCarPath++;
+			Call_ii(EXT_CarUtils, 2, g_iCarPath);
+			g_bCanEscapeFromCar = true;
+   			g_bDontShowVehMsgSpr = true;
+            iPrevCarT = GetTime();
+		}
+		//
+		if(g_iCarPath == 1 && IsCarVid(GetVid(Flagman(0))))
+		{
+			if(Action13 == 4)
+			{
+				Log2("All OK 2");
+				g_iCarPath = 2;
+				Call_ii(EXT_CarUtils, 2, g_iCarPath);
+				SetCustom_L02_Scale(false);
+    	    }
+		}
+        //
+		iff(IsCarVid(GetVid(Flagman(0))) && g_iCarPath == 0)
+		{
+			g_iCarPath = 1;
+			Call_ii(EXT_CarUtils, 2, g_iCarPath);
+			Action(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 2, 10);
+		}
+	}
+	else
+		iPrevStateT = GetTime();
+	//
+	if(Action13 == 1 && g_iCarPath == 1)
+	{
+		iff(1)
+		{
+			ZombAttackDed();
+			SetCustom_L02_Scale(true);
+		}
+		if(OneTimeInSecond())
+			ZombAttackDed();
+	}
+	//
+	iff(Action14 == 1)
+		SetCustom_L02_Scale(true);
+	//
+	if(Call_v(EXT_GetCarUtilsState) != 0 && !g_bCanEscapeFromCar )
+		g_bDontShowVehMsgSpr = true;
+	if ( Call_v(EXT_GetCarUtilsState) == 0 && g_bCanEscapeFromCar )//&& iPrevCarT && (GetTime() - iPrevCarT) > 3000 && SendCommandA( 0, EXT_GETCARSPEED) < 300 )
+		g_bDontShowVehMsgSpr = false;
+}
+
+
+//------------------------------------------------------------------------------------------
+Lvl02_AddShopCmds()
+{
+	AddCommand(g_spr01, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+	AddCommand(g_spr01, ACT_PAUSE, 500, 0, 1);
+//	AddCommand(g_spr01, ACT_SET_FLAGMAN_DIALOG, 2, 4);// теперь не надо так как 2_4 слили с 2_1, т.к. 2_2 больше стал не нужен
+//	AddCommand(g_spr01, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
+	AddCommand(g_spr01, ACT_SCRIPT_VAR, 12, 1);
+	//AddCommand(g_spr01, ACT_SCRIPT_VAR, 6, 1);				//магазин
+}
+
+
+//------------------------------------------------------------------------------------------
+LoadLevelScripts()
+{
+	int spr;
+	//
+	//вопросик возле деда
+	g_spr01 = GetSpriteByNameDelName("Obj001");
+	if(!g_spr01)
+		Log2("!!!screrror 01");
+	else
+	{
+		Action(g_spr01, ACT_CLEAR_STACK, 0);
+		//
+		AddCommand(g_spr01, ACT_FLAGMAN_TRIGGER, GetX(g_spr01), GetY(g_spr01), 70);
+        if ( SendCommand(EXT_GETSKILL, CurHeroID, RPGHERO_SEX) == SEX_MALE )
+    		AddCommand(g_spr01, ACT_SET_FLAGMAN_DIALOG, 2, 11);
+        else
+    		AddCommand(g_spr01, ACT_SET_FLAGMAN_DIALOG, 2, 1);
+		AddCommand(g_spr01, ACT_SCRIPT_VAR, 11, 1);
+		//
+		Lvl02_AddShopCmds();
+	}
+	//машинка
+	g_spr02 = GetSprByVid(3629);
+	if(!g_spr02)
+		Log2("!!!screrror 02");
+	else
+	{
+		g_bCanUseCar = false;
+		int x = GetX(g_spr02);
+		int y = GetY(g_spr02);
+		int z = GetZ(g_spr02);
+		int d = GetDirection(g_spr02);
+		//
+		Action(g_spr02, ACT_CHANGE_COOR, -1000, -1000, 0);
+		ControlHeadLight(g_spr02);
+		//
+		g_spr03 = CreateSprite(3851, x, y, z, d);
+	}
+	//
+	g_spr04 = GetSpriteByNameDelName("Obj002");
+	g_spr05 = GetSpriteByNameDelName("Obj003");
+	g_spr06 = GetSpriteByNameDelName("Obj004");
+	if(!g_spr04 || !g_spr05 || !g_spr06)
+		Log2("!!!screrror 03");
+	//
+	g_spr07 = GetSpriteByNameDelName("Obj005");
+	if(!g_spr07)
+		Log2("!!!screrror 04");
+	else
+	{
+		AddCommand(g_spr07, ACT_FLAGMAN_TRIGGER, GetX(g_spr07), GetY(g_spr07), 70);
+		AddCommand(g_spr07, ACT_SET_FLAGMAN_DIALOG, 103);
+		AddCommand(g_spr07, ACT_SET_FLAGMAN_DIALOG, 2, 6);
+		AddCommand(g_spr07, ACT_SCRIPT_VAR, 11, 4);
+		AddCommand(g_spr07, ACT_PAUSE, 7000);
+		AddCommand(g_spr07, ACT_GOTO_STACK, 5);
+	}
+	//
+	g_spr08 = GetSpriteByNameDelName("Obj006");
+	if(!g_spr08)
+		Log2("!!!screrror 05");
+	else
+	{
+		AddCommand(g_spr08, ACT_SET_FLAGMAN_DIALOG, 104);
+		AddCommand(g_spr08, ACT_SET_FLAGMAN_DIALOG, 2, 7);
+		AddCommand(g_spr08, ACT_SCRIPT_VAR, 11, 5);
+	}
+	//
+	g_spr09 = GetSpriteByNameDelName("Obj007");
+	if(!g_spr09)
+		Log2("!!!screrror 06");
+	else
+	{
+		Action(g_spr09, ACT_CLEAR_STACK, 0);
+		Action(g_spr09, ACT_SET_INVISIBLE, 1);
+		AddCommand(g_spr09, ACT_WHILE_NOT_SCRIPT_VAR, 11, 3);
+		AddCommand(g_spr09, ACT_SET_INVISIBLE, 0);
+		AddCommand(g_spr09, ACT_FLAGMAN_TRIGGER, GetX(g_spr09), GetY(g_spr09), 70);
+		AddCommand(g_spr09, ANI_DEATH);
+	}
+	//
+	g_spr10 = GetSpriteByNameDelName("Obj008");
+	if(!g_spr10)
+		Log2("!!!screrror 07");
+	//
+	g_spr11 = GetSpriteByNameDelName("Obj009");
+	if(!g_spr11)
+		Log2("!!!screrror 08");
+}
+
+
+//------------------------------------------------------------------------------------------
+//подбор детали
+F1454_DESTROY(int unit)
+{
+	Action(g_spr01, ACT_CLEAR_STACK, 0);
+	//
+	AddCommand(g_spr01, ACT_FLAGMAN_TRIGGER, GetX(g_spr01), GetY(g_spr01), 70);
+	//
+	AddCommand(g_spr01, ACT_SCRIPT_VAR, 11, 3);
+	//
+	if(Action11 == 0)
+	{
+		AddCommand(g_spr01, ACT_SET_FLAGMAN_DIALOG, 2, 2);
+		Lvl02_AddShopCmds();
+	}
+	else
+		AddCommand(g_spr01, ACT_SET_FLAGMAN_DIALOG, 2, 3);
+	//
+	Action11 = 2;
+	//
+	Action(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 2, 5);
+}
+
+
+//------------------------------------------------------------------------------------------
+F1712_0(int unit)
+{
+	iff(SizeTo(Flagman(0),GetX(unit),GetY(unit)) < 700 )
+		InstantWin();
+}
+
+
+//------------------------------------------------------------------------------------------
+F770_15(int unit)
+{
+	DynaimteEffect();
+	//
+	static int ii = 0;
+	if(ii == 0)
+		Action13 = 3;
+	if(ii == 1)
+		Action15 = 1;
+	ii++;
+}
+
+
+//------------------------------------------------------------------------------------------
+F3637_15(int unit)
+{
+	if(!Z_DEBUG)
+		FailCurQuest();
+	Log2("F3637_15" + itoa(GetX(unit)) + " " + itoa(GetY(unit)));
+}
+F3637_16( int unit ){ F3637_15( unit ); }
+
+
+//------------------------------------------------------------------------------------------
+F3637_DAMAGE(int iUnit, int iBeatingUnit, int iDamage)
+{
+	//чтоб не коцать деда, когда делаем машину 2-ой армией
+    if(Action(iBeatingUnit, ACT_GET_ARMY) == 2 && Action(Flagman(0), ACT_GET_ARMY) == 2)
+        return 1;
+	Log2("zaza " +itoa(Action(iBeatingUnit, ACT_GET_ARMY)));
+    return 0;
+}
+
+
+//------------------------------------------------------------------------------------------
+ZombAttackDed()
+{
+	int fl = Flagman(0);
+	if(!fl)
+		return;
+	//ищем монстров в радиусе от игрока
+	int HeroX = GetX(fl);
+	int HeroY = GetY(fl);
+	int left   = HeroX - 800;
+	int right  = HeroX + 800;
+	int top    = HeroY - 800;
+	int bottom = HeroY + 800;
+	int ded = FindNearestSprite(GETSPRITE_VID(3637), HeroX, HeroY, 2000);
+	//
+    int monster;
+    for( monster = FirstInBox(left,top,right,bottom); monster; monster = NextInBox() )
+    {
+        if(Action(monster, ACT_GET_ARMY) == 1 && GetVidData(GetVid(monster), VID_SPRITETYPE) == U_UNIT)
+        {
+        	if(!ded)
+        		Action(monster, ACT_SET_BEHAVE, BEH_AGGRESSIVE|BEH_ACTIVE, 0);
+			else
+        	if(Action(monster, ACT_GET_GOAL) == fl)
+        	{
+			    Action(monster, ACT_SET_COMMAND, COM_NONE, 0);
+			    Action(monster, ANI_STAND);
+			    Action(monster, ACT_SET_BEHAVE,BEH_ACTIVE,0);
+			    //
+    	    	Action(monster, ACT_ATTACK, ded, 0);
+    	    	//Action(monster, ACT_SET_GAMMA, GammaEncodeToDword( FREEZE_GAMMA_R, FREEZE_GAMMA_G, FREEZE_GAMMA_B ) );
+			}
+		}
+	}
+}
+
