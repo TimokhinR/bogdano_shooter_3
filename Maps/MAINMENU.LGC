@@ -288,9 +288,15 @@ AnimateMainMenuBackground(int background)
     if (!background)
         return;
 
-    int phase = (GetTime() % 14000) * 256 / 14000;
+    int duration = 15500;
+    int cycle = (GetTime() % duration) * 256;
+    int phase = cycle / duration;
+    // Interpolate between neighboring samples of the engine sine table.
+    int sine = Sin(phase);
+    int nextSine = Sin((phase + 1) % 256);
+    sine += (nextSine - sine) * (cycle % duration) / duration;
     int travel = ScreenX() / 22;
-    int x = MainMenuBackgroundCenterX + travel * Sin(phase) / 1024;
+    int x = MainMenuBackgroundCenterX + travel * sine / 1024;
     if (GetX(background) != x)
         Action(background, ACT_CHANGE_COOR, x, GetY(background), GetZ(background));
 }
