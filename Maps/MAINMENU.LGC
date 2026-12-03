@@ -281,15 +281,18 @@ MMButtonsTact()
 
 
 //------------------------------------------------------------------------------------------
+static int MainMenuBackgroundCenterX = 0;
+
 AnimateMainMenuBackground(int background)
 {
     if (!background)
         return;
 
-    // Vary the light slowly with the camera still.
-    int phase = (GetTime() % 12000) * 256 / 12000;
-    int shade = (1024 - Cos(phase)) * 16 / 2048;
-    Action(background, ACT_SET_GAMMA, GammaEncodeToDword(-shade, -shade, -shade));
+    int phase = (GetTime() % 14000) * 256 / 14000;
+    int travel = ScreenX() / 22;
+    int x = MainMenuBackgroundCenterX + travel * Sin(phase) / 1024;
+    if (GetX(background) != x)
+        Action(background, ACT_CHANGE_COOR, x, GetY(background), GetZ(background));
 }
 
 
@@ -312,8 +315,10 @@ MainMenuBaseLoad()
     }
     else if (background)
     {
-        // Cover the screen with the 1280x720 picture and keep its proportions.
-        int scale = (ScreenX() * 1000 + 1279) / 1280;
+        MainMenuBackgroundCenterX = GetX(background);
+        // Leave enough horizontal coverage for both ends of the pan.
+        int travel = ScreenX() / 22;
+        int scale = ((ScreenX() + 2 * travel) * 1000 + 1279) / 1280;
         int heightScale = (ScreenY() * 1000 + 719) / 720;
         if (heightScale > scale)
             scale = heightScale;
