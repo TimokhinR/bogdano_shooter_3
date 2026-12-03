@@ -281,6 +281,26 @@ MMButtonsTact()
 
 
 //------------------------------------------------------------------------------------------
+AnimateMainMenuBackground(int background)
+{
+    if (!background)
+        return;
+
+    // Cover the screen with the 1280x720 picture and keep its proportions.
+    int scale = (ScreenX() * 1000 + 1279) / 1280;
+    int heightScale = (ScreenY() * 1000 + 719) / 720;
+    if (heightScale > scale)
+        scale = heightScale;
+
+    // The cosine eases from 100% to 105% and back over eight seconds.
+    int phase = (GetTime() % 8000) * 256 / 8000;
+    int zoom = 1000 + (1024 - Cos(phase)) * 50 / 2048;
+    scale = (scale * zoom + 999) / 1000;
+    Action(background, ACT_SET_SCALE, scale, scale, 1000);
+}
+
+
+//------------------------------------------------------------------------------------------
 MainMenuBaseLoad()
 {
     SetMapTypeEx( MAP_TYPE_MAINMENU, "" );
@@ -291,11 +311,14 @@ MainMenuBaseLoad()
     string date  = GetDateTimeString();
     int    day   = StrSubStr(date, 8, 9);
     int    month = StrSubStr(date, 5, 6);
+    int background = MenuFind(704);
     if ( (month == 12 && day >= 25) || (month == 1 && day <= 7) )
     {
-        Action(MenuFind(704), ACT_CHANGE_VID, 2255);
+        Action(background, ACT_CHANGE_VID, 2255);
 //        SetEnvironment(ENV_SNOW);
-    }            
+    }
+    else
+        AnimateMainMenuBackground(background);
     ChangePlName();
     //
     int i;
@@ -348,6 +371,7 @@ main()
     CommonTact();
     DelTipIfNeed();
     MMButtonsTact();
+    AnimateMainMenuBackground(MenuFind(704));
     //
     int menu, i;
     iff( 1 )
