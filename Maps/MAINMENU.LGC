@@ -286,17 +286,10 @@ AnimateMainMenuBackground(int background)
     if (!background)
         return;
 
-    // Cover the screen with the 1280x720 picture and keep its proportions.
-    int scale = (ScreenX() * 1000 + 1279) / 1280;
-    int heightScale = (ScreenY() * 1000 + 719) / 720;
-    if (heightScale > scale)
-        scale = heightScale;
-
-    // The cosine eases from 100% to 105% and back over eight seconds.
-    int phase = (GetTime() % 8000) * 256 / 8000;
-    int zoom = 1000 + (1024 - Cos(phase)) * 50 / 2048;
-    scale = (scale * zoom + 999) / 1000;
-    Action(background, ACT_SET_SCALE, scale, scale, 1000);
+    // Vary the light slowly with the camera still.
+    int phase = (GetTime() % 12000) * 256 / 12000;
+    int shade = (1024 - Cos(phase)) * 16 / 2048;
+    Action(background, ACT_SET_GAMMA, GammaEncodeToDword(-shade, -shade, -shade));
 }
 
 
@@ -317,8 +310,16 @@ MainMenuBaseLoad()
         Action(background, ACT_CHANGE_VID, 2255);
 //        SetEnvironment(ENV_SNOW);
     }
-    else
+    else if (background)
+    {
+        // Cover the screen with the 1280x720 picture and keep its proportions.
+        int scale = (ScreenX() * 1000 + 1279) / 1280;
+        int heightScale = (ScreenY() * 1000 + 719) / 720;
+        if (heightScale > scale)
+            scale = heightScale;
+        Action(background, ACT_SET_SCALE, scale, scale, 1000);
         AnimateMainMenuBackground(background);
+    }
     ChangePlName();
     //
     int i;
