@@ -310,6 +310,9 @@ MainMenuBaseLoad()
     	MenuLoad("maps\\mainmenu800.men");
 	else
 		MenuLoad("maps\\mainmenu.men");
+    int gameLogo = MenuFind(701);
+    if( gameLogo )
+        Action(gameLogo, ACT_CHANGE_DIRECTION, SendCommand(EXT_GETABSDIR, 701, 1));
     string date  = GetDateTimeString();
     int    day   = StrSubStr(date, 8, 9);
     int    month = StrSubStr(date, 5, 6);

@@ -137,7 +137,14 @@ main()
         {
           StopMovie();  
           MenuRelease();
-          if( !CreateSprite(700,ScreenX()/2,ScreenY()/2,0) )//логотип команды
+          int studioLogo = 700;
+          int studioDirection = 0;
+          if( GetVidData(701, VID_NO_DIR) > 2 )
+          {
+            studioLogo = 701;
+            studioDirection = SendCommand(EXT_GETABSDIR, studioLogo, 2);
+          }
+          if( !CreateSprite(studioLogo,ScreenX()/2,ScreenY()/2,0,studioDirection) )//логотип команды
           {
             StartLogoTeamTime = GetTime();
             StartLogoTime = 0;
