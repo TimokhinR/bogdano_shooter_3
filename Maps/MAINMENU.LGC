@@ -281,6 +281,28 @@ MMButtonsTact()
 
 
 //------------------------------------------------------------------------------------------
+static int MainMenuBackgroundCenterX = 0;
+
+AnimateMainMenuBackground(int background)
+{
+    if (!background)
+        return;
+
+    int duration = 15500;
+    int cycle = (GetTime() % duration) * 256;
+    int phase = cycle / duration;
+    // Interpolate between neighboring samples of the engine sine table.
+    int sine = Sin(phase);
+    int nextSine = Sin((phase + 1) % 256);
+    sine += (nextSine - sine) * (cycle % duration) / duration;
+    int travel = ScreenX() / 22;
+    int x = MainMenuBackgroundCenterX + travel * sine / 1024;
+    if (GetX(background) != x)
+        Action(background, ACT_CHANGE_COOR, x, GetY(background), GetZ(background));
+}
+
+
+//------------------------------------------------------------------------------------------
 MainMenuBaseLoad()
 {
     SetMapTypeEx( MAP_TYPE_MAINMENU, "" );
@@ -288,14 +310,30 @@ MainMenuBaseLoad()
     	MenuLoad("maps\\mainmenu800.men");
 	else
 		MenuLoad("maps\\mainmenu.men");
+    int gameLogo = MenuFind(701);
+    if( gameLogo )
+        Action(gameLogo, ACT_CHANGE_DIRECTION, SendCommand(EXT_GETABSDIR, 701, 1));
     string date  = GetDateTimeString();
     int    day   = StrSubStr(date, 8, 9);
     int    month = StrSubStr(date, 5, 6);
+    int background = MenuFind(704);
     if ( (month == 12 && day >= 25) || (month == 1 && day <= 7) )
     {
-        Action(MenuFind(704), ACT_CHANGE_VID, 2255);
+        Action(background, ACT_CHANGE_VID, 2255);
 //        SetEnvironment(ENV_SNOW);
-    }            
+    }
+    else if (background)
+    {
+        MainMenuBackgroundCenterX = GetX(background);
+        // Leave enough horizontal coverage for both ends of the pan.
+        int travel = ScreenX() / 22;
+        int scale = ((ScreenX() + 2 * travel) * 1000 + 1279) / 1280;
+        int heightScale = (ScreenY() * 1000 + 719) / 720;
+        if (heightScale > scale)
+            scale = heightScale;
+        Action(background, ACT_SET_SCALE, scale, scale, 1000);
+        AnimateMainMenuBackground(background);
+    }
     ChangePlName();
     //
     int i;
@@ -348,6 +386,7 @@ main()
     CommonTact();
     DelTipIfNeed();
     MMButtonsTact();
+    AnimateMainMenuBackground(MenuFind(704));
     //
     int menu, i;
     iff( 1 )
