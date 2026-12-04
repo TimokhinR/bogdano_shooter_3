@@ -39,7 +39,11 @@ static int g_L06Escort = 0;
 static int g_L06EscortMarker = 0;
 
 
-// Preserve the mobile soldier's animation and death callbacks.
+// common_compaign.lgc loads the soldier callbacks after this file.
+F1158_0(int unit);
+F1155_15(int unit);
+F1155_16(int unit);
+
 F4027_0(int unit) { F1158_0(unit); }
 F4026_15(int unit) { F1155_15(unit); }
 F4026_16(int unit) { F1155_16(unit); }
