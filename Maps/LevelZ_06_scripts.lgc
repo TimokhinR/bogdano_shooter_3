@@ -66,6 +66,7 @@ L06EscortTact()
 			Action(g_L06Escort, ACT_SET_ARMY, Action(hero, ACT_GET_ARMY));
 			Action(g_L06Escort, ACT_FOLLOW, hero);
 			Action18 = L06_ESCORT_RESOLVED;
+			Action(hero, ACT_SET_FLAGMAN_DIALOG, 6, 8);
 		}
 	}
 
