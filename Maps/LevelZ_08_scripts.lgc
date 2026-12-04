@@ -10,8 +10,6 @@
 #define L08_COMMANDER_MARKER_X 1810
 #define L08_COMMANDER_MARKER_Y 1600
 
-#define L08_COMMANDER_IDLE_VID 3643
-#define L08_SOLDIER_IDLE_VID 1150
 #define L08_COMMANDER_COMBAT_VID 1165
 #define L08_SOLDIER_COMBAT_VID 1155
 #define L08_HOSTILE_ARMY 5
@@ -21,9 +19,6 @@
 #define L08_ENCOUNTER_FINISHED 3
 
 static int g_L08CommanderMarker = 0;
-static int g_L08Commander = 0;
-static int g_L08Soldier1 = 0;
-static int g_L08Soldier2 = 0;
 static int g_L08Encounter = 0;
 
 int g_spr01 = 0;	//свет мигающий
@@ -32,18 +27,46 @@ int g_spr03 = 0;	//свет мигающий
 
 
 //------------------------------------------------------------------------------------------
-L08OrderAttack(int unit, int idleVid, int combatVid, int hero)
+L08PrepareAttacker(int unit, int combatVid)
 {
-	if(!unit || GetVid(unit) != idleVid || Action(unit, ACT_GET_HP) <= 0)
-		return;
+	if(!unit || Action(unit, ACT_GET_HP) <= 0)
+		return 0;
 
 	Action(unit, ACT_CLEAR_STACK, 0);
 	Action(unit, ACT_CLEAR_STACK, 1);
 	Action(unit, ACT_STOP, 1);
+	if(GetVid(unit) != combatVid)
+	{
+		Action(unit, ACT_CHANGE_VID, combatVid, ANI_STAND);
+		Action(unit, ACT_SET_HP, 0, 100);
+	}
 	Action(unit, ACT_SET_ARMY, L08_HOSTILE_ARMY);
-	Action(unit, ACT_CHANGE_VID, combatVid, ANI_STAND);
-	Action(unit, ACT_SET_HP, 0, 100);
-	Action(unit, ACT_ATTACK, hero);
+	if(Action(unit, ACT_GET_ARMY) != L08_HOSTILE_ARMY)
+		return 0;
+	return unit;
+}
+
+L08AttackPlayer(int hero)
+{
+	int commander = GetSpriteByName("L08Commander");
+	if(!commander || GetVid(commander) != L08_COMMANDER_COMBAT_VID)
+	{
+		Log2("Level 8: commander combat map is missing");
+		return;
+	}
+
+	SetRelation(L08_HOSTILE_ARMY, L08_HOSTILE_ARMY, RELATION_FRIEND);
+	commander = L08PrepareAttacker(commander, L08_COMMANDER_COMBAT_VID);
+	if(!commander)
+		return;
+
+	int guard1 = L08PrepareAttacker(GetSpriteByName("L08CommanderGuard1"), L08_SOLDIER_COMBAT_VID);
+	int guard2 = L08PrepareAttacker(GetSpriteByName("L08CommanderGuard2"), L08_SOLDIER_COMBAT_VID);
+	Action(commander, ACT_ATTACK, hero);
+	if(guard1)
+		Action(guard1, ACT_ATTACK, hero);
+	if(guard2)
+		Action(guard2, ACT_ATTACK, hero);
 }
 
 L08CommanderEncounterTact()
@@ -63,9 +86,7 @@ L08CommanderEncounterTact()
 	if(g_L08Encounter == L08_WAIT_FOR_RADIO_END && Action7 == 0 && hero)
 	{
 		g_L08Encounter = L08_ENCOUNTER_FINISHED;
-		L08OrderAttack(g_L08Commander, L08_COMMANDER_IDLE_VID, L08_COMMANDER_COMBAT_VID, hero);
-		L08OrderAttack(g_L08Soldier1, L08_SOLDIER_IDLE_VID, L08_SOLDIER_COMBAT_VID, hero);
-		L08OrderAttack(g_L08Soldier2, L08_SOLDIER_IDLE_VID, L08_SOLDIER_COMBAT_VID, hero);
+		L08AttackPlayer(hero);
 	}
 }
 
@@ -91,9 +112,6 @@ LevelTact()
 LoadLevelScripts()
 {
 	int spr, spr01;
-	g_L08Commander = FindNearestSprite(GETSPRITE_VID(L08_COMMANDER_IDLE_VID) | GETSPRITE_ARMY3, 1450, 1315, 35);
-	g_L08Soldier1 = FindNearestSprite(GETSPRITE_VID(L08_SOLDIER_IDLE_VID) | GETSPRITE_ARMY3, 1451, 1208, 35);
-	g_L08Soldier2 = FindNearestSprite(GETSPRITE_VID(L08_SOLDIER_IDLE_VID) | GETSPRITE_ARMY3, 1380, 1255, 35);
 	g_L08CommanderMarker = CreateSprite(1361, L08_COMMANDER_MARKER_X, L08_COMMANDER_MARKER_Y, 10);
 	//стираем ненужные
 	//spr = GetSpriteByNameDelName("Obj005");
