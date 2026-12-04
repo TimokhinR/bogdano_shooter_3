@@ -30,9 +30,57 @@ int g_iDynTaken = 0;
 int dynSpr[4];
 int g_L06_dyns[4] = {0, 0, 0, 0};
 
+#define L06_ESCORT_GUARD_VID 1154
+#define L06_ESCORT_SOLDIER_VID 1155
+#define L06_ESCORT_AVAILABLE 1
+#define L06_ESCORT_RESOLVED 2
+
+static int g_L06Escort = 0;
+static int g_L06EscortMarker = 0;
+
+
+// Action18 is set after the general finishes the factory briefing.
+L06EscortTact()
+{
+	if(Action18 != L06_ESCORT_AVAILABLE)
+		return;
+
+	if(!g_L06Escort || GetVid(g_L06Escort) != L06_ESCORT_GUARD_VID || Action(g_L06Escort, ACT_GET_HP) <= 0)
+		Action18 = L06_ESCORT_RESOLVED;
+	else
+	{
+		int x = GetX(g_L06Escort);
+		int y = GetY(g_L06Escort);
+		if(!g_L06EscortMarker)
+			g_L06EscortMarker = CreateSprite(1361, x, y, GetZ(g_L06Escort) + 10);
+
+		int hero = Flagman(0);
+		if(hero && SizeTo(hero, x, y) < 100)
+		{
+			// Switch the stationary guard to the same mobile soldier used in Survival.
+			Action(g_L06Escort, ACT_CLEAR_STACK, 0);
+			Action(g_L06Escort, ACT_CLEAR_STACK, 1);
+			Action(g_L06Escort, ACT_STOP, 1);
+			Action(g_L06Escort, ACT_CHANGE_VID, L06_ESCORT_SOLDIER_VID, ANI_STAND);
+			Action(g_L06Escort, ACT_SET_HP, GetVidData(L06_ESCORT_SOLDIER_VID, VID_MAXHP));
+			Action(g_L06Escort, ACT_SET_ARMY, Action(hero, ACT_GET_ARMY));
+			Action(g_L06Escort, ACT_FOLLOW, hero);
+			Action18 = L06_ESCORT_RESOLVED;
+		}
+	}
+
+	if(Action18 == L06_ESCORT_RESOLVED && g_L06EscortMarker)
+	{
+		Destroy(g_L06EscortMarker);
+		g_L06EscortMarker = 0;
+	}
+}
+
 //------------------------------------------------------------------------------------------
 LevelTact()
 {
+	L06EscortTact();
+
 	iff(Action11 == 1)
 		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 6, 1);
 	iff(Action11 == 2)
@@ -122,6 +170,9 @@ LevelTact()
 LoadLevelScripts()
 {
 	int spr, spr01, spr02, spr03, spr04, spr05, spr06;
+
+	// The outer guard at the road out of the base.
+	g_L06Escort = FindNearestSprite(GETSPRITE_VID(L06_ESCORT_GUARD_VID) | GETSPRITE_ARMY3, 1885, 11915, 40);
 	//стираем ненужные
 	spr = GetSpriteByNameDelName("Obj005");
 	//
@@ -157,6 +208,10 @@ LoadLevelScripts()
 		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
 		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 6, 2);
 		AddCommand(spr, ACT_SCRIPT_VAR, 12, 1);
+		// Wait for dialogue 6_2 to open and close before offering the escort.
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 1);
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);
+		AddCommand(spr, ACT_SCRIPT_VAR, 18, L06_ESCORT_AVAILABLE);
 	}
 	//
 	spr = spr02;
