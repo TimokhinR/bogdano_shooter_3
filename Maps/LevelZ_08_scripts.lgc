@@ -10,7 +10,21 @@
 #define L08_COMMANDER_MARKER_X 1810
 #define L08_COMMANDER_MARKER_Y 1600
 
+#define L08_COMMANDER_IDLE_VID 3643
+#define L08_SOLDIER_IDLE_VID 1150
+#define L08_COMMANDER_COMBAT_VID 1165
+#define L08_SOLDIER_COMBAT_VID 1155
+#define L08_HOSTILE_ARMY 5
+
+#define L08_WAIT_FOR_RADIO 1
+#define L08_WAIT_FOR_RADIO_END 2
+#define L08_ENCOUNTER_FINISHED 3
+
 static int g_L08CommanderMarker = 0;
+static int g_L08Commander = 0;
+static int g_L08Soldier1 = 0;
+static int g_L08Soldier2 = 0;
+static int g_L08Encounter = 0;
 
 int g_spr01 = 0;	//свет мигающий
 int g_spr02 = 0;	//свет мигающий
@@ -18,19 +32,46 @@ int g_spr03 = 0;	//свет мигающий
 
 
 //------------------------------------------------------------------------------------------
-LevelTact()
+L08OrderAttack(int unit, int idleVid, int combatVid, int hero)
 {
-	if(g_L08CommanderMarker && Action7 == 0)
+	if(!unit || GetVid(unit) != idleVid || Action(unit, ACT_GET_HP) <= 0)
+		return;
+
+	Action(unit, ACT_CLEAR_STACK, 0);
+	Action(unit, ACT_CLEAR_STACK, 1);
+	Action(unit, ACT_STOP, 1);
+	Action(unit, ACT_SET_ARMY, L08_HOSTILE_ARMY);
+	Action(unit, ACT_CHANGE_VID, combatVid, ANI_STAND);
+	Action(unit, ACT_SET_HP, 0, 100);
+	Action(unit, ACT_ATTACK, hero);
+}
+
+L08CommanderEncounterTact()
+{
+	int hero = Flagman(0);
+	if(g_L08CommanderMarker && hero && Action7 == 0 && SizeTo(hero, L08_COMMANDER_MARKER_X, L08_COMMANDER_MARKER_Y) < 75)
 	{
-		int hero = Flagman(0);
-		if(hero && SizeTo(hero, L08_COMMANDER_MARKER_X, L08_COMMANDER_MARKER_Y) < 75)
-		{
-			Action(hero, ACT_SET_FLAGMAN_DIALOG, 8, 1);
-			Destroy(g_L08CommanderMarker);
-			g_L08CommanderMarker = 0;
-		}
+		Action(hero, ACT_SET_FLAGMAN_DIALOG, 8, 1);
+		Destroy(g_L08CommanderMarker);
+		g_L08CommanderMarker = 0;
+		g_L08Encounter = L08_WAIT_FOR_RADIO;
 	}
 
+	// Both pages belong to one radio session. Wait for it to open and close.
+	if(g_L08Encounter == L08_WAIT_FOR_RADIO && Action7 != 0)
+		g_L08Encounter = L08_WAIT_FOR_RADIO_END;
+	if(g_L08Encounter == L08_WAIT_FOR_RADIO_END && Action7 == 0 && hero)
+	{
+		g_L08Encounter = L08_ENCOUNTER_FINISHED;
+		L08OrderAttack(g_L08Commander, L08_COMMANDER_IDLE_VID, L08_COMMANDER_COMBAT_VID, hero);
+		L08OrderAttack(g_L08Soldier1, L08_SOLDIER_IDLE_VID, L08_SOLDIER_COMBAT_VID, hero);
+		L08OrderAttack(g_L08Soldier2, L08_SOLDIER_IDLE_VID, L08_SOLDIER_COMBAT_VID, hero);
+	}
+}
+
+LevelTact()
+{
+	L08CommanderEncounterTact();
 	iff(1)
 	{
 		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 8, 1);
@@ -50,6 +91,9 @@ LevelTact()
 LoadLevelScripts()
 {
 	int spr, spr01;
+	g_L08Commander = FindNearestSprite(GETSPRITE_VID(L08_COMMANDER_IDLE_VID) | GETSPRITE_ARMY3, 1450, 1315, 35);
+	g_L08Soldier1 = FindNearestSprite(GETSPRITE_VID(L08_SOLDIER_IDLE_VID) | GETSPRITE_ARMY3, 1451, 1208, 35);
+	g_L08Soldier2 = FindNearestSprite(GETSPRITE_VID(L08_SOLDIER_IDLE_VID) | GETSPRITE_ARMY3, 1380, 1255, 35);
 	g_L08CommanderMarker = CreateSprite(1361, L08_COMMANDER_MARKER_X, L08_COMMANDER_MARKER_Y, 10);
 	//стираем ненужные
 	//spr = GetSpriteByNameDelName("Obj005");
