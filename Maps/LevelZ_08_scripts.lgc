@@ -35,6 +35,22 @@ LevelTact()
 LoadLevelScripts()
 {
 	int spr, spr01;
+
+	// Commander dialogue at the question mark near the player spawn.
+	int commanderMarker = CreateSprite(1361, 1810, 1600, 10);
+	if(commanderMarker)
+	{
+		AddCommand(commanderMarker, ACT_FLAGMAN_TRIGGER, GetX(commanderMarker), GetY(commanderMarker), 55);
+		AddCommand(commanderMarker, ACT_SET_INVISIBLE, 1);
+		AddCommand(commanderMarker, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);
+		AddCommand(commanderMarker, ACT_SET_FLAGMAN_DIALOG, 8, 2);
+		// Wait for the first radio window to open and then close.
+		AddCommand(commanderMarker, ACT_WHILE_NOT_SCRIPT_VAR, 7, 1);
+		AddCommand(commanderMarker, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);
+		AddCommand(commanderMarker, ACT_SET_FLAGMAN_DIALOG, 8, 3);
+		AddCommand(commanderMarker, ANI_DEATH);
+	}
+
 	//стираем ненужные
 	//spr = GetSpriteByNameDelName("Obj005");
 	//
