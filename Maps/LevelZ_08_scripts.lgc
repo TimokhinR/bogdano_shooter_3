@@ -22,7 +22,6 @@ static int g_L08CommanderMarker = 0;
 static int g_L08Encounter = 0;
 
 static int g_L08ExitGate = 0;
-static int g_L08ExitGateBlock = 0;
 static int g_L08ExitCommander = 0;
 static int g_L08CommanderDefeated = 0;
 static int g_L08OpenGatePending = 0;
@@ -116,6 +115,8 @@ L08ExitGateTact()
 {
 	if(g_L08OpenGatePending)
 	{
+		// The open model is decorative. Clear its movement mask before creating it.
+		SetVidData(3712, VID_MOVE_MASK, 0);
 		int opened = CreateSprite(3712, 2019, 1790, -1, 0);
 		if(opened)
 		{
@@ -130,13 +131,10 @@ L08ExitGateTact()
 	if(!g_L08CommanderDefeated && g_L08ExitCommander && GetVid(g_L08ExitCommander) == L08_COMMANDER_COMBAT_VID && Action(g_L08ExitCommander, ACT_GET_HP) > 0)
 		return;
 
+	// Move the closed model away before removing it so it vacates the doorway.
+	Action(g_L08ExitGate, ACT_CHANGE_COOR, 128, 128, -250);
 	Destroy(g_L08ExitGate);
 	g_L08ExitGate = 0;
-	if(g_L08ExitGateBlock)
-	{
-		Destroy(g_L08ExitGateBlock);
-		g_L08ExitGateBlock = 0;
-	}
 	g_L08OpenGatePending = 1;
 	PlaySFX(78);
 }
@@ -165,7 +163,6 @@ LoadLevelScripts()
 {
 	int spr, spr01;
 	g_L08ExitGate = GetSpriteByName("L08ExitGate");
-	g_L08ExitGateBlock = GetSpriteByName("L08ExitGateBlock");
 	g_L08ExitCommander = GetSpriteByName("L08Commander");
 	g_L08CommanderMarker = CreateSprite(1361, L08_COMMANDER_MARKER_X, L08_COMMANDER_MARKER_Y, 10);
 	//стираем ненужные
