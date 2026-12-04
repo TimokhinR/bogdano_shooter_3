@@ -89,8 +89,10 @@ L06EscortTact()
 	}
 }
 
-#define L06_AMBUSH_COUNT 10
+#define L06_AMBUSH_RUNNER_COUNT 10
+#define L06_AMBUSH_COUNT (L06_AMBUSH_RUNNER_COUNT + 5)
 #define L06_AMBUSH_RUNNER_VID 3954
+#define L06_AMBUSH_DOBERMAN_VID 3820
 
 
 // Start once, on the road past Obj003 after the story opens the gate.
@@ -127,9 +129,12 @@ L06AmbushTact()
 			{
 				int y = 10718 + (3435 - x) * 71 / 100 + lane * 75;
 				int z = GetGroundZ(x, y);
-				if(!CanPlace(L06_AMBUSH_RUNNER_VID, x, y, z))
+				int vid = L06_AMBUSH_RUNNER_VID;
+				if(Action19 > L06_AMBUSH_RUNNER_COUNT)
+					vid = L06_AMBUSH_DOBERMAN_VID;
+				if(!CanPlace(vid, x, y, z))
 				{
-					int zombie = CreateSprite(L06_AMBUSH_RUNNER_VID, x, y, z);
+					int zombie = CreateSprite(vid, x, y, z);
 					if(zombie)
 					{
 						Action(zombie, ACT_SET_ARMY, 1);
