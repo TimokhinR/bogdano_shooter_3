@@ -18,7 +18,6 @@ LevelTact()
 {
 	iff(1)
 	{
-		Action(Flagman(0), ACT_SET_FLAGMAN_DIALOG, 8, 1);
 		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 8, 1);
 	}
 	//
