@@ -59,13 +59,14 @@ L06EscortTact()
 		Action18 = L06_ESCORT_RESOLVED;
 	else
 	{
-		int x = GetX(g_L06Escort);
-		int y = GetY(g_L06Escort);
+		// Place the question mark beside the guard, towards the road.
+		int markerX = GetX(g_L06Escort) - 80;
+		int markerY = GetY(g_L06Escort);
 		if(!g_L06EscortMarker)
-			g_L06EscortMarker = CreateSprite(1361, x, y, GetZ(g_L06Escort) + 10);
+			g_L06EscortMarker = CreateSprite(1361, markerX, markerY, GetZ(g_L06Escort) + 10);
 
 		int hero = Flagman(0);
-		if(hero && SizeTo(hero, x, y) < 100)
+		if(hero && SizeTo(hero, markerX, markerY) < 100)
 		{
 			// Use the escort's own mobile soldier and weapon definitions.
 			Action(g_L06Escort, ACT_CLEAR_STACK, 0);
