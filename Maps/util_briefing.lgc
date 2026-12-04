@@ -120,6 +120,12 @@ AssignGameDifficulty(bool bForNet = false)
 	{
 		SetVidData( 1402, VID_DAMAGE_MIN, RealMin * GT_COEFFS[ CurGameDifficulty ] / 100 );
 		SetVidData( 1402, VID_DAMAGE_MAX, RealMax * GT_COEFFS[ CurGameDifficulty ] / 100 );
+		// The Level 6 escort has its own bullet. Round to the nearest point of damage.
+		if( GetVidData( 4029, VID_EXIST ) )
+		{
+			SetVidData( 4029, VID_DAMAGE_MIN, (GetVidData(1402, VID_DAMAGE_MIN) * 90 + 50) / 100 );
+			SetVidData( 4029, VID_DAMAGE_MAX, (GetVidData(1402, VID_DAMAGE_MAX) * 90 + 50) / 100 );
+		}
 	}
 	//
 	AssignHelpersVisibility();

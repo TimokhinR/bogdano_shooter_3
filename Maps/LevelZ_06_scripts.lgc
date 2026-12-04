@@ -31,12 +31,18 @@ int dynSpr[4];
 int g_L06_dyns[4] = {0, 0, 0, 0};
 
 #define L06_ESCORT_GUARD_VID 1154
-#define L06_ESCORT_SOLDIER_VID 1155
+#define L06_ESCORT_SOLDIER_VID 4026
 #define L06_ESCORT_AVAILABLE 1
 #define L06_ESCORT_RESOLVED 2
 
 static int g_L06Escort = 0;
 static int g_L06EscortMarker = 0;
+
+
+// Preserve the mobile soldier's animation and death callbacks.
+F4027_0(int unit) { F1158_0(unit); }
+F4026_15(int unit) { F1155_15(unit); }
+F4026_16(int unit) { F1155_16(unit); }
 
 
 // Action18 is set after the general finishes the factory briefing.
@@ -57,7 +63,7 @@ L06EscortTact()
 		int hero = Flagman(0);
 		if(hero && SizeTo(hero, x, y) < 100)
 		{
-			// Switch the stationary guard to the same mobile soldier used in Survival.
+			// Use the escort's own mobile soldier and weapon definitions.
 			Action(g_L06Escort, ACT_CLEAR_STACK, 0);
 			Action(g_L06Escort, ACT_CLEAR_STACK, 1);
 			Action(g_L06Escort, ACT_STOP, 1);
