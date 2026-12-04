@@ -49,7 +49,7 @@ static int ColorLine = 0;
 
 
 //------------------------------------------------------------------------------------------
-FindCharSelectBtn()
+FindCharSelectBtn(bool bMaleOnly = false)
 {
     int i, j;
     for( i = 0; i < 6; i++ )
@@ -65,18 +65,55 @@ FindCharSelectBtn()
             {
                 if( Name == BTN_NAMES[ j ] )
                 {
-                    PrevNextBtn[ j ] = i;
+                    if( bMaleOnly && EXTCOMMAND_BY_BTN[ j ] == EXT_CHANGESEX )
+                        Action(i, ACT_SET_INVISIBLE, 1);
+                    else
+                        PrevNextBtn[ j ] = i;
                     break;
                 }
             }
         }
+    }
+    if( bMaleOnly )
+    {
+        int sexLabel = MenuFindNamed("MENU_PlayerSex");
+        if( sexLabel )
+            Action(sexLabel, ACT_SET_INVISIBLE, 1);
     }
     ColorLine = FindNearestSprite( GETSPRITE_VID( NVID_COLORLINE ), 0, 0, 100000 );
 }
 
 
 //------------------------------------------------------------------------------------------
-ControlCharSelectBtn()
+SelectMaleHero()
+{
+    int hero = SendCommand(EXT_GetHeroPDId, giCurArmy);
+    if( hero && SendCommand(EXT_GETSKILL, hero, RPGHERO_SEX) == SEX_FEMALE )
+    {
+        SendCommandA(-1, EXT_CHANGESEX);
+        hero = SendCommand(EXT_GetHeroPDId, giCurArmy);
+    }
+    return hero && SendCommand(EXT_GETSKILL, hero, RPGHERO_SEX) == SEX_MALE;
+}
+
+
+//------------------------------------------------------------------------------------------
+CycleMaleHero(int command)
+{
+    int firstHero = SendCommand(EXT_GetHeroPDId, giCurArmy);
+    int hero;
+    // The native arrows cycle through all heroes. Stop when the list wraps.
+    do
+    {
+        SendCommandA(-1, command);
+        hero = SendCommand(EXT_GetHeroPDId, giCurArmy);
+    }
+    while( hero && hero != firstHero && SendCommand(EXT_GETSKILL, hero, RPGHERO_SEX) != SEX_MALE );
+}
+
+
+//------------------------------------------------------------------------------------------
+ControlCharSelectBtn(bool bMaleOnly = false)
 {
     int btn, i;
     if( btn = MenuLClick() )
@@ -89,7 +126,11 @@ ControlCharSelectBtn()
             {
                 if( PrevNextBtn[ i ] == btn )
                 {
-                    SendCommandA(-1, EXTCOMMAND_BY_BTN[ i ] );
+                    int command = EXTCOMMAND_BY_BTN[ i ];
+                    if( bMaleOnly && (command == EXT_PREVHERO || command == EXT_NEXTHERO) )
+                        CycleMaleHero(command);
+                    else
+                        SendCommandA(-1, command);
                     ResetSkillScrolls();
                     break;
                 }
@@ -130,8 +171,6 @@ ControlCharSelect()
     int iCurProf = SendCommand(EXT_GetCurProf);
     int iMaxLevNum = SendCommand(EXT_GetMaxLevNum, iCurProf, MenuStateMM==MENU_SURVIVE);
     //
-    ControlCharSelectBtn();
-    //
     bool bNewGameMode = true;
     //
     int spr = SendCommand(EXT_GetMenuUnderCursor);
@@ -159,6 +198,9 @@ ControlCharSelect()
 	}
 	PrevVal = bNewGameMode;
     //
+    if( bNewGameMode )
+        SelectMaleHero();
+    ControlCharSelectBtn(true);
     ControlWpns(bNewGameMode);
 	//
     spr = MenuFindNamed("CPS_MAXLEVEL");

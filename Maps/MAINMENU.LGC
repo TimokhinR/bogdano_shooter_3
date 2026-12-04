@@ -624,9 +624,11 @@ main()
             MenuRelease();
             MenuLoad("maps\\createplayer.men");
             ShowCharScreen( CS_CHARSELECT, 1 );
-            FindCharSelectBtn();
+            FindCharSelectBtn(true);
             SendCommandA(-1, EXT_SetPlayerMenuType, 0);
             SetMapTypeEx( MAP_TYPE_PLAYERMENU, "" );
+            SendCommand(EXT_SwitchHeroCS, false);
+            SelectMaleHero();
 
             //ChangeMenuState(MENU_PLAY);
 
@@ -685,9 +687,11 @@ main()
             MenuRelease();
             MenuLoad("maps\\createplayer.men");
             ShowCharScreen( CS_CHARSELECT, 1 );
-            FindCharSelectBtn();
+            FindCharSelectBtn(true);
             SendCommandA(-1, EXT_SetPlayerMenuType, 0);
             SetMapTypeEx( MAP_TYPE_PLAYERMENU, "" );
+            SendCommand(EXT_SwitchHeroCS, false);
+            SelectMaleHero();
             PrevMenuStateMM = 0;
         }
 
@@ -710,15 +714,20 @@ main()
         if( btn && GetVid( btn ) == 718 && Action(btn, ACT_GET_NAME) == "Next"
             || GetKey()==' ' || GetKey()==VK_RETURN )
         {
-            if( SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO_DISABLED ) )
+            if( !SelectMaleHero() )
+                return;
+
+            int hero = SendCommandA(giCurArmy, EXT_GETHEROID);
+            if( SendCommand( EXT_GETSKILL, hero, RPGHERO_DISABLED ) )
             {
                 SendCommandA(-1, EXT_FIRSTHERO );
+                SelectMaleHero();
             }
             else
             {
                 //zmNEW 2005Nob10. нужно написать предупреждение разок, что типа
                 //очки буду потеряны
-                int val = SendCommand( EXT_GETSKILL, CurHeroID, RPGHERO_SKILLSTOADD );
+                int val = SendCommand( EXT_GETSKILL, hero, RPGHERO_SKILLSTOADD );
                 if( !DelMouseTip && val > 0 )   //сначала предупредим если надо
                     CreateTip(TIP_ADDSKILLS);
                 else                //а потом уже уходим на брифинг
@@ -858,10 +867,12 @@ main()
             MenuRelease();
             MenuLoad("maps\\createnewplayer_surv.men");
             ShowCharScreen( CS_CHARSELECT, 1 );
-            FindCharSelectBtn();
+            FindCharSelectBtn(true);
             SendCommandA(-1, EXT_SETPERKSKILL, -1 );
             SendCommandA(-1, EXT_SetPlayerMenuType, 1);
             SetMapTypeEx( MAP_TYPE_PLAYERMENU, "" );
+            SendCommand(EXT_SwitchHeroCS, false);
+            SelectMaleHero();
             //
             CreateHeroSprite( 83, -100 );
         }
@@ -926,6 +937,10 @@ main()
 //0 - career, 1 - standfirm, 2 - gunstand
 GoToSurviveNewGame2(int iMode)
 {
+    SendCommand(EXT_SwitchHeroCS, false);
+    if( !SelectMaleHero() )
+        return;
+
     DeleteHeroSprite();
 	//
     int LevNum = 0;
