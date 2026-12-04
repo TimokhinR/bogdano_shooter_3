@@ -29,6 +29,7 @@ int g_iDynTaken = 0;
 //динамит
 int dynSpr[4];
 int g_L06_dyns[4] = {0, 0, 0, 0};
+// Action19 is 0 before the road ambush, then 1 plus the number spawned.
 
 #define L06_ESCORT_GUARD_VID 1154
 #define L06_ESCORT_SOLDIER_VID 4026
@@ -88,10 +89,67 @@ L06EscortTact()
 	}
 }
 
+#define L06_AMBUSH_COUNT 10
+static int g_L06AmbushVids[L06_AMBUSH_COUNT] =
+	{3954, 3800, 3980, 3800, 3954, 3980, 3800, 3954, 3980, 3800};
+
+
+// Start once, on the road past Obj003 after the story opens the gate.
+L06AmbushTact()
+{
+	if(Action11 != 2 || Action14 == 3 || Action19 > L06_AMBUSH_COUNT)
+		return;
+
+	int hero = Flagman(0);
+	if(!hero)
+		return;
+
+	if(Action19 == 0)
+	{
+		if(SizeTo(hero, 3920, 10380) >= 250)
+			return;
+		Action19 = 1;
+	}
+
+	// A blocked spawn point is skipped. Any remaining zombies retry off-screen.
+	static int previousAttempt = -250;
+	int now = GetTime();
+	if(now >= previousAttempt && now - previousAttempt < 250)
+		return;
+	previousAttempt = now;
+
+	int x, lane;
+	for(x = 3560; x >= 2210 && Action19 <= L06_AMBUSH_COUNT; x -= 90)
+	{
+		// The road bends back southwest towards the base.
+		if(ToScreenX(x) > -80)
+			continue;
+
+		for(lane = -1; lane <= 1 && Action19 <= L06_AMBUSH_COUNT; lane++)
+		{
+			int y = 10718 + (3435 - x) * 71 / 100 + lane * 75;
+			int z = GetGroundZ(x, y);
+			int vid = g_L06AmbushVids[Action19 - 1];
+			if(CanPlace(vid, x, y, z))
+				continue;
+
+			int zombie = CreateSprite(vid, x, y, z);
+			if(zombie)
+			{
+				Action(zombie, ACT_SET_ARMY, 1);
+				Action(zombie, ACT_ATTACK, hero);
+				Action19++;
+			}
+		}
+	}
+}
+
+
 //------------------------------------------------------------------------------------------
 LevelTact()
 {
 	L06EscortTact();
+	L06AmbushTact();
 
 	iff(Action11 == 1)
 		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 6, 1);
