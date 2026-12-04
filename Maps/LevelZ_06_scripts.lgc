@@ -122,23 +122,23 @@ L06AmbushTact()
 	for(x = 3560; x >= 2210 && Action19 <= L06_AMBUSH_COUNT; x -= 90)
 	{
 		// The road bends back southwest towards the base.
-		if(ToScreenX(x) > -80)
-			continue;
-
-		for(lane = -1; lane <= 1 && Action19 <= L06_AMBUSH_COUNT; lane++)
+		if(ToScreenX(x) <= -80)
 		{
-			int y = 10718 + (3435 - x) * 71 / 100 + lane * 75;
-			int z = GetGroundZ(x, y);
-			int vid = g_L06AmbushVids[Action19 - 1];
-			if(CanPlace(vid, x, y, z))
-				continue;
-
-			int zombie = CreateSprite(vid, x, y, z);
-			if(zombie)
+			for(lane = -1; lane <= 1 && Action19 <= L06_AMBUSH_COUNT; lane++)
 			{
-				Action(zombie, ACT_SET_ARMY, 1);
-				Action(zombie, ACT_ATTACK, hero);
-				Action19++;
+				int y = 10718 + (3435 - x) * 71 / 100 + lane * 75;
+				int z = GetGroundZ(x, y);
+				int vid = g_L06AmbushVids[Action19 - 1];
+				if(!CanPlace(vid, x, y, z))
+				{
+					int zombie = CreateSprite(vid, x, y, z);
+					if(zombie)
+					{
+						Action(zombie, ACT_SET_ARMY, 1);
+						Action(zombie, ACT_ATTACK, hero);
+						Action19++;
+					}
+				}
 			}
 		}
 	}
