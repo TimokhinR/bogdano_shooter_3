@@ -7,6 +7,10 @@
 //-----------------------------------------------------------------------------
 
 //Action11 = 1 - ...
+#define L08_COMMANDER_MARKER_X 1810
+#define L08_COMMANDER_MARKER_Y 1600
+
+static int g_L08CommanderMarker = 0;
 
 int g_spr01 = 0;	//свет мигающий
 int g_spr02 = 0;	//свет мигающий
@@ -16,6 +20,17 @@ int g_spr03 = 0;	//свет мигающий
 //------------------------------------------------------------------------------------------
 LevelTact()
 {
+	if(g_L08CommanderMarker && Action7 == 0)
+	{
+		int hero = Flagman(0);
+		if(hero && SizeTo(hero, L08_COMMANDER_MARKER_X, L08_COMMANDER_MARKER_Y) < 75)
+		{
+			Action(hero, ACT_SET_FLAGMAN_DIALOG, 8, 1);
+			Destroy(g_L08CommanderMarker);
+			g_L08CommanderMarker = 0;
+		}
+	}
+
 	iff(1)
 	{
 		ForceQuestText = SendCommand(EXT_GETQUESTNAME, 8, 1);
@@ -35,22 +50,7 @@ LevelTact()
 LoadLevelScripts()
 {
 	int spr, spr01;
-
-	// Commander dialogue at the question mark near the player spawn.
-	int commanderMarker = CreateSprite(1361, 1810, 1600, 10);
-	if(commanderMarker)
-	{
-		AddCommand(commanderMarker, ACT_FLAGMAN_TRIGGER, GetX(commanderMarker), GetY(commanderMarker), 55);
-		AddCommand(commanderMarker, ACT_SET_INVISIBLE, 1);
-		AddCommand(commanderMarker, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);
-		AddCommand(commanderMarker, ACT_SET_FLAGMAN_DIALOG, 8, 2);
-		// Wait for the first radio window to open and then close.
-		AddCommand(commanderMarker, ACT_WHILE_NOT_SCRIPT_VAR, 7, 1);
-		AddCommand(commanderMarker, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);
-		AddCommand(commanderMarker, ACT_SET_FLAGMAN_DIALOG, 8, 3);
-		AddCommand(commanderMarker, ANI_DEATH);
-	}
-
+	g_L08CommanderMarker = CreateSprite(1361, L08_COMMANDER_MARKER_X, L08_COMMANDER_MARKER_Y, 10);
 	//стираем ненужные
 	//spr = GetSpriteByNameDelName("Obj005");
 	//
