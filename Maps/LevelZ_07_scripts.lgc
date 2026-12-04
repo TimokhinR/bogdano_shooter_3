@@ -17,7 +17,7 @@
 //Action13 = 2 - взяли динамит и деталь
 //Action14 = 1 - взяли деталь
 //Action14 = 2 - убрать деталь
-//Action14 = 3 - ворота можно открывать
+//Action14 = 3 - прощальный диалог завершён, доступен выход
 
 int g_spr01 = 0;	//вопросик возле Николая
 int g_spr02 = 0;	//значок над динамитом
@@ -167,6 +167,8 @@ LoadLevelScripts()
 		AddCommand(spr, ACT_SET_INVISIBLE, 1);
 		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);	//радиодиалог
 		AddCommand(spr, ACT_SET_FLAGMAN_DIALOG, 7, 7);
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 1);
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 7, 0);
 		AddCommand(spr, ACT_SCRIPT_VAR, 14, 3);
 	}
 	//
@@ -225,23 +227,15 @@ LoadLevelScripts()
 	{
 		Action(spr, ACT_CLEAR_STACK, 0);
 		Action(spr, ACT_SET_INVISIBLE, 1);
-		//
-		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 14, 1);
+		// Finish from the base side of the closed gate.
+		Action(spr, ACT_CHANGE_COOR, 8100, 525, GetZ(spr));
+		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 14, 3);
 		AddCommand(spr, ACT_SET_INVISIBLE, 0);
-		//
-		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 250);
+		AddCommand(spr, ACT_FLAGMAN_TRIGGER, 8100, 525, 105);
 		AddCommand(spr, ACT_SCRIPT_VAR, 9, 1);		//InstantWin
 	}
-	//
-	spr = g_spr05;
-	if(spr)
-	{
-		Action(spr, ACT_CLEAR_STACK, 0);
-		//
-		AddCommand(spr, ACT_WHILE_NOT_SCRIPT_VAR, 14, 3);
-		AddCommand(spr, ACT_FLAGMAN_TRIGGER, GetX(spr), GetY(spr), 300);
-		AddCommand(spr, ANI_DEATH);
-	}
+	if(g_spr05)
+		Action(g_spr05, ACT_CLEAR_STACK, 0);
 }
 
 
@@ -270,4 +264,12 @@ F770_15(int unit)
 	}
 }
 F770_16(int unit) { F770_15(unit); }
+
+// Only the exit gate stays locked. The dynamite gate keeps its normal behavior.
+F3711_DAMAGE(int unit, int attacker, int damage)
+{
+	if(unit == g_spr05)
+		return 1;
+	return 0;
+}
 
