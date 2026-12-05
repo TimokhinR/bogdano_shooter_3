@@ -85,6 +85,14 @@ LevelTact()
 LoadLevelScripts()
 {
 	int spr, spr01, spr02, spr03, spr04, spr05;
+	// Bind the locator sprite to the original campaign quest item.
+	int locator = GetSprByVid(4048);
+	if(locator)
+	{
+		int locatorId = SendCommandC(EXT_GetIdByName, "Obj_ZS_Lev06_Documenty");
+		if(locatorId > 0)
+			Action(locator, ACT_SET_OBJECT_ID, locatorId);
+	}
 	//стираем ненужные
 	//spr = GetSpriteByNameDelName("Obj005");
 	//
