@@ -12,6 +12,7 @@
 
 #define LEVEL8_TAVRIA_VID 4043
 #define LEVEL8_TAVRIA_BLOOD_VID 4044
+#define LEVEL8_TAVRIA_GUN_VID 4045
 #define LEVEL8_TAVRIA_SPLASH_RADIUS 320
 #define CAR_BLOOD_FIRST_THRESHOLD 100
 static int giMaxBloodInd = 0;
@@ -76,6 +77,8 @@ ProcessGunOnCars(bool bRemoveGun)
 	//
 	if(UseLevel8Tavria())
 	{
+		if(!bRemoveGun)
+			NewLinkVid = LEVEL8_TAVRIA_GUN_VID;
 		SetVidData(LEVEL8_TAVRIA_VID, VID_LINK, NewLinkVid);
 		SetVidData(LEVEL8_TAVRIA_BLOOD_VID, VID_LINK, NewLinkVid);
 		if(bLevel8TavriaStained && VM_BLOODY_CAR[GetRealViolenceMode()])

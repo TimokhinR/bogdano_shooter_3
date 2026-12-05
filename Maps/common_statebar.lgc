@@ -657,7 +657,16 @@ RecalcArmorAndHp()
 		text = "";
 		int BulletVid = 0;
 		if(fvid==3000)
+		{
 			BulletVid = 3006;
+			int gun = GetVidData(fvid, VID_LINK);
+			if(gun)
+			{
+				int flash = GetVidData(gun, VID_CHILD + ANI_FIGHT);
+				if(flash)
+					BulletVid = GetVidData(flash, VID_CHILD + ANI_FIGHT);
+			}
+		}
 		if(fvid==3629)
 			BulletVid = 3636;
 		if(fvid==3010)
