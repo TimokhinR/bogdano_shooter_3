@@ -85,30 +85,46 @@ FindCharSelectBtn(bool bMaleOnly = false)
 
 
 //------------------------------------------------------------------------------------------
+int GetCharSelectHeroSex()
+{
+    // Read the active menu hero, the same character used by the portrait.
+    if( !SendCommand(EXT_GETSKILL, 0, RPGHERO_VIDHEAD, 1) )
+        return SEX_ANY;
+    return SendCommand(EXT_GETSKILL, 0, RPGHERO_SEX, 1);
+}
+
+
+//------------------------------------------------------------------------------------------
 SelectMaleHero()
 {
-    int hero = SendCommand(EXT_GetHeroPDId, giCurArmy);
-    if( hero && SendCommand(EXT_GETSKILL, hero, RPGHERO_SEX) == SEX_FEMALE )
+    int sex = GetCharSelectHeroSex();
+    if( sex == SEX_FEMALE )
     {
         SendCommandA(-1, EXT_CHANGESEX);
-        hero = SendCommand(EXT_GetHeroPDId, giCurArmy);
+        Hero_IsDirtyScript[giCurArmy] = true;
+        ControlHeroFace();
+        sex = GetCharSelectHeroSex();
     }
-    return hero && SendCommand(EXT_GETSKILL, hero, RPGHERO_SEX) == SEX_MALE;
+    return sex == SEX_MALE;
 }
 
 
 //------------------------------------------------------------------------------------------
 CycleMaleHero(int command)
 {
-    int firstHero = SendCommand(EXT_GetHeroPDId, giCurArmy);
-    int hero;
-    // The native arrows cycle through all heroes. Stop when the list wraps.
-    do
+    // Campaign and survival each have eight native selection slots.
+    int step;
+    for( step = 0; step < 8; step++ )
     {
         SendCommandA(-1, command);
-        hero = SendCommand(EXT_GetHeroPDId, giCurArmy);
+        if( GetCharSelectHeroSex() == SEX_MALE )
+        {
+            Hero_IsDirtyScript[giCurArmy] = true;
+            ControlHeroFace();
+            return;
+        }
     }
-    while( hero && hero != firstHero && SendCommand(EXT_GETSKILL, hero, RPGHERO_SEX) != SEX_MALE );
+    SelectMaleHero();
 }
 
 
