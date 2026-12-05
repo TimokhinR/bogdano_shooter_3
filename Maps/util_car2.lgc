@@ -11,7 +11,14 @@
 //-----------------------------------------------------------------------------
 
 #define LEVEL8_TAVRIA_VID 4043
+#define LEVEL8_TAVRIA_BLOOD_VID 4044
+#define CAR_BLOOD_FIRST_THRESHOLD 100
 static int giMaxBloodInd = 0;
+
+UseLevel8Tavria()
+{
+	return !g_iSurviveMode && giCurLevCmpgnReal == 8;
+}
 
 //------------------------------------------------------------------------------------------
 //забрызгивание машинки кровью
@@ -35,14 +42,16 @@ BloodToCars(int unit)
 				//
 				int CurBloodInd = VehBloodInd[i]+giMaxBloodInd;
 				//
-				if(g_iSurviveMode || giCurLevCmpgnReal != 8)
+				if(CurBloodInd == CAR_BLOOD_FIRST_THRESHOLD)
 				{
-					if(CurBloodInd == 100)
-						SendCommand(EXT_CopyVid, 3000, 3002);
+					if(UseLevel8Tavria())
+						SendCommand(EXT_CopyVid, 3000, LEVEL8_TAVRIA_BLOOD_VID);
 					else
-					if(CurBloodInd == 300)
-						SendCommand(EXT_CopyVid, 3000, 3003);
+						SendCommand(EXT_CopyVid, 3000, 3002);
 				}
+				else
+				if(CurBloodInd == 300 && !UseLevel8Tavria())
+					SendCommand(EXT_CopyVid, 3000, 3003);
 			}
 		}
 		i++;
@@ -62,10 +71,14 @@ ProcessGunOnCars(bool bRemoveGun)
 	SetVidData(3003, VID_LINK, NewLinkVid);
 	SetVidData(3004, VID_LINK, NewLinkVid);
 	//
-	if(!g_iSurviveMode && giCurLevCmpgnReal == 8)
+	if(UseLevel8Tavria())
 	{
 		SetVidData(LEVEL8_TAVRIA_VID, VID_LINK, NewLinkVid);
-		SendCommand(EXT_CopyVid, 3000, LEVEL8_TAVRIA_VID);
+		SetVidData(LEVEL8_TAVRIA_BLOOD_VID, VID_LINK, NewLinkVid);
+		if(giMaxBloodInd >= CAR_BLOOD_FIRST_THRESHOLD && VM_BLOODY_CAR[GetRealViolenceMode()])
+			SendCommand(EXT_CopyVid, 3000, LEVEL8_TAVRIA_BLOOD_VID);
+		else
+			SendCommand(EXT_CopyVid, 3000, LEVEL8_TAVRIA_VID);
 	}
 	else
 		SendCommand(EXT_CopyVid, 3000, 3004);
@@ -112,14 +125,6 @@ bDestrCarsOnLoad()
 //------------------------------------------------------------------------------------------
 InitGame_ResetCarVidBlood()
 {
-	#ifdef REMOVE_GUNS_FROM_CARS
-		ProcessGunOnCars(true);
-	#endif
-//else
-	#ifndef REMOVE_GUNS_FROM_CARS
-		ProcessGunOnCars(false);
-	#endif
-	//
 	if(g_iSurviveMode)
 		giMaxBloodInd = 0;
 	else
@@ -142,12 +147,20 @@ InitGame_ResetCarVidBlood()
 		}
 	}
 	//
-	if(g_iSurviveMode || giCurLevCmpgnReal != 8)
+	#ifdef REMOVE_GUNS_FROM_CARS
+		ProcessGunOnCars(true);
+	#endif
+//else
+	#ifndef REMOVE_GUNS_FROM_CARS
+		ProcessGunOnCars(false);
+	#endif
+	//
+	if(!UseLevel8Tavria())
 	{
 		if(giMaxBloodInd >= 300)
 			SendCommand(EXT_CopyVid, 3000, 3003);
 		else
-		if(giMaxBloodInd >= 100)
+		if(giMaxBloodInd >= CAR_BLOOD_FIRST_THRESHOLD)
 			SendCommand(EXT_CopyVid, 3000, 3002);
 	}
 	//
