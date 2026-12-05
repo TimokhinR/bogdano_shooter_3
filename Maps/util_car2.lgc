@@ -62,7 +62,13 @@ ProcessGunOnCars(bool bRemoveGun)
 	SetVidData(3003, VID_LINK, NewLinkVid);
 	SetVidData(3004, VID_LINK, NewLinkVid);
 	//
-	SendCommand(EXT_CopyVid, 3000, 3004);	//обнуляем машинку
+	if(!g_iSurviveMode && giCurLevCmpgnReal == 8)
+	{
+		SetVidData(LEVEL8_TAVRIA_VID, VID_LINK, NewLinkVid);
+		SendCommand(EXT_CopyVid, 3000, LEVEL8_TAVRIA_VID);
+	}
+	else
+		SendCommand(EXT_CopyVid, 3000, 3004);
 	//
 	//находим массив машинок для перерождения
 	int arr[100];
@@ -136,17 +142,14 @@ InitGame_ResetCarVidBlood()
 		}
 	}
 	//
-	if(!g_iSurviveMode && giCurLevCmpgnReal == 8)
+	if(g_iSurviveMode || giCurLevCmpgnReal != 8)
 	{
-		SetVidData(LEVEL8_TAVRIA_VID, VID_LINK, GetVidData(3004, VID_LINK));
-		SendCommand(EXT_CopyVid, 3000, LEVEL8_TAVRIA_VID);
+		if(giMaxBloodInd >= 300)
+			SendCommand(EXT_CopyVid, 3000, 3003);
+		else
+		if(giMaxBloodInd >= 100)
+			SendCommand(EXT_CopyVid, 3000, 3002);
 	}
-	else
-	if(giMaxBloodInd >= 300)
-		SendCommand(EXT_CopyVid, 3000, 3003);
-	else
-	if(giMaxBloodInd >= 100)
-		SendCommand(EXT_CopyVid, 3000, 3002);
 	//
 	if(bDestrCarsOnLoad())
 		DestroyAllCars();
