@@ -85,7 +85,7 @@ FindCharSelectBtn(bool bMaleOnly = false)
 
 
 //------------------------------------------------------------------------------------------
-int GetCharSelectHeroSex()
+GetCharSelectHeroSex()
 {
     // Read the active menu hero, the same character used by the portrait.
     if( !SendCommand(EXT_GETSKILL, 0, RPGHERO_VIDHEAD, 1) )
