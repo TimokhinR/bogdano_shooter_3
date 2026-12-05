@@ -50,15 +50,12 @@ static string BTN_NAMES     [] =
 static int PrevNextBtn[ 6 ];
 //
 static int ColorLine = 0;
-static int MaleHeroWrapCommand = 0;
-static int MaleHeroWrapSteps = 0;
 
 
 //------------------------------------------------------------------------------------------
 FindCharSelectBtn(bool bMaleOnly = false)
 {
     int i, j;
-    MaleHeroWrapSteps = 0;
     for( i = 0; i < 6; i++ )
         PrevNextBtn[ i ] = 0;
     //
@@ -120,21 +117,26 @@ SelectMaleHero()
 CycleMaleHero(int command)
 {
     int head = SendCommand(EXT_GETSKILL, 0, RPGHERO_VIDHEAD, 1);
-    // At either end, wrap by moving through the male slots in reverse.
-    // The engine commits a new menu hero on the next tick.
+    int target = 0;
     if( command == EXT_PREVHERO && head == CHARSELECT_FIRST_MALE_HEAD )
-        MaleHeroWrapCommand = EXT_NEXTHERO;
+        target = 4;
     else if( command == EXT_NEXTHERO && head == CHARSELECT_LAST_MALE_HEAD )
-        MaleHeroWrapCommand = EXT_PREVHERO;
-    else
-        MaleHeroWrapCommand = 0;
+        target = 1;
 
-    if( MaleHeroWrapCommand )
+    if( target )
     {
-        command = MaleHeroWrapCommand;
-        MaleHeroWrapSteps = CHARSELECT_LAST_MALE_HEAD - CHARSELECT_FIRST_MALE_HEAD - 1;
+        // Commit the destination in one selection so the menu text and face
+        // cannot pick up different heroes during a wrap.
+        string prefix = "Char";
+        if( MenuStateMM == MENU_SURVIVE )
+            prefix = "CharSurv";
+        int hero = SendCommandC(EXT_GetIdByName, prefix + itoa(target));
+        if( hero <= 0 )
+            return;
+        SendCommand(EXT_SetHeroPDId, giCurArmy, hero, true);
     }
-    SendCommandA(-1, command);
+    else
+        SendCommandA(-1, command);
     Hero_IsDirtyScript[giCurArmy] = true;
 }
 
@@ -143,13 +145,7 @@ CycleMaleHero(int command)
 ControlCharSelectBtn(bool bMaleOnly = false)
 {
     int btn, i;
-    if( bMaleOnly && MaleHeroWrapSteps )
-    {
-        SendCommandA(-1, MaleHeroWrapCommand);
-        MaleHeroWrapSteps--;
-        Hero_IsDirtyScript[giCurArmy] = true;
-    }
-    else if( btn = MenuLClick() )
+    if( btn = MenuLClick() )
     {
         int vid = MenuNVidUnderCursor();
         //
@@ -231,13 +227,8 @@ ControlCharSelect()
 	}
 	PrevVal = bNewGameMode;
     //
-    if( bNewGameMode )
-    {
-        if( SelectMaleHero() )
-            ControlCharSelectBtn(true);
-    }
-    else
-        MaleHeroWrapSteps = 0;
+    if( bNewGameMode && SelectMaleHero() )
+        ControlCharSelectBtn(true);
     ControlWpns(bNewGameMode);
 	//
     spr = MenuFindNamed("CPS_MAXLEVEL");
