@@ -10,6 +10,7 @@
 //  (C) 2005    Sigma-Team
 //-----------------------------------------------------------------------------
 
+#define LEVEL8_TAVRIA_VID 4043
 static int giMaxBloodInd = 0;
 
 //------------------------------------------------------------------------------------------
@@ -34,11 +35,14 @@ BloodToCars(int unit)
 				//
 				int CurBloodInd = VehBloodInd[i]+giMaxBloodInd;
 				//
-				if(CurBloodInd == 100)
-					SendCommand(EXT_CopyVid, 3000, 3002);
-				else
-				if(CurBloodInd == 300)
-					SendCommand(EXT_CopyVid, 3000, 3003);
+				if(g_iSurviveMode || giCurLevCmpgnReal != 8)
+				{
+					if(CurBloodInd == 100)
+						SendCommand(EXT_CopyVid, 3000, 3002);
+					else
+					if(CurBloodInd == 300)
+						SendCommand(EXT_CopyVid, 3000, 3003);
+				}
 			}
 		}
 		i++;
@@ -132,6 +136,12 @@ InitGame_ResetCarVidBlood()
 		}
 	}
 	//
+	if(!g_iSurviveMode && giCurLevCmpgnReal == 8)
+	{
+		SetVidData(LEVEL8_TAVRIA_VID, VID_LINK, GetVidData(3004, VID_LINK));
+		SendCommand(EXT_CopyVid, 3000, LEVEL8_TAVRIA_VID);
+	}
+	else
 	if(giMaxBloodInd >= 300)
 		SendCommand(EXT_CopyVid, 3000, 3003);
 	else
