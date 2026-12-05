@@ -12,8 +12,10 @@
 
 #define LEVEL8_TAVRIA_VID 4043
 #define LEVEL8_TAVRIA_BLOOD_VID 4044
+#define LEVEL8_TAVRIA_SPLASH_RADIUS 320
 #define CAR_BLOOD_FIRST_THRESHOLD 100
 static int giMaxBloodInd = 0;
+static bool bLevel8TavriaStained = false;
 
 UseLevel8Tavria()
 {
@@ -28,33 +30,34 @@ BloodToCars(int unit)
 	if( !VM_BLOODY_CAR[GetRealViolenceMode()] )
 		return;
 	//
-	int i = 0;
-	while( i < MAX_CARS_NUM )
+	bool bTavriaLevel = UseLevel8Tavria();
+	for(int i = 0; i < MAX_CARS_NUM; i++)
 	{
-		if( Vehicles[i] && GetVid(Vehicles[i]) != 3100)
+		int car = Vehicles[i];
+		if(car && GetVid(car) != 3100)
 		{
-			int dist = SizeTo(Vehicles[i], GetX(unit), GetY(unit));
-			//Log2("dist = " + itoa(dist));
-			if( dist < 150  )
+			int dist = SizeTo(car, GetX(unit), GetY(unit));
+			if(bTavriaLevel && GetVid(car) == 3000 && !bLevel8TavriaStained && dist <= LEVEL8_TAVRIA_SPLASH_RADIUS)
+			{
+				SendCommand(EXT_CopyVid, 3000, LEVEL8_TAVRIA_BLOOD_VID);
+				bLevel8TavriaStained = true;
+				Log2("Level 8 Tavria: stained hood enabled");
+			}
+
+			if(dist < 150)
 			{
 				VehBloodInd[i] += 1;
-				//Log2( "VehBloodInd[i] = "+itoa(VehBloodInd[i]) );
-				//
-				int CurBloodInd = VehBloodInd[i]+giMaxBloodInd;
-				//
-				if(CurBloodInd == CAR_BLOOD_FIRST_THRESHOLD)
+				if(!bTavriaLevel)
 				{
-					if(UseLevel8Tavria())
-						SendCommand(EXT_CopyVid, 3000, LEVEL8_TAVRIA_BLOOD_VID);
-					else
+					int CurBloodInd = VehBloodInd[i] + giMaxBloodInd;
+					if(CurBloodInd == CAR_BLOOD_FIRST_THRESHOLD)
 						SendCommand(EXT_CopyVid, 3000, 3002);
+					else
+					if(CurBloodInd == 300)
+						SendCommand(EXT_CopyVid, 3000, 3003);
 				}
-				else
-				if(CurBloodInd == 300 && !UseLevel8Tavria())
-					SendCommand(EXT_CopyVid, 3000, 3003);
 			}
 		}
-		i++;
 	}
 }
 
@@ -75,7 +78,7 @@ ProcessGunOnCars(bool bRemoveGun)
 	{
 		SetVidData(LEVEL8_TAVRIA_VID, VID_LINK, NewLinkVid);
 		SetVidData(LEVEL8_TAVRIA_BLOOD_VID, VID_LINK, NewLinkVid);
-		if(giMaxBloodInd >= CAR_BLOOD_FIRST_THRESHOLD && VM_BLOODY_CAR[GetRealViolenceMode()])
+		if(bLevel8TavriaStained && VM_BLOODY_CAR[GetRealViolenceMode()])
 			SendCommand(EXT_CopyVid, 3000, LEVEL8_TAVRIA_BLOOD_VID);
 		else
 			SendCommand(EXT_CopyVid, 3000, LEVEL8_TAVRIA_VID);
@@ -147,6 +150,7 @@ InitGame_ResetCarVidBlood()
 		}
 	}
 	//
+	bLevel8TavriaStained = UseLevel8Tavria() && giMaxBloodInd >= CAR_BLOOD_FIRST_THRESHOLD;
 	#ifdef REMOVE_GUNS_FROM_CARS
 		ProcessGunOnCars(true);
 	#endif
