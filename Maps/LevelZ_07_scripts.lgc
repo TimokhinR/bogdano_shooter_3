@@ -115,6 +115,14 @@ LevelTact()
 LoadLevelScripts()
 {
 	int spr, spr01, spr02, spr03, spr04;
+	// Bind the custom battery sprite to the existing quest item.
+	int battery = GetSprByVid(4040);
+	if(battery)
+	{
+		int batteryId = SendCommandC(EXT_GetIdByName, "Obj_ZS_Detal07");
+		if(batteryId > 0)
+			Action(battery, ACT_SET_OBJECT_ID, batteryId);
+	}
 	//стираем ненужные
 	spr = GetSpriteByNameDelName("Obj001");
 	spr = GetSpriteByNameDelName("Obj017");
