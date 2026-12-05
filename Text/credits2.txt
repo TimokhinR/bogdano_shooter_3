@@ -1,17 +1,34 @@
 <Font=4>
-гбсй х лсгшйю:
-<Font=3>влн
-<Font=3>влн
-<Font=3>влн
+
+<Font=3>
+<Font=3>
+<Font=3>
+GLAWA UNION
+ALKOMAG
+BOGDANO ROCK LEGEND
+MINISTR OBOROTOV
+фхдOFF.NET
+BLACK HOLE SUN
+TAPOK OKUYASU
+ALEK PUNK
+GOD SVO
+SANYA JODA
+BRICK BY BRICK
+HARв
+MARTшм
+ROMA SLIPKNOT
+SONYA
+SER╗GA
+BOTFLAM
+уг KTO
+Х РД.
+
+<Font=3>
 
 <Font=4>
-опндчяеп:
-<Font=3>влн
 
-<Font=4>
-нянаюъ акюцндюпмнярэ:
-<Font=3>юкей - оюмй
-<Font=3>хкчью - цшрюпю
-<Font=3>пнлю - дпюл-оюпр
-<Font=3>щдхй - БНйюкк
-<Font=3>вкем щдхйю
+<Font=3>
+<Font=3>
+<Font=3>
+<Font=3>
+<Font=3>
