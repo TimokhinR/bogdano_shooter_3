@@ -461,7 +461,11 @@ OutputStat( int iType, int *aiSrc )
     }
 
     //
-    if( !MustAddRank() && iType == 0 && giStatShownType != STT_LEVEL)
+#ifdef NET_GAME_RUN
+    if( !MustAddRank() && iType == 0 && giStatShownType != STT_LEVEL )
+#else
+    if( g_iSurviveMode && !MustAddRank() && iType == 0 && giStatShownType != STT_LEVEL )
+#endif
         asDest[ STAT_RANK ] = "-";
     else
     {

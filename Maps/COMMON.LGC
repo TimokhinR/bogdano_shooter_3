@@ -318,7 +318,15 @@ Win(bool bInstant)
 //------------------------------------------------------------------------------------------
 IncRankIfNeed()
 {
-        iff( MustAddRank() )
+#ifndef NET_GAME_RUN
+    if( !g_iSurviveMode )
+    {
+        if( HeroID[giCurArmy] )
+            SyncCampaignRank( giCurArmy, GetSkillValue( HeroID[giCurArmy], RPGHERO_LEVEL ) );
+        return;
+    }
+#endif
+    iff( MustAddRank() )
         SendCommandA( giCurArmy, EXT_ADDSKILL, RPGHERO_RANK, 1 );
 }
 

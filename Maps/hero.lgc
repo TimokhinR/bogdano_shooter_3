@@ -221,6 +221,24 @@ GetAddonSkillFormulaForWeapon( int id, int parent_id, int skill_num )
 
 
 //---------------------------------------------------------------------------------------
+#ifndef NET_GAME_RUN
+SyncCampaignRank( int army, int level )
+{
+    // Zero-based indices in Text/ranks.txt.
+    int rank = level - 1;
+    if( rank < 0 )
+        rank = 0;
+    if( rank > 10 )
+        rank = 10;
+
+    int currentRank = SendCommand( EXT_GETSKILL, HeroID[army], RPGHERO_RANK );
+    if( rank != currentRank )
+        SendCommandA( army, EXT_ADDSKILL, RPGHERO_RANK, rank - currentRank );
+}
+#endif
+
+
+//---------------------------------------------------------------------------------------
 ControlExpTact( int nArmy )
 {
 	static int PrevLevel[ MAX_PLAYER ];
@@ -233,6 +251,10 @@ ControlExpTact( int nArmy )
 	//
 	int CurLevel;
 	CurLevel = SendCommand( EXT_GETSKILL, HeroID[ nArmy ], RPGHERO_LEVEL );
+#ifndef NET_GAME_RUN
+    if( !g_iSurviveMode && HeroID[nArmy] )
+        SyncCampaignRank( nArmy, CurLevel );
+#endif
 	//
 	if( PrevLevel[ nArmy ] == -1 )
 		PrevLevel[ nArmy ] = CurLevel;
