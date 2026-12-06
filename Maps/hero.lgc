@@ -224,12 +224,13 @@ GetAddonSkillFormulaForWeapon( int id, int parent_id, int skill_num )
 #ifndef NET_GAME_RUN
 SyncCampaignRank( int army, int level )
 {
-    // Zero-based indices in Text/ranks.txt.
-    int rank = level - 1;
+    // One rank per two character levels. Keep the cap in sync with Text/ranks.txt.
+    int lastRank = 13;
+    int rank = ( level - 1 ) / 2;
     if( rank < 0 )
         rank = 0;
-    if( rank > 10 )
-        rank = 10;
+    if( rank > lastRank )
+        rank = lastRank;
 
     int currentRank = SendCommand( EXT_GETSKILL, HeroID[army], RPGHERO_RANK );
     if( rank != currentRank )
