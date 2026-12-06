@@ -225,7 +225,7 @@ GetAddonSkillFormulaForWeapon( int id, int parent_id, int skill_num )
 SyncCampaignRank( int army, int level )
 {
     // One rank per two character levels. Keep the cap in sync with Text/ranks.txt.
-    int lastRank = 13;
+    int lastRank = 14;
     int rank = ( level - 1 ) / 2;
     if( rank < 0 )
         rank = 0;
